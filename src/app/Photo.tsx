@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { RefObject } from "react";
+import type { Level } from "../scan/arrange";
 import type { FoundTile } from "../scan/recognize";
 import { Button, Muted } from "../ui";
 import s from "./app.module.css";
@@ -16,6 +17,8 @@ export type Photo =
       readonly width: number;
       readonly height: number;
       readonly found: readonly FoundTile[];
+      /** Turns the photo so the hand runs across. */
+      readonly level: Level;
       readonly message: string;
       /** Most tiles on a table are discards, not tiles left out of the hand. */
       readonly table: boolean;

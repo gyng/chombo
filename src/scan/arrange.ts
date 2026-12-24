@@ -43,9 +43,8 @@ function turnBetween(a: number, b: number): number {
   return Math.min(turn, HALF_TURN - turn);
 }
 
-/** The direction most tiles run in, so a tilted photo reads like a level one. */
-function rowDirection(tiles: readonly FoundTile[]): number {
-  const angles = tiles.map(({ quad }) => angleOf(quad));
+/** The direction most of these agree on, between a quarter turn either way. */
+function commonest(angles: readonly number[]): number {
   let best = 0, votes = -1;
   for (const angle of angles) {
     const near = angles.filter((other) => turnBetween(angle, other) < 0.2).length;
@@ -60,6 +59,27 @@ function rowDirection(tiles: readonly FoundTile[]): number {
   best += near.reduce((sum, other) => sum + lean(other), 0) / near.length;
   if (best > HALF_TURN / 2) return best - HALF_TURN;
   return best < -HALF_TURN / 2 ? best + HALF_TURN : best;
+}
+
+export type Level = (point: Point) => Point;
+function levelAt(angle: number): Level {
+  const cos = Math.cos(-angle), sin = Math.sin(-angle);
+  return ([x, y]) => [x * cos - y * sin, x * sin + y * cos];
+}
+
+/** Turns the picture so the rows run across, and a tilted photo reads like a level one. */
+export function leveller(tiles: readonly FoundTile[]): Level {
+  const across = tiles.map(({ quad }) => angleOf(quad));
+  const usual = commonest(across);
+  // From a low angle a tile looks wider than it is tall, so its short side is taken for its long one.
+  const other = [...across, ...tiles.map(({ quad: [a, b, c, d] }) => angleOf([b, c, d, a]))]
+    .filter((angle) => turnBetween(angle, usual) > 0.6);
+  const level = levelAt(usual);
+  if (other.length === 0) return level;
+  const longest = (way: Level) => Math.max(...groupTouching(place(tiles, way)).map((group) => group.length));
+  const turned = levelAt(commonest(other));
+  // Rows of called sets also touch the row below, so only a much longer row counts.
+  return longest(turned) > longest(level) * 2 ? turned : level;
 }
 
 /** Tiles that touch side by side, left to right. */
@@ -112,13 +132,6 @@ export function splitSets(group: readonly Placed[]): { meld: Meld; tiles: readon
 }
 
 const asMelds = (group: readonly Placed[]): Meld[] | null => splitSets(group)?.map(({ meld }) => meld) ?? null;
-
-/** The angle that brings the tiles level. */
-function leveller(found: readonly FoundTile[]) {
-  const angle = -rowDirection(found);
-  const cos = Math.cos(angle), sin = Math.sin(angle);
-  return ([x, y]: Point): Point => [x * cos - y * sin, x * sin + y * cos];
-}
 
 /** Left to right as the tiles face. */
 export function inOrder(found: readonly FoundTile[]): FoundTile[] {

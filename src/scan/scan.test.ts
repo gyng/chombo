@@ -44,6 +44,31 @@ test.each([0, 8, -15, 30])("reads a closed hand with its winning tile apart, til
   expect(result).toMatchObject({ complete: true, winnerClear: true, melds: [] });
 });
 
+/** Corners found in public/examples/tricky.jpg, where the low angle makes tiles look wider than they are tall. */
+const LOW_ANGLE: readonly (readonly [string, readonly (readonly number[])[]])[] = [
+  ["4m", [[751, 506], [792, 426], [880, 439], [843, 520]]],
+  ["5m", [[849, 523], [881, 444], [970, 460], [942, 539]]],
+  ["3m", [[657, 488], [695, 407], [785, 419], [750, 500]]],
+  ["2s", [[1168, 586], [1184, 503], [1275, 519], [1263, 602]]],
+  ["6p", [[429, 362], [513, 371], [467, 444], [380, 434]]],
+  ["7p", [[522, 373], [605, 392], [556, 463], [472, 442]]],
+  ["6s", [[1466, 655], [1469, 562], [1592, 590], [1593, 683]]],
+  ["2s", [[1283, 621], [1288, 530], [1383, 546], [1380, 638]]],
+  ["7s", [[948, 548], [966, 464], [1070, 485], [1056, 569]]],
+  ["8s", [[1049, 575], [1068, 493], [1173, 510], [1158, 593]]],
+  ["8p", [[559, 477], [600, 402], [686, 409], [648, 484]]],
+  ["2p", [[188, 314], [261, 326], [209, 389], [135, 376]]],
+  ["4p", [[344, 345], [424, 363], [374, 435], [292, 417]]],
+  ["3p", [[276, 322], [332, 347], [288, 413], [232, 388]]],
+];
+
+test("reads a hand photographed from a low angle", () => {
+  const found = LOW_ANGLE.map(([name, quad]) => ({ quad: quad as unknown as Quad, guesses: [{ tile: parseTiles(name)[0]!, confidence: 0.95 }] }));
+  const result = arrange(found);
+  expect(names(result.concealed)).toBe("2p 3p 4p 6p 7p 8p 3m 4m 5m 7s 8s 2s 2s 6s");
+  expect(result).toMatchObject({ complete: true, winnerClear: true });
+});
+
 test("a small gap still marks the winning tile when each box is slightly off", () => {
   const shaky = [...row(HAND, 0, 0), ...row("5s", 13 * 31 + 13, 0)].map((tile, i) => ({
     ...tile, quad: tilt([tile], [2, -3, 1, 3, -2][i % 5]!)[0]!.quad.map(([x, y], _, q) => {

@@ -17,6 +17,8 @@ Your photos are read on your phone and never uploaded.
 3. Tap **Score**, then set riichi, winds and how the hand was won.
 4. Tap **Show win** for the fireworks.
 
+No tiles handy? Tap one of the example hands on the start screen.
+
 To keep it handy, use **Add to Home Screen** in your browser's menu.
 
 ## What it does

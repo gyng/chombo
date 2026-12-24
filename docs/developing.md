@@ -12,6 +12,7 @@ node tools/check-title.mjs  # the glitching title and the fonts; needs Chrome
 node tools/check-corrections.mjs  # misread, doubtful, missing and extra tiles, and putting them right
 node tools/check-guide.mjs  # the yaku guide and the discard helper
 node tools/check-flowers.mjs  # scans a hand with flowers and animals; needs Chrome and a picture in data/
+node tools/check-examples.mjs  # the example hands; needs Chrome
 node tools/check-game.mjs   # moving between hands and between rules; needs Chrome
 python tools/make_fonts.py  # run after adding Japanese or Chinese text; a unit test fails if you forget
 node tools/check-rules.mjs  # every ruleset; needs Chrome
@@ -30,6 +31,7 @@ shows a warning to accept once. On a plain http page, scanning uses the phone's 
 - `src/app`: the screen.
 - `vision`: makes the training pictures, and trains and tests the three models.
 - `src/callout`: the win callouts, in three.js. `show.ts` decides how big a win looks, and `styles/` how each style looks.
+- `vision/examples.py`: renders the example hands in `public/examples`, in Blender.
 - `src/ui`: the design system, a thin layer over [Radix Themes](https://www.radix-ui.com/themes). Use these
   controls and the names in `tokens.css` rather than new colors or sizes.
 

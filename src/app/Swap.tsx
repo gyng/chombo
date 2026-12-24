@@ -1,3 +1,4 @@
+import type { Level } from "../scan/arrange";
 import type { FoundTile } from "../scan/recognize";
 import type { Tile } from "../score/tiles";
 import { tileName } from "../score/tiles";
@@ -11,20 +12,27 @@ export interface Source {
   readonly width: number;
   readonly height: number;
   readonly found: FoundTile;
+  readonly level: Level;
 }
 
-/** The tile as it is in the photo, turned level but never upside down from how it was taken. */
-export const Crop = ({ url, width, height, found: { quad } }: Source) => {
-  const [a, b, c, d] = quad;
-  const x = (a[0] + b[0] + c[0] + d[0]) / 4, y = (a[1] + b[1] + c[1] + d[1]) / 4;
-  let turn = (Math.atan2(b[1] - a[1] + c[1] - d[1], b[0] - a[0] + c[0] - d[0]) * 180) / Math.PI;
-  if (turn > 90) turn -= 180;
-  if (turn < -90) turn += 180;
-  const across = (Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - d[0], c[1] - d[1])) * 0.52;
-  const down = (Math.hypot(d[0] - a[0], d[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1])) * 0.52;
+/** The tile as it is in the photo, squared up and the same way round as the hand. */
+export const Crop = ({ url, width, height, level, found: { quad } }: Source) => {
+  const x = quad.reduce((sum, p) => sum + p[0], 0) / 4, y = quad.reduce((sum, p) => sum + p[1], 0) / 4;
+  /** The two directions of the tile, if its top edge starts at this corner. */
+  const from = (corner: number) => {
+    const [a, b, c, d] = [0, 1, 2, 3].map((i) => quad[(corner + i) % 4]!) as unknown as FoundTile["quad"];
+    const across = [(b[0] - a[0] + c[0] - d[0]) / 2, (b[1] - a[1] + c[1] - d[1]) / 2] as const;
+    const down = [(d[0] - a[0] + c[0] - b[0]) / 2, (d[1] - a[1] + c[1] - b[1]) / 2] as const;
+    const [start, end] = [level(a), level(b)];
+    return { across, down, w: Math.hypot(...across), h: Math.hypot(...down), rightwards: (end[0] - start[0]) / Math.hypot(end[0] - start[0], end[1] - start[1]) };
+  };
+  // From a low angle the long side is not always longer, so go by which way the row runs.
+  const { across, down, w, h } = [0, 1, 2, 3].map(from).reduce((best, one) => (one.rightwards > best.rightwards ? one : best));
+  const area = across[0] * down[1] - across[1] * down[0];
+  const matrix = [(down[1] * w) / area, (-across[1] * h) / area, (-down[0] * w) / area, (across[0] * h) / area];
   return (
-    <svg className={s.crop} viewBox={`${x - across / 2} ${y - down / 2} ${across} ${down}`} aria-hidden="true">
-      <image href={url} width={width} height={height} transform={`rotate(${-turn} ${x} ${y})`} />
+    <svg className={s.crop} viewBox={`${-w * 0.52} ${-h * 0.52} ${w * 1.04} ${h * 1.04}`} aria-hidden="true">
+      <image href={url} width={width} height={height} transform={`matrix(${matrix.join(" ")} 0 0) translate(${-x} ${-y})`} />
     </svg>
   );
 };

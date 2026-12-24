@@ -24,6 +24,8 @@ import { ReplayView } from "./ReplayView";
 import type { Replay } from "../replay/replay";
 import { allTiles, correct, doubtsIn, overused } from "./checks";
 import { PhotoButton, PhotoView } from "./Photo";
+import { leveller } from "../scan/arrange";
+import { Examples, hideExamples, wantsExamples } from "./Examples";
 import { Crop, Swap } from "./Swap";
 import type { Source } from "./Swap";
 import type { Photo } from "./Photo";
@@ -112,7 +114,25 @@ export function App() {
   const phoneCamera = useRef<HTMLInputElement>(null);
   const busy = Object.values(photos).some((photo) => photo.state === "reading");
 
-  const takePhoto = async (file: Blob, into: ScanTarget, shot?: Shot) => {
+  const [examples, setExamples] = useState(wantsExamples);
+  const tryExample = async (picture: Promise<Blob>) => {
+    const id = ++latestScan.current;
+    setPhotos({ hand: { url: "", state: "reading" } });
+    try {
+      const file = await picture;
+      if (id === latestScan.current) await readPhoto(file, "hand");
+    } catch (error) {
+      console.error(error);
+      if (id === latestScan.current) setPhotos({ hand: { url: "", state: "failed" } });
+    }
+  };
+  /** Somebody's own photo. They have no more need of examples. */
+  const takePhoto = (file: Blob, into: ScanTarget, shot?: Shot) => {
+    hideExamples();
+    setExamples(false);
+    return readPhoto(file, into, shot);
+  };
+  const readPhoto = async (file: Blob, into: ScanTarget, shot?: Shot) => {
     const id = ++latestScan.current;
     const show = (photo: Photo) => setPhotos((current) => ({ ...current, [into]: photo }));
     const url = URL.createObjectURL(file);
@@ -144,7 +164,7 @@ export function App() {
           seen.message = `${who} declared riichi on the table. Tap Riichi under their score to count it.`;
         }
       }
-      show({ url, state: "done", table: shot?.layout === "table", ...seen });
+      show({ url, state: "done", table: shot?.layout === "table", level: leveller(seen.found), ...seen });
     } catch (error) {
       console.error(error);
       if (id === latestScan.current) show({ url, state: "failed" });
@@ -433,6 +453,9 @@ export function App() {
               { label: "New game, East only", onSelect: () => start(newGame(0)) },
             ]),
             ...(rules === "riichi" ? [{ label: "Yaku guide", onSelect: () => setGuideOpen(true) }] : []),
+            // Taiwan's hands are longer, and American ones come from a card.
+            ...(game === null && rules !== "taiwan" && rules !== "american"
+              ? [{ label: "Example hands", onSelect: () => { if (!blank) clearByHand(); setExamples(true); window.scrollTo({ top: 0 }); } }] : []),
             { label: "Settings", onSelect: () => setSettingsOpen(true) },
           ]}
         >
@@ -470,6 +493,7 @@ export function App() {
             </PhotoButton>
             <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>Choose photo</PhotoButton>
           </div>
+          {examples && blank && game === null && rules !== "taiwan" && <Examples onPick={(picture) => void tryExample(picture)} />}
           {photoView("hand")}
           {inPhoto([...draft.concealed, ...calledTiles]) && (
             // Hidden from screen readers, which get the same from the tiles below.
