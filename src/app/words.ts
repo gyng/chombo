@@ -87,7 +87,8 @@ export function fuName({ reason, group }: FuItem, wait: Wait): string {
   return FU[reason];
 }
 
-const points = (value: number) => value.toLocaleString("en-US");
+/** toLocaleString does the same, but takes a slow phone a tenth of a second the first time. */
+const points = (value: number) => String(value).replace(/\B(?=(\d{3})+$)/g, ",");
 
 /** Who pays what, largest first. */
 export function paymentLines(payment: Payment): readonly (readonly [who: string, amount: string])[] {

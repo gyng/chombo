@@ -29,6 +29,7 @@ interface ScoreboardProps {
 const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatPoints(Math.abs(value))}`;
 
 export const Scoreboard = ({ game, canUndo, onPlay, onRiichi, onHandOver, onUndo, onEnd }: ScoreboardProps) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   const [names, setNames] = useState(savedNames);
   // While a draw is being recorded, who is ready. Riichi players always are.

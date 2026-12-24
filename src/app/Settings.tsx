@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { STYLES } from "../callout/show";
 import type { StyleName } from "../callout/show";
 import { VOICES } from "../callout/sound";
@@ -5,6 +6,7 @@ import type { Voice } from "../callout/sound";
 import { Button, Muted, Pick, Row, Sheet, Switch } from "../ui";
 import { parseTiles } from "../score/tiles";
 import { changeLook, doraName, NAMES, useLook, yakuName, amount } from "./names";
+import { savedFeel, saveFeel } from "./feel";
 import { Named } from "./Named";
 import { TileFace } from "./TileFace";
 import s from "./app.module.css";
@@ -21,7 +23,9 @@ interface SettingsProps {
 const SAMPLE = parseTiles("3m0p7s1z7z");
 
 export const Settings = ({ style, onStyle, voice, onVoice, onPreview, onClose }: SettingsProps) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
   const look = useLook();
+  const [feel, setFeel] = useState(savedFeel);
   return (
     <Sheet title="Settings" onClose={onClose}>
       <Row label="Names">
@@ -39,6 +43,9 @@ export const Settings = ({ style, onStyle, voice, onVoice, onPreview, onClose }:
       </Row>
       <Row label="Win voice">
         <Pick label="Win voice" value={voice} options={VOICES} onChange={onVoice} />
+      </Row>
+      <Row label="Tile clicks and buzzes">
+        <Switch label="Tile clicks and buzzes" checked={feel} onChange={(on) => { saveFeel(on); setFeel(on); }} />
       </Row>
       <Row label="Preview">
         <span className={s.group}>

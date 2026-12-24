@@ -104,3 +104,29 @@
   outline: 2px dashed var(--warn);
   outline-offset: 1px;
 }
+
+/* A key with some travel: its edge shows until it is pressed down. */
+.key {
+  --edge: var(--gray-a6);
+  box-shadow: 0 3px 0 var(--edge);
+  transition: transform 300ms var(--firm), box-shadow 120ms;
+}
+.key[data-look="primary"] {
+  --edge: var(--gray-9);
+}
+.key:active:not(:disabled),
+.key[data-state="open"] {
+  box-shadow: 0 0 0 var(--edge);
+  transform: translateY(3px);
+  transition-duration: 40ms;
+}
+.key:disabled {
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .key,
+  .key:active:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+}

@@ -13,6 +13,9 @@ node tools/check-corrections.mjs  # misread, doubtful, missing and extra tiles, 
 node tools/check-guide.mjs  # the yaku guide and the discard helper
 node tools/check-flowers.mjs  # scans a hand with flowers and animals; needs Chrome and a picture in data/
 node tools/check-examples.mjs  # the example hands; needs Chrome
+node tools/check-feel.mjs  # tiles in motion, layout that holds still, reduced motion; needs Chrome
+node tools/measure.mjs  # layout shift, download size and slow moments on a slowed-down phone
+node tools/compare.mjs old/dist dist  # the same work in two builds, turn by turn
 node tools/check-game.mjs   # moving between hands and between rules; needs Chrome
 python tools/make_fonts.py  # run after adding Japanese or Chinese text; a unit test fails if you forget
 node tools/check-rules.mjs  # every ruleset; needs Chrome
@@ -54,3 +57,10 @@ Not covered: liability payments (pao), nagashi mangan, renhou and three-player g
 | American | the value on the player's own card | worked examples |
 
 Flowers and animals are read by a second model, only downloaded under rules that use them.
+
+## Movement and speed
+
+- `src/app/feel.ts` has the flights, bounces, clicks and buzzes. Clicks are computed, not files. Springs are `--bouncy` and `--firm` in `src/ui/tokens.css`.
+- React Compiler skips redrawing what hasn't changed. It gives up on code it can't handle without saying so, so `src/app/compiled.test.ts` checks the main screen. Components that show names say `"use no memo"`, because names depend on a setting the compiler can't see.
+- `tools/trim-css.ts` drops the styles of Radix components the app doesn't use.
+- The tile drawings in `public/tiles` were shrunk with `svgo --precision 2`.

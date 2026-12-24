@@ -105,6 +105,13 @@ function loadModels(base: string): Promise<Models> {
   return loading;
 }
 
+/** Load everything a photo will need. */
+export async function warm(base: string, flowers: boolean): Promise<null> {
+  const { ort } = await loadModels(base);
+  if (flowers) await loadFlowers(ort, base);
+  return null;
+}
+
 function pixelsOf(source: CanvasImageSource, width: number, height: number) {
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext("2d", { willReadFrequently: true })!;

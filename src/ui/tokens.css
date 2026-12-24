@@ -11,6 +11,9 @@
   --warn: var(--orange-10);
   --control: var(--space-7);
   --round: var(--radius-3);
+  /* Damped springs: --bouncy for tiles, --firm for controls. */
+  --bouncy: linear(0, 0.091, 0.316, 0.603, 0.887, 1.12, 1.273, 1.341, 1.333, 1.269, 1.175, 1.074, 0.985, 0.922, 0.887, 0.881, 0.897, 0.927, 0.962, 0.995, 1.02, 1.036, 1.041, 1.038, 1.03, 1.018, 1.006, 0.996, 1);
+  --firm: linear(0, 0.086, 0.282, 0.515, 0.733, 0.908, 1.029, 1.098, 1.125, 1.121, 1.1, 1.071, 1.042, 1.018, 1.001, 0.99, 0.985, 0.984, 0.986, 0.99, 1);
   --default-font-family: "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }

@@ -33,14 +33,21 @@
 /* Tiles are ivory in both themes, because the artwork is drawn for that. */
 .tile {
   display: block;
+  /* A block seen from just above: a lit ivory face, its near side, the green back, and the shadow under it. */
+  --thick: 5px;
+  position: relative;
   aspect-ratio: 3 / 4;
-  border: 1px solid #d5d0c4;
   border-radius: 4px;
-  background: #fffdf7;
+  background: linear-gradient(170deg, #fffefa 30%, #f6f1e4);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 0 0 1px #ddd6c4,
+    0 calc(var(--thick) * 0.6) 0 #e0d8c3,
+    0 var(--thick) 0 #2e7d57,
+    0 calc(var(--thick) + 1px) 3px rgb(0 0 0 / 0.35);
 }
 /* A number or letter in the corner, sized to the tile. */
 .tile[data-mark] {
-  position: relative;
   container-type: inline-size;
 }
 .tile[data-mark]::after {
@@ -84,8 +91,25 @@
   outline: 2px solid var(--focus-8);
   outline-offset: 2px;
 }
+/* Pushed into the table under the finger, leaning towards it. Let go, and it springs back. */
+.tileButton .tile {
+  transition: transform 480ms var(--bouncy), box-shadow 160ms;
+}
 .tileButton:active:not(:disabled) .tile {
-  background: #ece7da;
+  --thick: 2px;
+  transform: perspective(160px) translateY(3px) rotateX(calc(var(--lean-x, 0) * 26deg)) rotateY(calc(var(--lean-y, 0) * 26deg));
+  transition-duration: 50ms;
+}
+/* The one being swapped is picked up. */
+.tileButton[aria-expanded="true"] .tile {
+  transform: translateY(-5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tileButton .tile,
+  .tileButton:active:not(:disabled) .tile {
+    transform: none;
+    transition: none;
+  }
 }
 .tileButton[data-wins="true"] {
   outline: 2px solid var(--fg);
@@ -104,11 +128,31 @@
 .photo > div {
   position: relative;
   margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: var(--fill);
+}
+/* A bar of light runs over the photo while it is read. */
+.photo > div[data-reading="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.5) 50%, transparent 65%);
+  animation: scan 1.1s linear infinite;
+}
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 .photo img {
   display: block;
   width: 100%;
-  border-radius: var(--round);
+  height: 100%;
+  object-fit: cover;
 }
 .photo svg {
   border-radius: var(--round);
@@ -124,6 +168,8 @@
   vector-effect: non-scaling-stroke;
 }
 .photo p {
+  /* Two lines, so nothing moves when the words change. */
+  min-height: 40px;
   margin-top: var(--space-2);
 }
 .photo polygon {
@@ -146,12 +192,14 @@
 .hand {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 11px 6px;
+  padding-bottom: 5px;
 }
 .gap {
   aspect-ratio: 3 / 4;
   border-radius: 4px;
   background: var(--fill);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.12);
 }
 .group {
   display: flex;
@@ -159,6 +207,7 @@
   gap: 4px;
 }
 .group .tile {
+  --thick: 3px;
   width: 30px;
 }
 .group button {
@@ -183,7 +232,8 @@
 }
 .picker {
   display: grid;
-  gap: 6px;
+  gap: 10px;
+  padding-bottom: 5px;
 }
 .picker > div {
   display: grid;
@@ -198,6 +248,8 @@
 
 .dock {
   position: sticky;
+  /* Over tiles that are still landing. */
+  z-index: 10;
   bottom: 0;
   display: flex;
   align-items: center;
@@ -218,9 +270,17 @@
   gap: 32px;
 }
 .payments dd {
+  transform-origin: 0 60%;
+  animation: stamp 420ms var(--firm);
   font-size: 32px;
   font-weight: 500;
   line-height: 36px;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.7) rotate(-4deg);
+  }
 }
 .summary {
   display: flex;
@@ -386,8 +446,12 @@
   outline: 3px solid var(--fg);
   background: var(--fg);
 }
+.shutter button[aria-label] {
+  transition: transform 420ms var(--bouncy);
+}
 .shutter button[aria-label]:active {
-  opacity: 0.7;
+  transform: scale(0.88);
+  transition-duration: 50ms;
 }
 .shutter button[aria-label]:disabled {
   opacity: 0.3;
@@ -404,6 +468,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin: 12px 0;
+}
+.ponds .tile {
+  --thick: 2px;
 }
 .ponds ol {
   display: grid;
@@ -514,6 +581,7 @@
   display: contents;
 }
 .example .tile {
+  --thick: 2px;
   flex: 0 1 22px;
   min-width: 0;
   border-radius: 2px;
@@ -539,10 +607,11 @@
 .useful {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 5px 2px;
   margin-top: var(--space-1);
 }
 .useful .tile {
+  --thick: 2px;
   width: 20px;
   border-radius: 2px;
 }
@@ -559,6 +628,11 @@
 }
 .crops > :last-child {
   margin-top: var(--space-5);
+}
+.waiting {
+  aspect-ratio: 3 / 4;
+  border-radius: 4px;
+  background: var(--fill);
 }
 .crop {
   display: block;
@@ -626,6 +700,15 @@
   padding: var(--space-3);
   border-radius: var(--round);
   background: var(--gray-a3);
+  /* Clear of the bottom bar. */
+  scroll-margin: 12px 0 104px;
+  animation: open 360ms var(--firm);
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
 }
 .offered {
   display: flex;
@@ -661,10 +744,28 @@
   text-align: center;
   cursor: pointer;
 }
+.examples button {
+  transition: transform 420ms var(--bouncy);
+}
+.examples button:active {
+  transform: scale(0.94);
+  transition-duration: 50ms;
+}
 .examples img {
   display: block;
   width: 100%;
   height: auto;
   margin-bottom: 4px;
   border-radius: var(--round);
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo > div::after,
+  .payments dd,
+  .swap {
+    animation: none !important;
+  }
+  .examples button,
+  .shutter button[aria-label] {
+    transition: none;
+  }
 }

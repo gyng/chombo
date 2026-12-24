@@ -9,7 +9,7 @@ export const NAMES = [
 export type Names = (typeof NAMES)[number][0];
 
 /** How names and tiles are shown. Kept outside React, because the win callout is planned outside it too. */
-interface Look {
+export interface Look {
   readonly names: Names;
   /** Numbers and letters in the corners of the tiles. */
   readonly marks: boolean;

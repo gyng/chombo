@@ -10,7 +10,7 @@ import { SURE } from "./checks";
 export type Outcome = "used" | "unsure" | "unused";
 
 export type Photo =
-  | { readonly url: string; readonly state: "reading" | "failed" }
+  | { readonly url: string; readonly state: "reading" | "failed"; readonly table?: boolean }
   | {
       readonly url: string;
       readonly state: "done";
@@ -82,6 +82,16 @@ export function viewOf({ width, height, found, table }: Pick<Extract<Photo, { st
   return { x, y, width: Math.min(width, Math.max(...xs) + edge * 0.5) - x, height: Math.min(height, Math.max(...ys) + edge * 0.5) - y };
 }
 
+/** How wide the frame is for its height. It never changes, so nothing below it moves when the tiles are found. */
+const FRAME = 12 / 5, TABLE_FRAME = 1;
+
+/** Show more of the photo around the tiles, until it fills the frame. */
+export function fill(view: ReturnType<typeof viewOf>, { width, height }: { readonly width: number; readonly height: number }, frame: number) {
+  const w = Math.min(width, Math.max(view.width, view.height * frame)), h = Math.min(height, Math.max(view.height, view.width / frame));
+  const fit = (start: number, from: number, to: number, whole: number) => Math.max(0, Math.min(whole - to, start - (to - from) / 2));
+  return { x: fit(view.x, view.width, w, width), y: fit(view.y, view.height, h, height), width: w, height: h };
+}
+
 interface PhotoViewProps {
   readonly photo: Photo;
   readonly outcomeOf: (found: FoundTile) => Outcome;
@@ -94,12 +104,13 @@ export const PhotoView = ({ photo, outcomeOf, onTap, room = false }: PhotoViewPr
   const outcomes = photo.state !== "done" ? [] : photo.found.map((found): Outcome => (
     found.bonus ? (found.bonus.confidence < SURE ? "unsure" : "used") : photo.table && outcomeOf(found) === "unused" ? "used" : outcomeOf(found)
   ));
-  const view = photo.state === "done" ? viewOf(photo) : null;
+  const frame = photo.table ? TABLE_FRAME : FRAME;
+  const view = photo.state === "done" ? fill(viewOf(photo), photo, frame) : null;
   return (
   <div className={s.photo}>
+    {/* Narrower on a low screen, so the hand below it stays in view. */}
+    <div style={{ aspectRatio: frame, maxWidth: `${40 * frame}dvh` }} data-reading={photo.state === "reading"}>
     {photo.state === "done" && view ? (
-      // A tall photo is made narrower, so the hand below it stays in view.
-      <div style={{ aspectRatio: `${view.width} / ${view.height}`, maxWidth: `${(40 * view.width) / view.height}dvh` }}>
         <svg viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label="Your photo">
           <image href={photo.url} width={photo.width} height={photo.height} />
           {photo.found.map((found, index) => (
@@ -111,8 +122,8 @@ export const PhotoView = ({ photo, outcomeOf, onTap, room = false }: PhotoViewPr
             />
           ))}
         </svg>
-      </div>
-    ) : <div><img src={photo.url} alt="Your photo" /></div>}
+    ) : photo.url && <img src={photo.url} alt="Your photo" />}
+    </div>
     <Muted role="status">
       {message(photo)}
       {outcomes.includes("unused") && ` Dimmed tiles were left out.${room ? " Tap one to add it." : ""}`}

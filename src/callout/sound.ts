@@ -18,7 +18,8 @@ let context: AudioContext | null = null;
 /** Phones only allow sound that starts from a tap, so call this from one. */
 export function unlockSound() {
   context ??= new AudioContext();
-  void context.resume();
+  if (context.state !== "running") void context.resume();
+  return context;
 }
 
 const loaded = new Map<string, Promise<AudioBuffer | null>>();

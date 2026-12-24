@@ -1,6 +1,8 @@
+import { useLayoutEffect, useRef } from "react";
 import type { ComponentProps } from "react";
 import { rankOf, suitOf, tileName } from "../score/tiles";
 import type { Tile } from "../score/tiles";
+import { land } from "./feel";
 import { useLook } from "./names";
 import { WINDS } from "./words";
 import s from "./app.module.css";
@@ -19,7 +21,7 @@ const markOf = ({ kind }: Tile) => (suitOf(kind) === 3 ? MARKS[kind - 27]! : Str
 export const TileFace = ({ tile }: { readonly tile: Tile }) => {
   const { marks } = useLook();
   return (
-    <span className={s.tile} data-mark={marks ? markOf(tile) : undefined} data-red={tile.red}>
+    <span className={s.tile} data-tile data-mark={marks ? markOf(tile) : undefined} data-red={tile.red}>
       <img src={`tiles/${tileName(tile)}.svg`} alt="" draggable={false} />
     </span>
   );
@@ -41,3 +43,48 @@ export const TileButton = ({ tile, note, ...props }: TileButtonProps) => (
     <TileFace tile={tile} />
   </button>
 );
+
+/** A tile of the hand, which lands on the page like a real one. */
+export const LooseTile = (props: TileButtonProps) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => land(ref.current!), []);
+  return <TileButton ref={ref} {...props} />;
+};
+
+const keys = new WeakMap<Tile, number>();
+let lastKey = 0;
+/** The same tile keeps its key wherever it moves, so it is only put on the page once. */
+export function keyOf(tile: Tile): number {
+  const key = keys.get(tile) ?? ++lastKey;
+  keys.set(tile, key);
+  return key;
+}
+
+interface PickerProps {
+  /** Tiles that can't be added now, by name. */
+  readonly rows: readonly (readonly Tile[])[];
+  readonly full: string;
+  readonly onPick: (tile: Tile, from: Element) => void;
+}
+
+/** Every tile there is. One listener for them all, so typing a hand doesn't redraw them. */
+export const Picker = ({ rows, full, onPick }: PickerProps) => (
+  <div
+    className={s.picker}
+    onClick={(event) => {
+      const button = (event.target as Element).closest("button");
+      const [row, index] = (button?.dataset.at ?? "").split(" ").map(Number);
+      if (button) onPick(rows[row!]![index!]!, button);
+    }}
+  >
+    <PickerTiles rows={rows} full={full} />
+  </div>
+);
+const PickerTiles = ({ rows, full }: Pick<PickerProps, "rows" | "full">) => {
+  const names = full.split(" ");
+  return rows.map((tiles, row) => (
+    <div key={row}>
+      {tiles.map((tile, index) => <TileButton key={index} tile={tile} data-at={`${row} ${index}`} disabled={names.includes(tileName(tile))} />)}
+    </div>
+  ));
+};

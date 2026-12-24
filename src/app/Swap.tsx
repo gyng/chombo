@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import type { Level } from "../scan/arrange";
 import type { FoundTile } from "../scan/recognize";
 import type { Tile } from "../score/tiles";
@@ -64,8 +65,14 @@ export const Swap = ({ tile, guesses, doubt, picker, onPick, actions }: SwapProp
       note={tileName(other) === tileName(tile) ? "as now" : undefined} onClick={() => onPick(other)}
     />
   );
+  const panel = useRef<HTMLDivElement>(null);
+  // It may open behind the bottom bar.
+  useLayoutEffect(() => {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panel.current!.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [tile]);
   return (
-    <div className={s.swap} role="group" aria-label={`Swap ${spokenName(tile)}`}>
+    <div ref={panel} className={s.swap} role="group" aria-label={`Swap ${spokenName(tile)}`}>
       <Muted>{doubt ? reason(doubt) : `Swap ${spokenName(tile)} for`}</Muted>
       {likely.length > 0 && <div className={s.offered} role="group" aria-label="Likely tiles">{likely.map(choice)}</div>}
       {actions.length > 0 && (

@@ -36,6 +36,7 @@ function worth({ closed, open }: Entry): string {
 
 /** Every riichi yaku, cheapest first. */
 export const Guide = ({ onClose }: { readonly onClose: () => void }) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   return (
     <Sheet title="Yaku guide" onClose={onClose}>

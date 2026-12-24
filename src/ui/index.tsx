@@ -3,7 +3,7 @@ import {
   Switch as ThemeSwitch, Text, Theme,
 } from "@radix-ui/themes";
 import { Dialog } from "radix-ui";
-import { useSyncExternalStore } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import s from "./ui.module.css";
 
@@ -34,7 +34,7 @@ interface ButtonProps extends Omit<ComponentProps<"button">, "color"> {
 }
 
 export const Button = ({ look = "plain", ...props }: ButtonProps) => (
-  <ThemeButton type="button" size="3" {...LOOKS[look]} {...props} />
+  <ThemeButton type="button" size="3" {...LOOKS[look]} {...props} className={`${s.key} ${props.className ?? ""}`} data-look={look} />
 );
 
 /** A section's title, with an optional control beside it. */
@@ -62,6 +62,20 @@ export const Row = ({ label, children }: RowProps) => (
   </div>
 );
 
+type Options<T extends string> = readonly (readonly [value: T, label: string])[];
+
+/** The same function for good, which calls the latest one. Only for events, never while rendering. */
+function useSteady<A extends readonly unknown[]>(latest: (...args: A) => void): (...args: A) => void {
+  const current = useRef(latest);
+  useLayoutEffect(() => { current.current = latest; });
+  return useCallback((...args: A) => current.current(...args), []);
+}
+/** The same list until something in it changes. */
+function useSame<T extends string>(options: Options<T>): Options<T> {
+  "use no memo";
+  return useMemo(() => options, [JSON.stringify(options)]);
+}
+
 interface ChoiceProps<T extends string> {
   readonly label: string;
   /** "" when nothing is chosen yet. */
@@ -73,15 +87,19 @@ interface ChoiceProps<T extends string> {
 }
 
 /** Pick exactly one of a few options. Scrolls sideways when they don't fit. */
-export const Choice = <T extends string>({ label, value, options, onChange, fill = false }: ChoiceProps<T>) => (
+export const Choice = <T extends string>({ options, onChange, ...props }: ChoiceProps<T>) =>
+  <Segments {...props} options={useSame(options)} onChange={useSteady(onChange as (next: string) => void)} />;
+
+// Costly to draw, and there are many on the page, so only when it has changed.
+const Segments = memo(({ label, value, options, onChange, fill = false }: ChoiceProps<string>) => (
   <div className={s.scroll} data-fill={fill}>
-    <SegmentedControl.Root size="3" aria-label={label} value={value} onValueChange={(next) => onChange(next as T)}>
+    <SegmentedControl.Root size="3" aria-label={label} value={value} onValueChange={onChange}>
       {options.map(([option, text]) => (
         <SegmentedControl.Item key={option} value={option}>{text}</SegmentedControl.Item>
       ))}
     </SegmentedControl.Root>
   </div>
-);
+));
 
 interface SwitchProps {
   readonly label: string;
@@ -105,13 +123,13 @@ interface StepperProps {
 export const Stepper = ({ label, value, onChange, from = 0, to = Infinity, by = 1 }: StepperProps) => (
   <div className={s.stepper} role="group" aria-label={label}>
     <IconButton
-      size="3" variant="soft" highContrast aria-label={`Fewer ${label}`}
+      className={s.key} size="3" variant="soft" highContrast aria-label={`Fewer ${label}`}
       disabled={value <= from} onClick={() => onChange(value - by)}
     >
       <Icon name="minus" />
     </IconButton>
     <output>{value}</output>
-    <IconButton size="3" variant="soft" highContrast aria-label={`More ${label}`} disabled={value >= to} onClick={() => onChange(value + by)}>
+    <IconButton className={s.key} size="3" variant="soft" highContrast aria-label={`More ${label}`} disabled={value >= to} onClick={() => onChange(value + by)}>
       <Icon name="plus" />
     </IconButton>
   </div>
@@ -151,7 +169,7 @@ export const IconAction = ({ icon, ...props }: Omit<ComponentProps<"button">, "c
   readonly icon: keyof typeof ICONS;
   readonly "aria-label": string;
 }) => (
-  <IconButton type="button" size="3" variant="soft" highContrast {...props}>
+  <IconButton type="button" className={s.key} size="3" variant="soft" highContrast {...props}>
     <Icon name={icon} />
   </IconButton>
 );
@@ -237,14 +255,17 @@ interface PickProps<T extends string> {
 }
 
 /** One of several, when there are too many to show side by side. */
-export const Pick = <T extends string>({ label, value, options, onChange }: PickProps<T>) => (
-  <Select.Root size="3" value={value} onValueChange={(next) => onChange(next as T)}>
+export const Pick = <T extends string>({ options, onChange, ...props }: PickProps<T>) =>
+  <Dropdown {...props} options={useSame(options)} onChange={useSteady(onChange as (next: string) => void)} />;
+
+const Dropdown = memo(({ label, value, options, onChange }: PickProps<string>) => (
+  <Select.Root size="3" value={value} onValueChange={onChange}>
     <Select.Trigger variant="soft" aria-label={label} />
     <Select.Content position="popper" variant="soft" highContrast>
       {options.map(([id, text]) => <Select.Item key={id} value={id}>{text}</Select.Item>)}
     </Select.Content>
   </Select.Root>
-);
+));
 
 interface SheetProps {
   readonly title: string;

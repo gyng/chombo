@@ -28,16 +28,19 @@ function start(): Worker {
   return started;
 }
 
-function ask<T>(job: Ask["job"], photo: ImageBitmap, area: Area | undefined, flowers = false): Promise<T> {
+function ask<T>(job: Ask["job"], photo: ImageBitmap | null, area: Area | undefined, flowers = false): Promise<T> {
   worker ??= start();
   const id = ++count;
   const reply = new Promise<T>((done, fail) => waiting.set(id, { done, fail }));
-  worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers } satisfies Ask, [photo]);
+  worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers } satisfies Ask, photo ? [photo] : []);
   return reply;
 }
 
 /** Find and name every tile. The photo is handed over and cannot be used afterwards. */
 export const recognize = (photo: ImageBitmap, area: Area | undefined, flowers: boolean) => ask<FoundTile[]>("recognize", photo, area, flowers);
+
+/** Get the models ready while somebody is still lining up or choosing a photo. */
+export const warm = (flowers: boolean) => void ask("warm", null, undefined, flowers).catch(() => { /* The photo itself will try again, and say so. */ });
 
 /** How wide a tile is in the live picture: enough to count them, at about half the work. */
 const LIVE_TILE = 32;

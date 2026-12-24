@@ -3,6 +3,7 @@ import { rankDiscards } from "../score/discard";
 import { scoreHand } from "../score/score";
 import { parseTiles, tileName } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
+import type { MeldType } from "../score/types";
 import type { FoundTile } from "../scan/recognize";
 import { Button, Choice, Menu, Muted, Pick, Row, Stepper, Switch, Title } from "../ui";
 import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
@@ -18,7 +19,6 @@ import {
 import type { Draft, Target } from "./draft";
 import type { ScanTarget } from "../scan/scan";
 import type { Deal } from "../scan/guide";
-import { Camera, canShowCamera } from "./Camera";
 import type { Shot } from "./Camera";
 import { ReplayView } from "./ReplayView";
 import type { Replay } from "../replay/replay";
@@ -37,20 +37,27 @@ import { AmericanForm, RegionalForm } from "./Regional";
 import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
 import type { Mode } from "./Result";
 import s from "./app.module.css";
-import { spokenName, TileButton } from "./TileFace";
+import { keyOf, LooseTile, Picker, spokenName } from "./TileFace";
+import { dealt, pickedUp, stamped, swept, thrown, turned } from "./feel";
+import { warm } from "../scan/reader";
 import { meldName, plainName, useLook, windName, yakuName } from "./names";
+import type { Look } from "./names";
 import { Wordmark } from "../ui/Wordmark";
 import { Discards } from "./Discards";
-import { Guide } from "./Guide";
-import { Settings as SettingsSheet } from "./Settings";
 import { WINDS } from "./words";
 
 const PICKER = ["1234056789m", "1234056789p", "1234056789s", "1234567z"].map(parseTiles);
 
 
+/** Browsers only allow this on a secure page. Without it, the phone's own camera is used. */
+const canShowCamera = () => navigator.mediaDevices?.getUserMedia !== undefined;
+
 const FLAGS = ["ippatsu", "lastTile", "afterKan", "robbedKan", "firstTurn"] as const;
 
-const flagName = (flag: (typeof FLAGS)[number], { win, seatWind }: Draft): string => plainName(yakuName(({
+// Names depend on a setting. Taking it here, though unused, is how React Compiler knows to look them up again.
+const windsIn = (_: Look) => [0, 1, 2, 3].map((wind) => [String(wind), windName(wind)] as const);
+const setName = (type: MeldType, rules: RulesetId, _: Look) => plainName(meldName(type, rules));
+const flagName = (flag: (typeof FLAGS)[number], { win, seatWind }: Draft, _: Look): string => plainName(yakuName(({
   ippatsu: "ippatsu",
   lastTile: win === "tsumo" ? "haitei" : "houtei",
   afterKan: "rinshan",
@@ -61,12 +68,16 @@ const flagName = (flag: (typeof FLAGS)[number], { win, seatWind }: Draft): strin
 const MODE_KEY = "chombo.mode";
 const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animals">;
 
+const Camera = lazy(() => import("./Camera").then((module) => ({ default: module.Camera })));
+const Guide = lazy(() => import("./Guide").then((module) => ({ default: module.Guide })));
+const SettingsSheet = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
+const loadScan = () => import("../scan/scan");
 // Three.js is large, and only needed once somebody wins.
 const Callout = lazy(() => import("../callout/Callout").then((module) => ({ default: module.Callout })));
 
 export function App() {
-  useLook();
-  const windOptions = [0, 1, 2, 3].map((wind) => [String(wind), windName(wind)] as const);
+  const look = useLook();
+  const windOptions = windsIn(look);
   const [chosen, setChosen] = useState(savedRuleset);
   const [entered, setDraft] = useState(() => savedDraft(chosen) ?? underRules(EMPTY, chosen));
   const { game, canUndo, start, play, undo, end } = useGame();
@@ -118,13 +129,15 @@ export function App() {
   const tryExample = async (picture: Promise<Blob>) => {
     const id = ++latestScan.current;
     setPhotos({ hand: { url: "", state: "reading" } });
-    try {
+    warm(false);
+    const read = async () => {
       const file = await picture;
       if (id === latestScan.current) await readPhoto(file, "hand");
-    } catch (error) {
+    };
+    await read().catch((error) => {
       console.error(error);
       if (id === latestScan.current) setPhotos({ hand: { url: "", state: "failed" } });
-    }
+    });
   };
   /** Somebody's own photo. They have no more need of examples. */
   const takePhoto = (file: Blob, into: ScanTarget, shot?: Shot) => {
@@ -137,11 +150,13 @@ export function App() {
     const show = (photo: Photo) => setPhotos((current) => ({ ...current, [into]: photo }));
     const url = URL.createObjectURL(file);
     if (photos[into]) URL.revokeObjectURL(photos[into].url);
-    show({ url, state: "reading" });
-    try {
-      const { scan } = await import("../scan/scan");
+    const table = shot?.layout === "table";
+    show({ url, state: "reading", table });
+    const read = async () => {
+      const { scan } = await loadScan();
       const { change, reads: more, replay: played = null, riichi = [], winnerClear, unsure, ...seen } = await scan(file, { target: into, deal, ...shot });
       if (id !== latestScan.current) return;
+      dealt();
       setReads((current) => new Map([...current, ...more]));
       setDraft((current) => ({ ...current, ...change }));
       setTarget("hand");
@@ -164,11 +179,12 @@ export function App() {
           seen.message = `${who} declared riichi on the table. Tap Riichi under their score to count it.`;
         }
       }
-      show({ url, state: "done", table: shot?.layout === "table", level: leveller(seen.found), ...seen });
-    } catch (error) {
+      show({ url, state: "done", table, level: leveller(seen.found), ...seen });
+    };
+    await read().catch((error) => {
       console.error(error);
-      if (id === latestScan.current) show({ url, state: "failed" });
-    }
+      if (id === latestScan.current) show({ url, state: "failed", table });
+    });
   };
 
   /** What Clear wiped, until something new is entered. */
@@ -193,6 +209,7 @@ export function App() {
 
   const clearByHand = () => {
     const restore = () => {
+      dealt();
       setPhotos(Object.fromEntries(Object.entries(photos).filter(([, photo]) => photo.state === "done")));
       setReplayed(replayed);
       setReads(reads);
@@ -205,6 +222,7 @@ export function App() {
       setDiscarder(discarder);
       setCleared(null);
     };
+    swept(document.querySelectorAll("[data-loose] [data-tile]"));
     clear();
     setCleared(() => restore);
   };
@@ -286,6 +304,7 @@ export function App() {
 
   /** Say what the tapped tile really is. */
   const settle = (to: Tile) => {
+    turned();
     const next = correct(entered, editing!, { ...to });
     const read = new Map(reads), seen = new Set(checked);
     for (const [old, now] of next.swapped) {
@@ -300,6 +319,7 @@ export function App() {
   };
   /** Everything has been looked at, marked or not. */
   const score = () => {
+    stamped();
     setChecked(new Set([...checked, ...allTiles(entered, true)]));
     setUnsureBonus(NO_BONUS);
     setEditing(null);
@@ -310,6 +330,7 @@ export function App() {
     setAskWinner(false);
     setEditing(null);
   };
+  const throwAway = (index: number) => thrown([...document.querySelectorAll("[data-hand] [data-loose] [data-tile]")].slice(index, index + 1));
   /** What else can be done with the tapped tile. */
   const actionsFor = (tile: Tile) => {
     const act = (label: string, change: (own: Draft) => Draft) =>
@@ -319,7 +340,7 @@ export function App() {
       const isWinner = !askWinner && left === 0 && index === winningIndex(draft);
       return [
         ...(isWinner ? [] : [{ label: "Winning tile", primary: askWinner, onSelect: () => chooseWinner(index) }]),
-        act("Remove", (own) => removeConcealed(own, index)),
+        { label: "Remove", onSelect: () => { throwAway(index); setDraft((own) => removeConcealed(own, index)); setEditing(null); } },
       ];
     }
     const type = (["dora", "ura"] as const).find((name) => entered[name].includes(tile));
@@ -350,12 +371,14 @@ export function App() {
       }}
     />
   );
-  const noteFor = (tile: Tile, isWinner = false) =>
-    [isWinner && "winning tile", unsure(tile) && "check this"].filter(Boolean).join(", ") || undefined;
+  const noteFor = (tile: Tile, isWinner = false) => {
+    const notes = [...(isWinner ? ["winning tile"] : []), ...(unsure(tile) ? ["check this"] : [])];
+    return notes.length > 0 ? notes.join(", ") : undefined;
+  };
   const toggle = (tile: Tile) => setEditing(editing === tile ? null : tile);
-  const tileButton = (tile: Tile, key: number, isWinner = false) => (
-    <TileButton
-      key={key} tile={tile} aria-expanded={editing === tile} note={noteFor(tile, isWinner)}
+  const tileButton = (tile: Tile, isWinner = false) => (
+    <LooseTile
+      key={keyOf(tile)} data-loose tile={tile} aria-expanded={editing === tile} note={noteFor(tile, isWinner)}
       data-wins={isWinner} data-unsure={unsure(tile)} onClick={() => toggle(tile)}
     />
   );
@@ -424,7 +447,8 @@ export function App() {
     void say(next, "ron");
   };
 
-  const add = (tile: Tile) => {
+  const add = (tile: Tile, from: Element) => {
+    pickedUp(from);
     setDraft((current) => addTile(current, tile, adding));
     // One tile makes a whole called set, so go straight back to the hand.
     if (adding !== "dora" && adding !== "ura") setTarget("hand");
@@ -485,7 +509,7 @@ export function App() {
               primary
               camera
               inputRef={phoneCamera}
-              onOpen={canShowCamera() ? () => setCameraOpen(true) : undefined}
+              onOpen={canShowCamera() ? () => { warm(deal.bonus !== undefined); setCameraOpen(true); } : undefined}
               disabled={busy}
               onPhoto={(file) => takePhoto(file, "hand")}
             >
@@ -493,7 +517,8 @@ export function App() {
             </PhotoButton>
             <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>Choose photo</PhotoButton>
           </div>
-          {examples && blank && game === null && rules !== "taiwan" && <Examples onPick={(picture) => void tryExample(picture)} />}
+          {/* Stays while a hand is typed, or the tiles would jump from under the finger. */}
+          {examples && !photos.hand && game === null && rules !== "taiwan" && <Examples onPick={(picture) => void tryExample(picture)} />}
           {photoView("hand")}
           {inPhoto([...draft.concealed, ...calledTiles]) && (
             // Hidden from screen readers, which get the same from the tiles below.
@@ -508,19 +533,27 @@ export function App() {
               <Muted>Read as</Muted>
             </div>
           )}
-          <div className={s.hand}>
-            {draft.concealed.map((tile, index) => tileButton(tile, index, !askWinner && left === 0 && index === winningIndex(draft)))}
+          {photos.hand?.state === "reading" && draft.concealed.length === 0 && (
+            // Keeps the place of the pictures still being cut out.
+            <div className={s.crops} aria-hidden="true">
+              <Muted>In your photo</Muted>
+              <div className={s.hand}>{Array.from({ length: handSize(draft) }, (_, index) => <span key={index} className={s.waiting} />)}</div>
+              <Muted>Read as</Muted>
+            </div>
+          )}
+          <div className={s.hand} data-hand>
+            {draft.concealed.map((tile, index) => tileButton(tile, !askWinner && left === 0 && index === winningIndex(draft)))}
             {Array.from({ length: Math.max(0, left) }, (_, index) => (
-              <span key={index} className={s.gap} />
+              <span key={`gap ${draft.concealed.length + index}`} className={s.gap} />
             ))}
           </div>
 
           {swapFor(draft.concealed)}
           {draft.melds.map((meld, index) => (
             <div key={index}>
-            <Row label={plainName(meldName(meld.type, rules))}>
+            <Row label={setName(meld.type, rules, look)}>
               <span className={s.group}>
-                {meld.tiles.map((tile, i) => tileButton(tile, i))}
+                {meld.tiles.map((tile) => tileButton(tile))}
                 <Button className={s.remove} onClick={() => set({ melds: draft.melds.filter((_, i) => i !== index) })}>
                   Remove
                 </Button>
@@ -550,20 +583,10 @@ export function App() {
           <Muted className={s.hint}>{adding === "hand" && (askWinner || draft.winning !== null) ? "Tap a tile to swap it, remove it, or make it the winning tile." : regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>
 
           {/* A full hand only takes indicators, so make way for how it was won. */}
-          {!editing && (left > 0 || adding === "dora" || adding === "ura") && <div className={s.picker}>
-            {PICKER.map((tiles, row) => (
-              <div key={row}>
-                {tiles.filter((tile) => deal.dora || !tile.red).map((tile, index) => (
-                  <TileButton
-                    key={index}
-                    tile={tile}
-                    disabled={!canAdd(draft, tile, adding)}
-                    onClick={() => add(tile)}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>}
+          {!editing && (left > 0 || adding === "dora" || adding === "ura") && <Picker
+            rows={tilePicker} onPick={add}
+            full={PICKER.flat().filter((tile) => !canAdd(draft, tile, adding)).map(tileName).join(" ")}
+          />}
         </section>}
 
         <div>
@@ -576,7 +599,7 @@ export function App() {
           )}
           {rules === "american" && <AmericanForm draft={draft} set={set} />}
           {discards && !reviewing && crowded === null && (
-            <Discards ranked={discards} scholar={mode === "scholar"} side={modeChoice} onThrow={(index) => { setDraft(throwTile(entered, index)); setAskWinner(false); }} />
+            <Discards ranked={discards} scholar={mode === "scholar"} side={modeChoice} onThrow={(index) => { throwAway(index); setDraft(throwTile(entered, index)); setAskWinner(false); }} />
           )}
           {rules === "riichi" && <section aria-label="Win">
             <Title>How it was won</Title>
@@ -587,7 +610,7 @@ export function App() {
                   <Row label={name}>
                     <span className={s.group}>
                       {inPhoto(draft[type]) && <span className={s.besideCrops} aria-hidden="true">{cropsOf(draft[type])}</span>}
-                      {draft[type].map((tile, i) => tileButton(tile, i))}
+                      {draft[type].map((tile) => tileButton(tile))}
                       <PhotoButton
                         camera
                         label={`Scan ${name.toLowerCase()}`}
@@ -618,7 +641,7 @@ export function App() {
                     label="Winner"
                     value={winner === null ? "" : String(winner)}
                     onChange={(player) => setWinner(Number(player) as Player)}
-                    options={bySeat(game)}
+                    options={bySeat(game, look)}
                   />
                 </Row>
                 {draft.win === "ron" && (
@@ -627,7 +650,7 @@ export function App() {
                       label="Discarded by"
                       value={from === null ? "" : String(from)}
                       onChange={(player) => setDiscarder(Number(player) as Player)}
-                      options={bySeat(game).filter(([player]) => player !== String(winner))}
+                      options={bySeat(game, look).filter(([player]) => player !== String(winner))}
                     />
                   </Row>
                 )}
@@ -663,8 +686,8 @@ export function App() {
               </Row>
             )}
             {FLAGS.filter((flag) => can[flag]).map((flag) => (
-              <Row key={flag} label={flagName(flag, draft)}>
-                <Switch label={flagName(flag, draft)} checked={draft[flag]} onChange={(on) => set({ [flag]: on })} />
+              <Row key={flag} label={flagName(flag, draft, look)}>
+                <Switch label={flagName(flag, draft, look)} checked={draft[flag]} onChange={(on) => set({ [flag]: on })} />
               </Row>
             ))}
             {game === null && (
@@ -695,6 +718,7 @@ export function App() {
       </main>
 
       {cameraOpen && (
+        <Suspense>
         <Camera
           deal={deal}
           onClose={() => setCameraOpen(false)}
@@ -702,16 +726,19 @@ export function App() {
           onPhoto={(photo, shot) => { setCameraOpen(false); void takePhoto(photo, "hand", shot); }}
           onFallBack={() => { setCameraOpen(false); phoneCamera.current?.click(); }}
         />
+        </Suspense>
       )}
 
-      {guideOpen && <Guide onClose={() => setGuideOpen(false)} />}
+      {guideOpen && <Suspense><Guide onClose={() => setGuideOpen(false)} /></Suspense>}
 
       {settingsOpen && (
+        <Suspense>
         <SettingsSheet
           style={style} onStyle={changeStyle} voice={voice} onVoice={changeVoice}
           onPreview={(yakuman) => { setSettingsOpen(false); preview(style, yakuman); }}
           onClose={() => setSettingsOpen(false)}
         />
+        </Suspense>
       )}
 
       {won && (
@@ -770,7 +797,7 @@ export function App() {
 }
 
 /** The players, named by the wind they are now, starting with the dealer. */
-const bySeat = (game: Game) =>
+const bySeat = (game: Game, _: Look) =>
   [...PLAYERS]
     .sort((a, b) => seatWind(game, a) - seatWind(game, b))
     .map((player) => [String(player), windName(seatWind(game, player))] as const);

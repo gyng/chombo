@@ -21,9 +21,6 @@ export interface Shot {
   readonly seatWind: Wind;
 }
 
-/** Browsers only allow this on a secure page. Without it, the phone's own camera is used. */
-export const canShowCamera = () => navigator.mediaDevices?.getUserMedia !== undefined;
-
 const AUTO_KEY = "chombo.autoPhoto";
 /** How long a full hand has to stay put before the photo takes itself. */
 const HOLD = 1200;

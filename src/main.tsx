@@ -5,10 +5,12 @@ import "@radix-ui/themes/components.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
+import { watchFingers } from "./app/feel";
 import { Design } from "./ui";
 import "./ui/fonts/noto.css";
 import "./ui/tokens.css";
 
+watchFingers();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Design>

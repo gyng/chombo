@@ -1,11 +1,12 @@
-import { find, recognize } from "./recognize";
+import { find, recognize, warm } from "./recognize";
 import type { Area } from "./recognize";
 
 /** Reading a photo takes a second or more of solid work, so it happens here, off the screen's thread. */
 export interface Ask {
   readonly id: number;
-  readonly job: "find" | "recognize";
-  readonly photo: ImageBitmap;
+  readonly job: "find" | "recognize" | "warm";
+  /** Not needed to warm up. */
+  readonly photo: ImageBitmap | null;
   readonly area: Area | undefined;
   readonly base: string;
   readonly flowers: boolean;
@@ -17,11 +18,11 @@ let last: Promise<unknown> = Promise.resolve();
 scope.onmessage = ({ data: { id, job, photo, area, base, flowers } }) => {
   last = last.then(async () => {
     try {
-      scope.postMessage({ id, result: job === "find" ? await find(photo, base) : await recognize(photo, area, base, flowers) });
+      scope.postMessage({ id, result: !photo ? await warm(base, flowers) : job === "find" ? await find(photo, base) : await recognize(photo, area, base, flowers) });
     } catch (error) {
       scope.postMessage({ id, error: String(error) });
     } finally {
-      photo.close();
+      photo?.close();
     }
   });
 };

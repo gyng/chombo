@@ -36,6 +36,7 @@ interface RegionalFormProps extends FormProps {
 
 /** How the hand was won, under every ruleset but riichi and American. */
 export const RegionalForm = ({ id, draft, set, settings, onSettings, unsure, onChecked }: RegionalFormProps) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   const windOptions = [0, 1, 2, 3].map((wind) => [String(wind), windName(wind)] as const);
   const rules = REGIONAL[id];

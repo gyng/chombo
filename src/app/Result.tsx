@@ -19,6 +19,7 @@ function headline({ yakuman, han, fu, limit }: Score): string {
 
 /** The answer: who pays what. */
 export const Answer = ({ result, missing }: { result: ScoreResult | null; missing: string }) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   if (result === null) return <Muted>{missing}</Muted>;
   if (!result.ok) return <p>{result.message}</p>;
@@ -29,7 +30,7 @@ export const Answer = ({ result, missing }: { result: ScoreResult | null; missin
         {paymentLines(score.payment).map(([who, amount]) => (
           <div key={who}>
             <dt className={s.mute}>{who}</dt>
-            <dd>{amount}</dd>
+            <dd key={amount}>{amount}</dd>
           </div>
         ))}
       </dl>
@@ -46,6 +47,7 @@ export const Answer = ({ result, missing }: { result: ScoreResult | null; missin
 
 /** What the hand scored, with the reasons in Scholar mode. */
 export const Breakdown = ({ score, mode, side }: { score: Score; mode: Mode; side: ReactNode }) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   const { dora } = score;
   const scholar = mode === "scholar";
@@ -105,6 +107,7 @@ export const Breakdown = ({ score, mode, side }: { score: Score; mode: Mode; sid
 
 /** The answer under any other ruleset. */
 export const OutcomeAnswer = ({ outcome, rules, missing }: { outcome: Outcome | null; rules: RulesetId; missing: string }) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   if (outcome === null) return <Muted>{missing}</Muted>;
   if (!outcome.ok) return <p>{outcome.message}</p>;
@@ -115,7 +118,7 @@ export const OutcomeAnswer = ({ outcome, rules, missing }: { outcome: Outcome | 
         {pays.map(([who, amount]) => (
           <div key={who}>
             <dt className={s.mute}>{who}</dt>
-            <dd>{formatPoints(amount)}</dd>
+            <dd key={amount}>{formatPoints(amount)}</dd>
           </div>
         ))}
       </dl>
@@ -129,7 +132,10 @@ export const OutcomeAnswer = ({ outcome, rules, missing }: { outcome: Outcome | 
   );
 };
 
-export const OutcomeBreakdown = ({ outcome, rules, mode, side }: { outcome: Extract<Outcome, { ok: true }>; rules: RulesetId; mode: Mode; side: ReactNode }) => (
+export const OutcomeBreakdown = ({ outcome, rules, mode, side }: { outcome: Extract<Outcome, { ok: true }>; rules: RulesetId; mode: Mode; side: ReactNode }) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
+  useLook();
+  return (
   <section aria-label="Breakdown">
     <Title side={side}>What it scored</Title>
     <ul>
@@ -145,4 +151,5 @@ export const OutcomeBreakdown = ({ outcome, rules, mode, side }: { outcome: Extr
     </ul>
     {outcome.lines.length === 0 && <Muted>A plain hand, worth nothing extra.</Muted>}
   </section>
-);
+  );
+};
