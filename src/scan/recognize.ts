@@ -1,0 +1,305 @@
+import type { InferenceSession } from "onnxruntime-web";
+import type { Tile } from "../score/tiles";
+import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
+import { area, asQuad, overlap, squareToQuad, upright } from "./geometry";
+import type { Point, Quad } from "./geometry";
+
+/** These must match vision/models.py. */
+const STRIDE = 4;
+const OFFSET = 32;
+const CROP = 96;
+const MARGIN = 0.12;
+const LONG_SIDE = 1024;
+const KINDS = 34;
+/** Tiles with a place in a hand: the kinds, then red fives. */
+const ORDINARY = 37;
+/** Then the flowers and seasons, the animals and the joker. The last class of all is "not a tile". */
+const BONUS = [["flower", 8], ["animal", 4], ["joker", 1]] as const;
+/** Leave something out only when this sure it is not a tile. A dropped tile is harder to notice than a doubtful one. */
+const REFUSE = 0.8;
+
+export interface FoundTile {
+  readonly quad: Quad;
+  /** Best guess first. */
+  readonly guesses: readonly { readonly tile: Tile; readonly confidence: number }[];
+  /** Set when this is no part of a hand, but a tile that is laid aside. */
+  readonly bonus?: Bonus;
+}
+
+export interface Bonus {
+  readonly type: (typeof BONUS)[number][0];
+  /** Numbered as in the rulesets. */
+  readonly index: number;
+  readonly confidence: number;
+}
+
+function bonusOf(at: number, confidence: number): Bonus {
+  let index = at - ORDINARY;
+  for (const [type, count] of BONUS) {
+    if (index < count) return { type, index, confidence };
+    index -= count;
+  }
+  throw new Error(`No tile ${at}`);
+}
+
+const rank = (likely: readonly number[]) =>
+  likely.map((confidence, index) => ({ index, confidence })).sort((p, q) => q.confidence - p.confidence);
+
+/**
+ * Say what a tile is from how likely each class is, or null when it is not a tile.
+ * With `extra`, from the reader that knows flowers, that one decides what is laid aside.
+ */
+export function judge(likely: readonly number[], extra?: readonly number[]): Omit<FoundTile, "quad"> | null {
+  const ranked = rank(likely);
+  const guesses = ranked
+    .filter(({ index }) => index < ORDINARY).slice(0, 5)
+    .map(({ index, confidence }) => ({ tile: tileOf(index), confidence }));
+  if (extra) {
+    const aside = rank(extra).filter(({ index }) => index >= ORDINARY && index < extra.length - 1);
+    if (guesses[0]!.confidence < SURE_OF_HAND && total(aside) > LAID_ASIDE) {
+      return { guesses, bonus: bonusOf(aside[0]!.index, aside[0]!.confidence) };
+    }
+  }
+  return total(ranked.filter(({ index }) => index >= ORDINARY)) > REFUSE ? null : { guesses };
+}
+
+/** How the two readers settle it. Measured by vision/evaluate_pair.py. */
+const SURE_OF_HAND = 0.9;
+const LAID_ASIDE = 0.5;
+const total = (some: readonly { confidence: number }[]) => some.reduce((sum, { confidence }) => sum + confidence, 0);
+
+const tileOf = (index: number): Tile =>
+  index < KINDS ? { kind: index, red: false } : { kind: (index - KINDS) * 9 + 4, red: true };
+
+type Ort = typeof import("onnxruntime-web/wasm");
+interface Models {
+  readonly ort: Ort;
+  readonly finder: InferenceSession;
+  readonly reader: InferenceSession;
+}
+let loading: Promise<Models> | null = null;
+let loadingFlowers: Promise<InferenceSession> | null = null;
+
+const open = (ort: Ort, name: string, base: string) =>
+  ort.InferenceSession.create(new URL(`models/${name}.onnx`, base).href, { executionProviders: ["wasm"] });
+
+/** A second reader, only fetched for rules with flowers. The first is better at the tiles of a hand. */
+function loadFlowers(ort: Ort, base: string): Promise<InferenceSession> {
+  loadingFlowers ??= open(ort, "flowers", base);
+  loadingFlowers.catch(() => (loadingFlowers = null));
+  return loadingFlowers;
+}
+
+/** Fetch the models once. `base` is the address of the page, which a worker cannot see for itself. */
+function loadModels(base: string): Promise<Models> {
+  loading ??= (async () => {
+    const ort = await import("onnxruntime-web/wasm");
+    ort.env.wasm.wasmPaths = { wasm: wasmUrl };
+    // Its extra workers would load this whole app again, so do without them.
+    ort.env.wasm.numThreads = 1;
+    const [finder, reader] = await Promise.all([open(ort, "finder", base), open(ort, "reader", base)]);
+    return { ort, finder, reader };
+  })();
+  // A failed download should not block the next try.
+  loading.catch(() => (loading = null));
+  return loading;
+}
+
+function pixelsOf(source: CanvasImageSource, width: number, height: number) {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(source, 0, 0);
+  return context.getImageData(0, 0, width, height);
+}
+
+/** Candidate tiles from the finder's output, in input pixels. */
+export function decode(out: Float32Array, width: number, height: number, threshold = 0.3): Quad[] {
+  const size = width * height;
+  const limit = Math.log(threshold / (1 - threshold));
+  const peaks: { at: number; score: number }[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = y * width + x;
+      const score = out[at]!;
+      if (score <= limit) continue;
+      let peak = true;
+      for (let v = Math.max(0, y - 1); peak && v <= Math.min(height - 1, y + 1); v++) {
+        for (let u = Math.max(0, x - 1); u <= Math.min(width - 1, x + 1); u++) {
+          if (out[v * width + u]! > score) { peak = false; break; }
+        }
+      }
+      if (peak) peaks.push({ at, score });
+    }
+  }
+  peaks.sort((a, b) => b.score - a.score);
+  const kept: Quad[] = [];
+  for (const { at } of peaks.slice(0, 200)) {
+    const cx = ((at % width) + 0.5) * STRIDE;
+    const cy = (Math.floor(at / width) + 0.5) * STRIDE;
+    const corners = [0, 1, 2, 3].map((i): Point => [
+      cx + out[size * (1 + i * 2) + at]! * OFFSET,
+      cy + out[size * (2 + i * 2) + at]! * OFFSET,
+    ]);
+    const quad = asQuad(corners);
+    if (quad && kept.every((other) => overlap(quad, other) <= 0.4)) kept.push(quad);
+  }
+  return kept;
+}
+
+/** Straighten one tile into the reader's input, averaging pixels when the tile is large. */
+function cropInto(target: Float32Array, offset: number, image: ImageData, quad: Quad) {
+  const [a, b, c, d, e, f, g, h] = squareToQuad(quad) as number[];
+  const { data, width, height } = image;
+  const plane = CROP * CROP;
+  const samples = Math.max(1, Math.min(6, Math.round(Math.sqrt(area(quad)) / CROP)));
+  const step = 1 / samples;
+  for (let y = 0; y < CROP; y++) {
+    for (let x = 0; x < CROP; x++) {
+      let red = 0, green = 0, blue = 0;
+      for (let j = 0; j < samples; j++) {
+        for (let i = 0; i < samples; i++) {
+          const u = ((x + (i + 0.5) * step) / CROP - MARGIN) / (1 - 2 * MARGIN);
+          const v = ((y + (j + 0.5) * step) / CROP - MARGIN) / (1 - 2 * MARGIN);
+          const w = g! * u + h! * v + 1;
+          const px = Math.max(0, Math.min(width - 1.001, (a! * u + b! * v + c!) / w - 0.5));
+          const py = Math.max(0, Math.min(height - 1.001, (d! * u + e! * v + f!) / w - 0.5));
+          const x0 = Math.floor(px), y0 = Math.floor(py);
+          const fx = px - x0, fy = py - y0;
+          const p = (y0 * width + x0) * 4, q = p + width * 4;
+          const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+          red += data[p]! * w00 + data[p + 4]! * w10 + data[q]! * w01 + data[q + 4]! * w11;
+          green += data[p + 1]! * w00 + data[p + 5]! * w10 + data[q + 1]! * w01 + data[q + 5]! * w11;
+          blue += data[p + 2]! * w00 + data[p + 6]! * w10 + data[q + 2]! * w01 + data[q + 6]! * w11;
+        }
+      }
+      const scale = 1 / (255 * samples * samples);
+      const at = offset + y * CROP + x;
+      target[at] = red * scale;
+      target[at + plane] = green * scale;
+      target[at + plane * 2] = blue * scale;
+    }
+  }
+}
+
+function softmax(logits: Float32Array): number[] {
+  const top = Math.max(...logits);
+  const values = Array.from(logits, (value) => Math.exp(value - top));
+  const sum = values.reduce((total, value) => total + value, 0);
+  return values.map((value) => value / sum);
+}
+
+export interface Region {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Look at one part of the photo, shrunk to a size the finder handles. */
+async function findIn({ ort, finder }: Models, photo: ImageBitmap, region: Region, most = Infinity): Promise<Quad[]> {
+  const { width, height } = region;
+  const scale = Math.min(LONG_SIDE / Math.max(width, height), most);
+  const w = Math.round(width * scale), h = Math.round(height * scale);
+  const paddedW = Math.ceil(w / 32) * 32, paddedH = Math.ceil(h / 32) * 32;
+  const canvas = new OffscreenCanvas(paddedW, paddedH);
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(photo, region.x, region.y, width, height, 0, 0, w, h);
+  const small = context.getImageData(0, 0, paddedW, paddedH).data;
+  const input = new Float32Array(3 * paddedW * paddedH);
+  for (let i = 0, plane = paddedW * paddedH; i < plane; i++) {
+    input[i] = small[i * 4]! / 255;
+    input[i + plane] = small[i * 4 + 1]! / 255;
+    input[i + plane * 2] = small[i * 4 + 2]! / 255;
+  }
+  const found = await finder.run({ image: new ort.Tensor("float32", input, [1, 3, paddedH, paddedW]) });
+  return decode(found["tiles"]!.data as Float32Array, paddedW / STRIDE, paddedH / STRIDE).map(
+    (quad) => upright(quad.map(([x, y]): Point => [region.x + x / scale, region.y + y / scale]) as unknown as Quad),
+  );
+}
+
+/** How wide a tile should be when the finder sees it. */
+const CLEAR_TILE = 44;
+
+/** Overlapping parts of the photo, small enough that tiles of this width stay clear. */
+export function sectionsOf(width: number, height: number, tile: number): Region[] {
+  const most = LONG_SIDE * Math.max(1, tile / CLEAR_TILE);
+  // Any tile cut by one section's edge is whole in the next.
+  const overlapping = tile * 2;
+  const spans = (length: number) => {
+    const count = length <= most ? 1 : Math.ceil((length - overlapping) / (most - overlapping));
+    const size = Math.min(length, most);
+    return Array.from({ length: count }, (_, i) => ({
+      start: count === 1 ? 0 : Math.round((i * (length - size)) / (count - 1)), size: Math.round(size),
+    }));
+  };
+  return spans(height).flatMap((v) => spans(width).map((u) => ({ x: u.start, y: v.start, width: u.size, height: v.size })));
+}
+
+async function findAll(models: Models, photo: ImageBitmap, { tile, region: whole }: Area, clear: number): Promise<Quad[]> {
+  const width = whole.x + whole.width, height = whole.y + whole.height;
+  const kept: Quad[] = [];
+  for (const section of sectionsOf(whole.width, whole.height, tile)) {
+    const region = { ...section, x: section.x + whole.x, y: section.y + whole.y };
+    const right = region.x + region.width, bottom = region.y + region.height;
+    for (const quad of await findIn(models, photo, region, clear / tile)) {
+      // Leave a tile cut by an inner edge to the section that has all of it.
+      const cut = quad.some(([x, y]) =>
+        (region.x > whole.x && x < region.x + 2) || (right < width && x > right - 2) ||
+        (region.y > whole.y && y < region.y + 2) || (bottom < height && y > bottom - 2));
+      if (!cut && kept.every((other) => overlap(quad, other) <= 0.4)) kept.push(quad);
+    }
+  }
+  return kept;
+}
+
+/** Where to look, and how wide a tile is there. Known when the photo was lined up with outlines. */
+export interface Area {
+  readonly tile: number;
+  readonly region: Region;
+}
+
+/** Only find the tiles, for the live picture, which is already as small as it can be. */
+export const find = async (photo: ImageBitmap, base: string): Promise<Quad[]> =>
+  findIn(await loadModels(base), photo, { x: 0, y: 0, width: photo.width, height: photo.height }, 1);
+
+/** Find and name every face-up tile in a photo. */
+export async function recognize(photo: ImageBitmap, area: Area | undefined, base: string, withFlowers: boolean): Promise<FoundTile[]> {
+  const models = await loadModels(base);
+  const flowers = withFlowers ? await loadFlowers(models.ort, base) : null;
+  const { width, height } = photo;
+  const quads = area === undefined
+    ? await findIn(models, photo, { x: 0, y: 0, width, height })
+    : await findAll(models, photo, area, CLEAR_TILE);
+  // A few at a time, to keep memory down on a phone.
+  const image = pixelsOf(photo, width, height);
+  const out: FoundTile[] = [];
+  for (let i = 0; i < quads.length; i += 24) out.push(...(await name(models, flowers, image, quads.slice(i, i + 24))));
+  return out;
+}
+
+async function name({ ort, reader }: Models, flowers: InferenceSession | null, image: ImageData, quads: readonly Quad[]): Promise<FoundTile[]> {
+  // Each tile is read both ways up, because the finder cannot tell which way that is.
+  const one = 3 * CROP * CROP;
+  const crops = new Float32Array(quads.length * 2 * one);
+  quads.forEach((quad, i) => {
+    cropInto(crops, i * 2 * one, image, quad);
+    cropInto(crops, (i * 2 + 1) * one, image, [quad[2], quad[3], quad[0], quad[1]]);
+  });
+  const input = { image: new ort.Tensor("float32", crops, [quads.length * 2, 3, CROP, CROP]) };
+  const chances = async (session: InferenceSession) => {
+    const logits = (await session.run(input))["classes"]!.data as Float32Array;
+    const classes = logits.length / (quads.length * 2);
+    return quads.map((_, i) => {
+      const a = softmax(logits.slice(i * 2 * classes, (i * 2 + 1) * classes));
+      const b = softmax(logits.slice((i * 2 + 1) * classes, (i * 2 + 2) * classes));
+      return a.map((value, index) => (value + b[index]!) / 2);
+    });
+  };
+  const likely = await chances(reader);
+  const extra = flowers && (await chances(flowers));
+  return quads.flatMap((quad, i) => {
+    const read = judge(likely[i]!, extra?.[i]);
+    return read ? [{ quad, ...read }] : [];
+  });
+}

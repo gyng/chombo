@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tsbuildinfo
+# Photos stay private until their owner agrees to publish them.
+photos/
+.env*
+.venv/
+data/
+runs/
+__pycache__/

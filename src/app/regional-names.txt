@@ -1,0 +1,177 @@
+[hongkong]
+Common hand|平糊|Ping wu
+All in triplets|對對糊|Deoi deoi wu
+Mixed one suit|混一色|Wan jat sik
+All one suit|清一色|Cing jat sik
+Seven pairs|七對子|Cat deoi zi
+Small winds|小四喜|Siu sei hei
+Great winds|大四喜|Daai sei hei
+Mixed orphans|花么九|Faa jiu gau
+Big three dragons|大三元|Daai saam jyun
+Small dragons|小三元|Siu saam jyun
+Dragon pong|三元牌|Saam jyun paai
+Seat wind|門風|Mun fung
+Prevailing wind|圈風|Hyun fung
+No flowers|無花|Mou faa
+Own flower|正花|Zing faa
+Own season|正花|Zing faa
+All flowers|一台花|Jat toi faa
+All seasons|一台花|Jat toi faa
+Self-pick|自摸|Zi mo
+Concealed hand|門前清|Mun cin cing
+Robbing the kong|搶槓|Coeng gong
+Last catch|海底撈月|Hoi dai laau jyut
+Win on a replacement tile|槓上開花|Gong soeng hoi faa
+Thirteen orphans|十三么|Sap saam jiu
+All kongs|十八羅漢|Sap baat lo hon
+All concealed pongs|坎坎糊|Ham ham wu
+Nine gates|九子連環|Gau zi lin waan
+All honors|字一色|Zi jat sik
+All terminals|清么九|Cing jiu gau
+Heavenly hand|天糊|Tin wu
+Earthly hand|地糊|Dei wu
+[singapore]
+Thirteen wonders|十三幺|Shi san yao
+Ping hu|平胡|Ping hu
+All chows|臭平胡|Chou ping hu
+All pongs|碰碰胡|Peng peng hu
+All terminals|清幺九|Qing yao jiu
+Half terminals|混幺九|Hun yao jiu
+Half color|混一色|Hun yi se
+Full color|清一色|Qing yi se
+Big three dragons|大三元|Da san yuan
+Small three dragons|小三元|Xiao san yuan
+Dragon pong|三元牌|San yuan pai
+Big four winds|大四喜|Da si xi
+Small four winds|小四喜|Xiao si xi
+Seat wind|门风|Men feng
+Prevailing wind|圈风|Quan feng
+Replacement tile|杠上开花|Gang shang kai hua
+Last tile|海底捞月|Hai di lao yue
+Robbing the kong|抢杠|Qiang gang
+Eight flowers|八仙过海|Ba xian guo hai
+Own flower|正花|Zheng hua
+Own season|正花|Zheng hua
+Full set of flowers|一台花|Yi tai hua
+Full set of seasons|一台花|Yi tai hua
+Animals|动物|Dong wu
+Full set of animals|四只动物|Si zhi dong wu
+[taiwan]
+Human hand|人胡|Ren hu
+Heavenly hand|天胡|Tian hu
+Earthly hand|地胡|Di hu
+Concealed self-draw|門清自摸|Men qing zi mo
+Concealed hand|門清|Men qing
+Self-draw|自摸|Zi mo
+Half begged|半求|Ban qiu
+All begged|全求|Quan qiu
+Single wait|獨聽|Du ting
+Robbing the kong|搶槓|Qiang gang
+Replacement tile|槓上開花|Gang shang kai hua
+Last draw|海底撈月|Hai di lao yue
+Last discard|河底撈魚|He di lao yu
+Ping hu|平胡|Ping hu
+Three concealed pongs|三暗刻|San an ke
+Four concealed pongs|四暗刻|Si an ke
+Five concealed pongs|五暗刻|Wu an ke
+All pongs|碰碰胡|Peng peng hu
+Mixed one suit|混一色|Hun yi se
+Pure one suit|清一色|Qing yi se
+All honors|字一色|Zi yi se
+Big three dragons|大三元|Da san yuan
+Small three dragons|小三元|Xiao san yuan
+Dragon pong|三元牌|San yuan pai
+Big four winds|大四喜|Da si xi
+Small four winds|小四喜|Xiao si xi
+Seat wind|門風|Men feng
+Round wind|圈風|Quan feng
+Eight flowers|八仙過海|Ba xian guo hai
+Own flower|正花|Zheng hua
+Own season|正花|Zheng hua
+Full set of flowers|花槓|Hua gang
+Full set of seasons|花槓|Hua gang
+Dealer|莊家|Zhuang jia
+Dealer repeats|連莊拉莊|Lian zhuang la zhuang
+[china]
+Big four winds|大四喜|Da si xi
+Big three dragons|大三元|Da san yuan
+All green|绿一色|Lü yi se
+Nine gates|九莲宝灯|Jiu lian bao deng
+Four kongs|四杠|Si gang
+Seven shifted pairs|连七对|Lian qi dui
+Thirteen orphans|十三幺|Shi san yao
+All terminals|清幺九|Qing yao jiu
+Little four winds|小四喜|Xiao si xi
+Little three dragons|小三元|Xiao san yuan
+All honors|字一色|Zi yi se
+Four concealed pungs|四暗刻|Si an ke
+Pure terminal chows|一色双龙会|Yi se shuang long hui
+Quadruple chow|一色四同顺|Yi se si tong shun
+Four pure shifted pungs|一色四节高|Yi se si jie gao
+Four shifted chows|一色四步高|Yi se si bu gao
+Three kongs|三杠|San gang
+All terminals and honors|混幺九|Hun yao jiu
+Seven pairs|七对|Qi dui
+Greater honors and knitted tiles|七星不靠|Qi xing bu kao
+All even pungs|全双刻|Quan shuang ke
+Full flush|清一色|Qing yi se
+Pure triple chow|一色三同顺|Yi se san tong shun
+Pure shifted pungs|一色三节高|Yi se san jie gao
+Upper tiles|全大|Quan da
+Middle tiles|全中|Quan zhong
+Lower tiles|全小|Quan xiao
+Pure straight|清龙|Qing long
+Three-suited terminal chows|三色双龙会|San se shuang long hui
+Pure shifted chows|一色三步高|Yi se san bu gao
+All fives|全带五|Quan dai wu
+Triple pung|三同刻|San tong ke
+Three concealed pungs|三暗刻|San an ke
+Lesser honors and knitted tiles|全不靠|Quan bu kao
+Knitted straight|组合龙|Zu he long
+Upper four|大于五|Da yu wu
+Lower four|小于五|Xiao yu wu
+Big three winds|三风刻|San feng ke
+Mixed straight|花龙|Hua long
+Reversible tiles|推不倒|Tui bu dao
+Mixed triple chow|三色三同顺|San se san tong shun
+Mixed shifted pungs|三色三节高|San se san jie gao
+Chicken hand|无番和|Wu fan hu
+Last tile draw|妙手回春|Miao shou hui chun
+Last tile claim|海底捞月|Hai di lao yue
+Out with replacement tile|杠上开花|Gang shang kai hua
+Robbing the kong|抢杠和|Qiang gang hu
+Two concealed kongs|双暗杠|Shuang an gang
+All pungs|碰碰和|Peng peng hu
+Half flush|混一色|Hun yi se
+Mixed shifted chows|三色三步高|San se san bu gao
+All types|五门齐|Wu men qi
+Melded hand|全求人|Quan qiu ren
+Two dragon pungs|双箭刻|Shuang jian ke
+Concealed kong and melded kong|明暗杠|Ming an gang
+Outside hand|全带幺|Quan dai yao
+Fully concealed hand|不求人|Bu qiu ren
+Two melded kongs|双明杠|Shuang ming gang
+Last tile|和绝张|Hu jue zhang
+Dragon pung|箭刻|Jian ke
+Prevalent wind|圈风刻|Quan feng ke
+Seat wind|门风刻|Men feng ke
+Concealed hand|门前清|Men qian qing
+All chows|平和|Ping hu
+Tile hog|四归一|Si gui yi
+Double pung|双同刻|Shuang tong ke
+Two concealed pungs|双暗刻|Shuang an ke
+Concealed kong|暗杠|An gang
+All simples|断幺|Duan yao
+Pure double chow|一般高|Yi ban gao
+Mixed double chow|喜相逢|Xi xiang feng
+Short straight|连六|Lian liu
+Two terminal chows|老少副|Lao shao fu
+Pung of terminals or honors|幺九刻|Yao jiu ke
+Melded kong|明杠|Ming gang
+One voided suit|缺一门|Que yi men
+No honors|无字|Wu zi
+Edge wait|边张|Bian zhang
+Closed wait|坎张|Kan zhang
+Single wait|单钓将|Dan diao jiang
+Self-drawn|自摸|Zi mo
+Flowers|花牌|Hua pai

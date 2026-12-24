@@ -1,0 +1,216 @@
+import { countKinds, isHonor, rankOf } from "../score/tiles";
+import type { Tile, Wind } from "../score/tiles";
+import type { RegionalId, RegionalWin, RulesetId } from "../rulesets";
+import { firstTurnName, REGIONAL } from "../rulesets";
+import type { Hand, Meld, MeldType, Situation } from "../score/types";
+
+/** What the next tile tapped in the picker becomes. */
+export type Target = "hand" | MeldType | "dora" | "ura";
+
+/** A hand still being entered. */
+export interface Draft {
+  /** Sets in a full hand, besides the pair. */
+  readonly sets: 4 | 5;
+  readonly concealed: readonly Tile[];
+  /** Position in `concealed`, or null for the tile added last. */
+  readonly winning: number | null;
+  readonly melds: readonly Meld[];
+  readonly dora: readonly Tile[];
+  readonly ura: readonly Tile[];
+  readonly win: "tsumo" | "ron";
+  readonly seatWind: Wind;
+  readonly roundWind: Wind;
+  readonly riichi: "none" | "single" | "double";
+  readonly ippatsu: boolean;
+  readonly lastTile: boolean;
+  readonly afterKan: boolean;
+  readonly robbedKan: boolean;
+  readonly firstTurn: boolean;
+  readonly honba: number;
+  readonly riichiSticks: number;
+  // The rest is for other rulesets. See rulesets/shared.ts.
+  readonly flowers: readonly number[];
+  readonly animals: readonly number[];
+  readonly lastOfKind: boolean;
+  readonly repeats: number;
+  readonly dealerDiscarded: boolean;
+  /** What an American card says the hand is worth. */
+  readonly cardValue: number;
+  readonly jokerless: boolean;
+}
+
+export const EMPTY: Draft = {
+  sets: 4,
+  concealed: [], winning: null, melds: [], dora: [], ura: [],
+  win: "ron", seatWind: 0, roundWind: 0, riichi: "none",
+  ippatsu: false, lastTile: false, afterKan: false, robbedKan: false, firstTurn: false,
+  honba: 0, riichiSticks: 0,
+  flowers: [], animals: [], lastOfKind: false, repeats: 0, dealerDiscarded: false, cardValue: 25, jokerless: false,
+};
+
+/** Clear the hand but keep what carries over to the next one. */
+export const nextHand = ({ sets, seatWind, roundWind }: Draft): Draft => ({
+  ...EMPTY, sets, seatWind, roundWind,
+});
+
+/** Carry on under other rules, keeping the tiles if they can still be a hand. */
+export function underRules(draft: Draft, id: RulesetId): Draft {
+  const sets = id === "riichi" || id === "american" ? 4 : REGIONAL[id].sets;
+  if (id === "riichi" || sets !== draft.sets) return { ...nextHand(draft), sets, ...(sets === draft.sets && keep(draft)) };
+  const plain = (tiles: readonly Tile[]) => tiles.map((tile) => (tile.red ? { kind: tile.kind, red: false } : tile));
+  const { concealed, melds, winning } = keep(draft);
+  return {
+    ...nextHand(draft), winning, flowers: draft.flowers, win: draft.win,
+    concealed: plain(concealed), melds: melds.map((meld) => ({ ...meld, tiles: plain(meld.tiles) })),
+  };
+}
+const keep = ({ concealed, melds, winning }: Draft) => ({ concealed, melds, winning });
+
+export const handSize = (draft: Draft): number => draft.sets * 3 + 2 - draft.melds.length * 3;
+export const winningIndex = (draft: Draft): number => draft.winning ?? draft.concealed.length - 1;
+
+/** The tiles that tapping `tile` would add for this target. Each is its own object, so one can be corrected alone. */
+const tilesFor = (tile: Tile, target: Target): Tile[] => sameTiles(tile, target).map((one) => ({ ...one }));
+function sameTiles(tile: Tile, target: Target): Tile[] {
+  const plain = { kind: tile.kind, red: false };
+  if (target === "chi") {
+    return [tile, { kind: tile.kind + 1, red: false }, { kind: tile.kind + 2, red: false }];
+  }
+  if (target === "pon") return [tile, plain, plain];
+  if (target === "openKan" || target === "closedKan") return [tile, plain, plain, plain];
+  return [tile];
+}
+
+const isMeldType = (target: Target): target is MeldType =>
+  target !== "hand" && target !== "dora" && target !== "ura";
+
+export function canAdd(draft: Draft, tile: Tile, target: Target): boolean {
+  if (target === "hand" && draft.concealed.length >= handSize(draft)) return false;
+  if (isMeldType(target) && (draft.melds.length === draft.sets || draft.concealed.length > handSize(draft) - 3)) {
+    return false;
+  }
+  if ((target === "dora" || target === "ura") && draft[target].length === 5) return false;
+  if (target === "chi" && (isHonor(tile.kind) || rankOf(tile.kind) > 7)) return false;
+  const used = [
+    ...draft.concealed, ...draft.melds.flatMap((m) => m.tiles), ...draft.dora, ...draft.ura,
+  ];
+  const adding = tilesFor(tile, target);
+  if (tile.red && used.some((other) => other.red && other.kind === tile.kind)) return false;
+  return countKinds([...used, ...adding]).every((count) => count <= 4);
+}
+
+export function addTile(draft: Draft, tile: Tile, target: Target): Draft {
+  if (!canAdd(draft, tile, target)) return draft;
+  if (target === "hand") return { ...draft, concealed: [...draft.concealed, { ...tile }] };
+  if (isMeldType(target)) {
+    return { ...draft, melds: [...draft.melds, { type: target, tiles: tilesFor(tile, target) }] };
+  }
+  return { ...draft, [target]: [...draft[target], { ...tile }] };
+}
+
+export function removeConcealed(draft: Draft, index: number): Draft {
+  const { winning } = draft;
+  return {
+    ...draft,
+    concealed: draft.concealed.filter((_, i) => i !== index),
+    winning: winning === null || winning === index ? null : winning > index ? winning - 1 : winning,
+  };
+}
+
+/** Discard a tile. The next one added is the draw, so it becomes the winning tile. */
+export const throwTile = (draft: Draft, index: number): Draft => ({ ...removeConcealed(draft, index), winning: null });
+
+/** Which circumstances are possible, so the form never offers a contradiction. */
+export function possible(draft: Draft) {
+  const { win } = draft;
+  const closed = draft.melds.every((meld) => meld.type === "closedKan");
+  const hasKan = draft.melds.some(({ type }) => type === "openKan" || type === "closedKan");
+  const riichi = closed && draft.riichi !== "none";
+  const afterKan = win === "tsumo" && hasKan;
+  const usesAfterKan = afterKan && draft.afterKan;
+  const robbedKan = win === "ron";
+  return {
+    riichi: closed,
+    ura: riichi,
+    ippatsu: riichi && !usesAfterKan,
+    afterKan,
+    robbedKan,
+    lastTile: !usesAfterKan && !(robbedKan && draft.robbedKan),
+    firstTurn: win === "tsumo" && draft.melds.length === 0 && !riichi && !draft.lastTile,
+  };
+}
+
+export function toHand(draft: Draft): Hand | null {
+  const winningTile = draft.concealed[winningIndex(draft)];
+  if (winningTile === undefined || draft.concealed.length !== handSize(draft)) return null;
+  return { concealed: draft.concealed, melds: draft.melds, winningTile };
+}
+
+/** Answers that are no longer possible are ignored, and return if they become possible again. */
+export function toSituation(draft: Draft): Situation {
+  const can = possible(draft);
+  return {
+    win: draft.win,
+    seatWind: draft.seatWind,
+    roundWind: draft.roundWind,
+    ...(can.riichi && draft.riichi !== "none" && { riichi: draft.riichi }),
+    ippatsu: can.ippatsu && draft.ippatsu,
+    lastTile: can.lastTile && draft.lastTile,
+    afterKan: can.afterKan && draft.afterKan,
+    robbedKan: can.robbedKan && draft.robbedKan,
+    firstTurn: can.firstTurn && draft.firstTurn,
+    doraIndicators: draft.dora,
+    uraIndicators: can.ura ? draft.ura : [],
+    honba: draft.honba,
+    riichiSticks: draft.riichiSticks,
+  };
+}
+
+/** Like `possible`, for the other rulesets. */
+export function possibleIn(id: RegionalId, draft: Draft) {
+  const selfDrawn = draft.win === "tsumo";
+  const kong = draft.melds.some(({ type }) => type === "openKan" || type === "closedKan");
+  // Flowers and animals are replaced like kongs, but only a kong counts under Chinese rules.
+  const replaced = kong || (id !== "china" && draft.flowers.length + draft.animals.length > 0);
+  const robbedKan = !selfDrawn;
+  return {
+    lastTile: !(robbedKan && draft.robbedKan),
+    afterKan: selfDrawn && replaced,
+    robbedKan,
+    lastOfKind: id === "china",
+    firstTurn: draft.melds.length === 0 && !draft.lastTile && firstTurnName(id, selfDrawn, draft.seatWind) !== null,
+  };
+}
+
+export function toWin(id: RegionalId, draft: Draft): RegionalWin | null {
+  const hand = toHand(draft);
+  if (!hand) return null;
+  const can = possibleIn(id, draft);
+  return {
+    hand, selfDrawn: draft.win === "tsumo", seatWind: draft.seatWind, roundWind: draft.roundWind,
+    lastTile: can.lastTile && draft.lastTile, afterKong: can.afterKan && draft.afterKan,
+    robbedKong: can.robbedKan && draft.robbedKan, firstTurn: can.firstTurn && draft.firstTurn,
+    lastOfKind: can.lastOfKind && draft.lastOfKind,
+    flowers: draft.flowers, animals: REGIONAL[id].animals ? draft.animals : [],
+    repeats: draft.repeats, dealerDiscarded: draft.dealerDiscarded,
+  };
+}
+
+const KEY = "chombo.hand";
+
+/** Keep the hand for when the page reloads, which phones do on a whim. Null forgets it. */
+export function saveDraft(id: RulesetId, draft: Draft | null) {
+  try {
+    if (draft) sessionStorage.setItem(KEY, JSON.stringify({ id, draft }));
+    else sessionStorage.removeItem(KEY);
+  } catch { /* Private windows may refuse. The app works without it. */ }
+}
+
+export function savedDraft(id: RulesetId): Draft | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { id: RulesetId; draft: Draft } | null;
+    // An older version may have saved something else.
+    if (saved?.id !== id || Object.keys(EMPTY).some((key) => !(key in saved.draft))) return null;
+    return saved.draft;
+  } catch { return null; }
+}

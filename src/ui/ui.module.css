@@ -1,0 +1,106 @@
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--control);
+}
+
+.row {
+  display: flex;
+  /* A long control drops below its label on a narrow phone. */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  min-height: var(--space-8);
+  padding: var(--space-1) 0;
+}
+.row + .row {
+  border-top: 1px solid var(--gray-a3);
+}
+
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* Tighter than Radix's own, so four winds fit beside their label. */
+.scroll :global(.rt-SegmentedControlItemLabel) {
+  padding: 0 var(--space-3);
+}
+.scroll[data-fill="true"] {
+  width: 100%;
+}
+.scroll[data-fill="true"] > * {
+  width: 100%;
+}
+.scroll[data-fill="true"] :global(.rt-SegmentedControlItemLabel) {
+  padding: 0 1px;
+  font-size: var(--font-size-2);
+}
+
+/* A finger needs more room than the switch itself takes up. */
+.switch {
+  position: relative;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+}
+.stepper output {
+  min-width: var(--space-7);
+  text-align: center;
+}
+
+.slider {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  height: var(--control);
+}
+
+/* Taller than Radix's default, for fingers. */
+.menu [role^="menuitem"] {
+  min-height: var(--control);
+  min-width: 160px;
+}
+
+.fullScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  background: var(--color-background);
+}
+
+.toggles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+.toggles button {
+  padding-inline: 0;
+  font-size: var(--font-size-2);
+}
+
+.sheetEnd {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+.toggles button[data-unsure="true"] {
+  outline: 2px dashed var(--warn);
+  outline-offset: 1px;
+}

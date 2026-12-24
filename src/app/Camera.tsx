@@ -1,0 +1,250 @@
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { areaOf, countTiles, zonesFor } from "../scan/guide";
+import type { Deal, Layout, Zone } from "../scan/guide";
+import type { Quad } from "../scan/geometry";
+import { find } from "../scan/reader";
+import type { Wind } from "../score/tiles";
+import { tableZones } from "../scan/table";
+import type { TableZone } from "../scan/table";
+import { Button, Choice, FullScreen, Muted } from "../ui";
+import s from "./app.module.css";
+import { windName } from "./names";
+
+const LABELS = {
+  dora: "Dora", ura: "Ura dora", hand: "Hand", winning: "Win", called: "Called sets", discards: "Discards", flowers: "Flowers",
+};
+
+/** What the outlines were for, and with a whole table, where the winner sat. */
+export interface Shot {
+  readonly layout: Layout;
+  readonly seatWind: Wind;
+}
+
+/** Browsers only allow this on a secure page. Without it, the phone's own camera is used. */
+export const canShowCamera = () => navigator.mediaDevices?.getUserMedia !== undefined;
+
+const AUTO_KEY = "chombo.autoPhoto";
+/** How long a full hand has to stay put before the photo takes itself. */
+const HOLD = 1200;
+
+const rest = (time: number) => new Promise((done) => setTimeout(done, Math.max(120, time)));
+
+/** Torch is in every Android browser, but not yet in the standard types. */
+type Torch = MediaTrackConstraintSet & { torch?: boolean };
+
+/** Above a row. Inside a larger outline, on the side its player's tiles reach last. */
+function labelAt(zone: Zone | TableZone, row: number) {
+  if (zone.height < row * 1.5) return { x: zone.x, y: zone.y - row * 0.14 };
+  const nearest = "seat" in zone && zone.seat === 0;
+  return { x: zone.x + row * 0.14, y: nearest ? zone.y + zone.height - row * 0.14 : zone.y + row * 0.4 };
+}
+
+interface CameraProps {
+  readonly deal: Deal;
+  readonly seatWind: Wind;
+  readonly onPhoto: (photo: Blob, shot: Shot) => void;
+  readonly onClose: () => void;
+  /** Take the photo with the phone's own camera instead. */
+  readonly onFallBack: () => void;
+}
+
+export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: CameraProps) => {
+  const video = useRef<HTMLVideoElement>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const [layout, setLayout] = useState<Shot["layout"]>("hand");
+  const [seatWind, setSeatWind] = useState(start);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [quads, setQuads] = useState<readonly Quad[] | null>(null);
+  const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== "off");
+  const track = useRef<MediaStreamTrack | null>(null);
+  const [light, setLight] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let closed = false;
+    navigator.mediaDevices
+      .getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      })
+      .then((opened) => {
+        stream = opened;
+        // The screen may have been closed while the browser was asking for permission.
+        if (closed) return opened.getTracks().forEach((track) => track.stop());
+        if (video.current) video.current.srcObject = opened;
+        track.current = opened.getVideoTracks()[0] ?? null;
+        // The phone can take the camera away, for a call or when it locks. Closing it here does not count.
+        track.current?.addEventListener("ended", () => setProblem("The camera stopped."));
+        const can = track.current?.getCapabilities?.() as { torch?: boolean } | undefined;
+        if (can?.torch) setLight(false);
+      })
+      .catch((error: unknown) => {
+        const refused = error instanceof DOMException && error.name === "NotAllowedError";
+        setProblem(refused ? "The browser is not allowed to use the camera." : "The camera could not be opened.");
+      });
+    return () => {
+      closed = true;
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  // Also runs when the phone is turned, because the picture changes shape.
+  const measure = () => {
+    const { videoWidth: width, videoHeight: height } = video.current!;
+    if (width > 0) setSize({ width, height });
+  };
+
+  const taken = useRef(false);
+  const capture = () => {
+    if (taken.current) return;
+    taken.current = true;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.current!.videoWidth;
+    canvas.height = video.current!.videoHeight;
+    canvas.getContext("2d")!.drawImage(video.current!, 0, 0);
+    canvas.toBlob((photo) => {
+      if (photo) onPhoto(photo, { layout, seatWind });
+      else setProblem("The photo could not be saved.");
+    }, "image/jpeg", 0.95);
+  };
+
+  // Keep looking for tiles, one picture at a time, for as long as the camera is open.
+  useEffect(() => {
+    if (!size) return;
+    let closed = false;
+    const area = areaOf(layout, size.width, size.height, deal);
+    const look = async () => {
+      let failures = 0;
+      while (!closed) {
+        const began = performance.now();
+        if (!document.hidden && video.current && video.current.readyState >= 2) {
+          try {
+            const found = await find(video.current, area);
+            failures = 0;
+            if (!closed) setQuads(found);
+          } catch (error) {
+            // One bad picture is no reason to stop. The photo can be taken without the live view too.
+            if (++failures < 5) { await rest(500); continue; }
+            console.warn("No live view.", error);
+            return;
+          }
+        }
+        // Rest as long as it worked, so the phone stays cool.
+        await rest(performance.now() - began);
+      }
+    };
+    void look();
+    return () => {
+      closed = true;
+      setQuads(null);
+    };
+  }, [size, layout, deal]);
+
+  const count = quads && size && layout === "hand" ? countTiles(quads, size.width, size.height, deal) : null;
+  const holding = auto && count !== null && count.complete && (!deal.dora || count.tiles.dora > 0);
+  // Changes when a tile is added or taken away, which starts the wait again.
+  const seen = count ? Object.values(count.tiles).join() : "";
+  const shoot = useRef(capture);
+  useEffect(() => { shoot.current = capture; });
+  useEffect(() => {
+    if (!holding) return;
+    const timer = setTimeout(() => {
+      navigator.vibrate?.(40);
+      shoot.current();
+    }, HOLD);
+    return () => clearTimeout(timer);
+  }, [holding, seen]);
+
+  const zones = !size ? [] : layout === "table" ? tableZones(size.width, size.height) : zonesFor(size.width, size.height, deal);
+  // Labels as tall as the hand outline allows, whatever the shape of the others.
+  const text = zones.find((zone) => zone.name === "hand")?.height ?? 0;
+  return (
+    <FullScreen title="Scan hand" onClose={onClose}>
+      <div className={s.camera}>
+      <div className={s.viewfinder}>
+        <video ref={video} autoPlay playsInline muted onLoadedMetadata={measure} onResize={measure} />
+        {size && (
+          <svg viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
+            {quads?.map((quad, index) => (
+              <polygon key={`tile ${index}`} points={quad.map((point) => point.join()).join(" ")} />
+            ))}
+            {zones.map((zone, index) => (
+              <g key={index} data-empty={count !== null && zone.name in count.tiles && count.tiles[zone.name as keyof typeof count.tiles] === 0}>
+                <rect x={zone.x} y={zone.y} width={zone.width} height={zone.height} rx={text * 0.08} />
+                <text
+                  {...labelAt(zone, text)}
+                  fontSize={text * 0.36}
+                >
+                  {LABELS[zone.name]}
+                  {count && count.tiles[zone.name as keyof typeof count.tiles] > 0 && ` ${count.tiles[zone.name as keyof typeof count.tiles]}`}
+                </text>
+              </g>
+            ))}
+          </svg>
+        )}
+        {problem && (
+          <div className={s.problem} role="alert">
+            <p>{problem}</p>
+            <Button look="primary" onClick={onFallBack}>Use phone camera</Button>
+          </div>
+        )}
+      </div>
+      {!problem && (
+        <div className={s.cameraOptions}>
+          {/* A whole table is read as a riichi game. */}
+          {deal.dora && (
+            <Choice
+              label="Photo of"
+              value={layout}
+              onChange={setLayout}
+              options={[["hand", "Hand"], ["table", "Whole table"]]}
+            />
+          )}
+          {layout === "table" && (
+            <Choice
+              label="Winner’s seat"
+              value={String(seatWind)}
+              onChange={(wind) => setSeatWind(Number(wind) as Wind)}
+              options={[0, 1, 2, 3].map((wind) => [String(wind), windName(wind)] as const)}
+            />
+          )}
+          <Muted className={s.guide} role="status">
+            {layout === "table"
+              ? "Pick the winner’s seat. Stand behind them, with the dora in the middle and sets to each player’s right."
+              : (auto ? count?.message : count?.message.replace(" Hold still.", " Take the photo.")) ?? "Line the tiles up with the outlines. Leave empty any you don’t need."}
+          </Muted>
+        </div>
+      )}
+      <div className={s.shutter}>
+        <Button onClick={onClose}>Cancel</Button>
+        <button
+          type="button" aria-label="Take photo" disabled={size === null} data-holding={holding}
+          style={{ "--hold": `${HOLD}ms` } as CSSProperties} onClick={capture}
+        />
+        <span className={s.cameraExtras}>
+          {light !== null && (
+            <Button
+              look={light ? "primary" : "plain"} aria-pressed={light}
+              onClick={() => {
+                track.current?.applyConstraints({ advanced: [{ torch: !light } as Torch] })
+                  .then(() => setLight(!light), () => setLight(null));
+              }}
+            >
+              Light
+            </Button>
+          )}
+          {layout === "hand" && !problem && (
+            <Button
+              look={auto ? "primary" : "plain"} aria-pressed={auto}
+              onClick={() => { localStorage.setItem(AUTO_KEY, auto ? "off" : "on"); setAuto(!auto); }}
+            >
+              Auto
+            </Button>
+          )}
+        </span>
+      </div>
+      </div>
+    </FullScreen>
+  );
+};

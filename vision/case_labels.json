@@ -1,0 +1,9 @@
+{
+  "about": "Labels for majiang2, read by eye. Each tray is four corners in photo pixels, then its rows. '-' is a flower or season tile.",
+  "majiang2": [
+    {"corners": [[56, 155], [586, 145], [601, 447], [56, 461]],
+     "rows": ["8m 9m 2s 7z 1s - - 4z 5p", "9s 9s 2s 2s 4s - - 3z 5p", "5s 5s 6s 3m 1p 4z 3z - -", "2p 3p 3m 1z 6p 7m 5z 6m 6m"]},
+    {"corners": [[44, 480], [591, 470], [601, 801], [46, 811]],
+     "rows": ["1p 2p 3p 4p 5p 6p 7p 8p 9p", "1s 2s 3s 4s 5s 6s 7s 8s 9s", "1m 2m 3m 4m 5m 6m 7m 8m 9m", "1z 2z 3z 4z 7z 6z 5z - -"]}
+  ]
+}

@@ -1,0 +1,50 @@
+/*
+ * The design system is Radix Themes. These names are what the app's own styles
+ * may use, so color, type and shape are only ever chosen in the theme.
+ */
+.radix-themes {
+  --bg: var(--color-background);
+  --fg: var(--gray-12);
+  --mute: var(--gray-11);
+  --line: var(--gray-a5);
+  --fill: var(--gray-a3);
+  --warn: var(--orange-10);
+  --control: var(--space-7);
+  --round: var(--radius-3);
+  --default-font-family: "Noto Sans JP", "Noto Sans SC", "Noto Sans TC", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The same design, with the characters drawn the way each language writes them. */
+:lang(zh-Hans) {
+  font-family: "Noto Sans SC", var(--default-font-family);
+}
+:lang(zh-Hant) {
+  font-family: "Noto Sans TC", var(--default-font-family);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+
+:where(ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(h1, h2, h3, p) {
+  margin: 0;
+  font: inherit;
+}
+
+:where(button, input) {
+  font-family: inherit;
+}
+:where(button) {
+  touch-action: manipulation;
+}

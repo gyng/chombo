@@ -1,0 +1,106 @@
+import type { Wind } from "../score/tiles";
+import type { Payment } from "../score/types";
+
+/** Counted from whoever was dealer in the first hand. */
+export type Player = 0 | 1 | 2 | 3;
+export const PLAYERS: readonly Player[] = [0, 1, 2, 3];
+
+type PerPlayer<T> = readonly [T, T, T, T];
+
+/** Everything about the game between two hands, and the riichi declared in this one. */
+export interface Game {
+  /** The last round wind that is played. */
+  readonly lastRound: Wind;
+  readonly points: PerPlayer<number>;
+  readonly roundWind: Wind;
+  readonly dealer: Player;
+  readonly honba: number;
+  /** Riichi sticks on the table, each worth 1,000. */
+  readonly sticks: number;
+  readonly riichi: PerPlayer<boolean>;
+  /** What the last hand changed, for showing beside the points. */
+  readonly change: PerPlayer<number> | null;
+  /** The planned rounds are over, or someone is below zero. */
+  readonly over: boolean;
+}
+
+const STICK = 1000;
+const NOBODY: PerPlayer<boolean> = [false, false, false, false];
+
+export const newGame = (lastRound: Wind): Game => ({
+  lastRound, points: [25000, 25000, 25000, 25000], roundWind: 0, dealer: 0, honba: 0, sticks: 0,
+  riichi: NOBODY, change: null, over: false,
+});
+
+const forEach = <T>(value: (player: Player) => T): PerPlayer<T> => [value(0), value(1), value(2), value(3)];
+
+export const seatWind = (game: Game, player: Player): Wind => ((player - game.dealer + 4) % 4) as Wind;
+
+export const canRiichi = (game: Game, player: Player): boolean =>
+  !game.over && (game.riichi[player] || game.points[player] >= STICK);
+
+/** Declare riichi, or take back one declared by mistake. */
+export function toggleRiichi(game: Game, player: Player): Game {
+  if (!canRiichi(game, player)) return game;
+  const paid = game.riichi[player] ? -1 : 1;
+  return {
+    ...game,
+    points: forEach((p) => game.points[p] - (p === player ? paid * STICK : 0)),
+    sticks: game.sticks + paid,
+    riichi: forEach((p) => (p === player ? !game.riichi[p] : game.riichi[p])),
+  };
+}
+
+/** Pay out and move to the next hand. */
+function settle(game: Game, paid: PerPlayer<number>, next: { stays: boolean; honba: number; sticks: number }): Game {
+  const before = forEach((p) => game.points[p] + paid[p]);
+  const { stays, honba } = next;
+  const dealer = stays ? game.dealer : (((game.dealer + 1) % 4) as Player);
+  const roundEnds = !stays && dealer === 0;
+  const over = before.some((value) => value < 0) || (roundEnds && game.roundWind >= game.lastRound);
+  // Riichi sticks nobody won go to first place. A tie goes to whoever sat earlier at the start.
+  const first = before.indexOf(Math.max(...before));
+  const left = over ? next.sticks * STICK : 0;
+  const change = forEach((p) => paid[p] + (p === first ? left : 0));
+  const points = forEach((p) => game.points[p] + change[p]);
+  return {
+    ...game, points, honba, sticks: over ? 0 : next.sticks, change, over, riichi: NOBODY,
+    // Keep showing the final hand once the game is over.
+    dealer: over ? game.dealer : dealer,
+    roundWind: roundEnds && !over ? (((game.roundWind + 1) % 4) as Wind) : game.roundWind,
+  };
+}
+
+export interface Win {
+  readonly winner: Player;
+  /** Null when the winner drew the tile. */
+  readonly discarder: Player | null;
+  readonly payment: Payment;
+}
+
+export function recordWin(game: Game, { winner, discarder, payment }: Win): Game {
+  const owes = (player: Player): number => {
+    if (player === winner) return 0;
+    if (payment.type === "ron") return player === discarder ? payment.discarder : 0;
+    if (payment.type === "dealerTsumo") return payment.each;
+    return player === game.dealer ? payment.dealer : payment.others;
+  };
+  const owed = PLAYERS.reduce<number>((sum, player) => sum + owes(player), 0);
+  const change = forEach((p) => (p === winner ? owed + game.sticks * STICK : 0 - owes(p)));
+  const stays = winner === game.dealer;
+  return settle(game, change, { stays, honba: stays ? game.honba + 1 : 0, sticks: 0 });
+}
+
+/** The wall ran out. Those one tile from winning share 3,000 from the rest. */
+export function recordDraw(game: Game, ready: readonly Player[]): Game {
+  const count = ready.length;
+  const shared = count > 0 && count < 4;
+  const change = forEach((p) =>
+    !shared ? 0 : ready.includes(p) ? 3000 / count : -3000 / (4 - count),
+  );
+  return settle(game, change, { stays: ready.includes(game.dealer), honba: game.honba + 1, sticks: game.sticks });
+}
+
+/** The hand was called off, such as for four riichi or nine different ones, nines and honors. */
+export const recordAbort = (game: Game): Game =>
+  settle(game, [0, 0, 0, 0], { stays: true, honba: game.honba + 1, sticks: game.sticks });

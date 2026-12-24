@@ -1,0 +1,53 @@
+# Developing Chombo
+
+```sh
+npm install
+npm run dev
+npm test
+npm run build
+npm run phone               # secure page for a phone on the same network, port 4443
+node tools/check-callouts.mjs  # plays wins of every size and style and saves screenshots; needs Chrome
+node tools/check-styles-menu.mjs  # tries everything in Settings; needs Chrome
+node tools/check-title.mjs  # the glitching title and the fonts; needs Chrome
+node tools/check-corrections.mjs  # misread, doubtful, missing and extra tiles, and putting them right
+node tools/check-guide.mjs  # the yaku guide and the discard helper
+node tools/check-flowers.mjs  # scans a hand with flowers and animals; needs Chrome and a picture in data/
+node tools/check-game.mjs   # moving between hands and between rules; needs Chrome
+python tools/make_fonts.py  # run after adding Japanese or Chinese text; a unit test fails if you forget
+node tools/check-rules.mjs  # every ruleset; needs Chrome
+node tools/shoot-readme.mjs # the README pictures, link preview and icons; needs Chrome and the pictures in data/
+node tools/check-app.mjs    # headless browser checks of the last build; needs Chrome and the pictures in data/
+```
+
+Phones only allow the live camera on a secure page. `npm run phone` signs its own, so the phone
+shows a warning to accept once. On a plain http page, scanning uses the phone's normal camera instead.
+
+- `src/score`: the scorer. Plain TypeScript with no browser code.
+- `src/scan`: finds and names tiles in a photo, and works out what each one is for.
+- `src/replay`: works out the order of play from the discards and calls.
+- `src/game`: the score keeper.
+- `src/app`: the screen.
+- `vision`: makes the training pictures, and trains and tests the three models.
+- `src/callout`: the win callouts, in three.js. `show.ts` decides how big a win looks, and `styles/` how each style looks.
+- `src/ui`: the design system, a thin layer over [Radix Themes](https://www.radix-ui.com/themes). Use these
+  controls and the names in `tokens.css` rather than new colors or sizes.
+
+Pushing to `main` tests the app and publishes it with GitHub Pages, once Pages is set to
+"GitHub Actions" in the repository settings.
+
+`npm test` compares the scorer with 4,000 random hands scored by the unrelated
+[`mahjong`](https://pypi.org/project/mahjong/) Python package. `tools/make_score_fixtures.py` generates them.
+
+Not covered: liability payments (pao), nagashi mangan, renhou and three-player games.
+
+## How the rules were checked
+
+| Rules | Based on | Checked against |
+|---|---|---|
+| Hong Kong | the usual faan table | `hk-mahjong`, 3,000 random hands |
+| Singapore | singaporemahjong.com | worked examples |
+| Taiwan | the common sixteen-tile table | worked examples |
+| China | the 2006 competition rulebook | PyMahjongGB, 5,000 random hands |
+| American | the value on the player's own card | worked examples |
+
+Flowers and animals are read by a second model, only downloaded under rules that use them.

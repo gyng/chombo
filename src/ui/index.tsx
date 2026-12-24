@@ -1,0 +1,264 @@
+import {
+  Button as ThemeButton, Dialog as ThemeDialog, DropdownMenu, Heading, IconButton, SegmentedControl, Select, Slider as ThemeSlider,
+  Switch as ThemeSwitch, Text, Theme,
+} from "@radix-ui/themes";
+import { Dialog } from "radix-ui";
+import { useSyncExternalStore } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import s from "./ui.module.css";
+
+const DARK = matchMedia("(prefers-color-scheme: dark)");
+const watchDark = (changed: () => void) => {
+  DARK.addEventListener("change", changed);
+  return () => DARK.removeEventListener("change", changed);
+};
+
+/** Everything on screen sits inside this. It follows the phone's light or dark setting. */
+export const Design = ({ children }: { readonly children: ReactNode }) => {
+  const dark = useSyncExternalStore(watchDark, () => DARK.matches);
+  return (
+    <Theme appearance={dark ? "dark" : "light"} accentColor="gray" grayColor="gray" radius="medium">
+      {children}
+    </Theme>
+  );
+};
+
+const LOOKS = {
+  /** The main thing to do on the screen. One at a time. */
+  primary: { variant: "solid", highContrast: true },
+  plain: { variant: "soft", highContrast: true },
+} as const;
+
+interface ButtonProps extends Omit<ComponentProps<"button">, "color"> {
+  readonly look?: keyof typeof LOOKS | undefined;
+}
+
+export const Button = ({ look = "plain", ...props }: ButtonProps) => (
+  <ThemeButton type="button" size="3" {...LOOKS[look]} {...props} />
+);
+
+/** A section's title, with an optional control beside it. */
+export const Title = ({ children, side }: { readonly children: ReactNode; readonly side?: ReactNode }) => (
+  <div className={s.title}>
+    <Heading as="h2" size="3" weight="medium">{children}</Heading>
+    {side}
+  </div>
+);
+
+export const Muted = ({ children, ...props }: Omit<ComponentProps<"p">, "color">) => (
+  <Text as="p" size="2" color="gray" {...props}>{children}</Text>
+);
+
+interface RowProps {
+  readonly label: string;
+  readonly children: ReactNode;
+}
+
+/** A setting: its name on the left, its control on the right. */
+export const Row = ({ label, children }: RowProps) => (
+  <div className={s.row}>
+    <Text size="3">{label}</Text>
+    {children}
+  </div>
+);
+
+interface ChoiceProps<T extends string> {
+  readonly label: string;
+  /** "" when nothing is chosen yet. */
+  readonly value: T | "";
+  readonly options: readonly (readonly [value: T, label: string])[];
+  readonly onChange: (value: T) => void;
+  /** Share out the whole width, for a control with many options. */
+  readonly fill?: boolean;
+}
+
+/** Pick exactly one of a few options. Scrolls sideways when they don't fit. */
+export const Choice = <T extends string>({ label, value, options, onChange, fill = false }: ChoiceProps<T>) => (
+  <div className={s.scroll} data-fill={fill}>
+    <SegmentedControl.Root size="3" aria-label={label} value={value} onValueChange={(next) => onChange(next as T)}>
+      {options.map(([option, text]) => (
+        <SegmentedControl.Item key={option} value={option}>{text}</SegmentedControl.Item>
+      ))}
+    </SegmentedControl.Root>
+  </div>
+);
+
+interface SwitchProps {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
+
+export const Switch = ({ label, checked, onChange }: SwitchProps) => (
+  <ThemeSwitch size="3" highContrast className={s.switch} aria-label={label} checked={checked} onCheckedChange={onChange} />
+);
+
+interface StepperProps {
+  readonly label: string;
+  readonly value: number;
+  readonly onChange: (value: number) => void;
+  readonly from?: number;
+  readonly to?: number;
+  readonly by?: number;
+}
+
+export const Stepper = ({ label, value, onChange, from = 0, to = Infinity, by = 1 }: StepperProps) => (
+  <div className={s.stepper} role="group" aria-label={label}>
+    <IconButton
+      size="3" variant="soft" highContrast aria-label={`Fewer ${label}`}
+      disabled={value <= from} onClick={() => onChange(value - by)}
+    >
+      <Icon name="minus" />
+    </IconButton>
+    <output>{value}</output>
+    <IconButton size="3" variant="soft" highContrast aria-label={`More ${label}`} disabled={value >= to} onClick={() => onChange(value + by)}>
+      <Icon name="plus" />
+    </IconButton>
+  </div>
+);
+
+interface SliderProps {
+  readonly label: string;
+  /** What the value means, read out. */
+  readonly text: string;
+  readonly max: number;
+  readonly value: number;
+  readonly onChange: (value: number) => void;
+}
+
+export const Slider = ({ label, text, max, value, onChange }: SliderProps) => (
+  <div className={s.slider}>
+    <ThemeSlider
+      size="3" highContrast aria-label={label} aria-valuetext={text}
+      min={0} max={max} value={[value]} onValueChange={([next]) => onChange(next!)}
+    />
+  </div>
+);
+
+const ICONS = {
+  minus: "M3 7.5h9", plus: "M3 7.5h9M7.5 3v9", left: "M9 3.5 5 7.5l4 4", right: "m6 3.5 4 4-4 4",
+  more: "M3 7.5h.01M7.5 7.5h.01M12 7.5h.01",
+} as const;
+
+const Icon = ({ name }: { readonly name: keyof typeof ICONS }) => (
+  <svg width="18" height="18" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeLinecap="round"
+    strokeLinejoin="round" strokeWidth={name === "more" ? 2 : 1.2} aria-hidden="true">
+    <path d={ICONS[name]} />
+  </svg>
+);
+
+export const IconAction = ({ icon, ...props }: Omit<ComponentProps<"button">, "color"> & {
+  readonly icon: keyof typeof ICONS;
+  readonly "aria-label": string;
+}) => (
+  <IconButton type="button" size="3" variant="soft" highContrast {...props}>
+    <Icon name={icon} />
+  </IconButton>
+);
+
+interface FullScreenProps {
+  /** Read out, not shown. */
+  readonly title: string;
+  readonly children: ReactNode;
+  readonly onClose: () => void;
+}
+
+/** Covers the page. Always dark, so what it shows is the brightest thing on the screen. */
+export const FullScreen = ({ title, children, onClose }: FullScreenProps) => (
+  <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Portal>
+      <Theme asChild appearance="dark" accentColor="gray" grayColor="gray" radius="medium">
+        <Dialog.Content className={s.fullScreen} aria-label={title} aria-describedby={undefined}>
+          <Dialog.Title hidden>{title}</Dialog.Title>
+          {children}
+        </Dialog.Content>
+      </Theme>
+    </Dialog.Portal>
+  </Dialog.Root>
+);
+
+export interface MenuEntry {
+  readonly label: string;
+  readonly disabled?: boolean;
+  readonly onSelect: () => void;
+}
+
+interface MenuProps {
+  /** The button that opens the menu. */
+  readonly children: ReactNode;
+  readonly items: readonly MenuEntry[];
+}
+
+export const Menu = ({ children, items }: MenuProps) => (
+  <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Trigger>{children}</DropdownMenu.Trigger>
+    <DropdownMenu.Content size="2" variant="soft" highContrast className={s.menu} collisionPadding={8}>
+      {items.map((item) => (
+        <DropdownMenu.Item key={item.label} disabled={item.disabled ?? false} onSelect={item.onSelect}>
+          {item.label}
+        </DropdownMenu.Item>
+      ))}
+    </DropdownMenu.Content>
+  </DropdownMenu.Root>
+);
+
+interface TogglesProps {
+  readonly label: string;
+  readonly names: readonly string[];
+  /** Which are on, by position. */
+  /** These get an outline, to look at again. */
+  readonly unsure?: readonly number[];
+  readonly value: readonly number[];
+  readonly onChange: (value: readonly number[]) => void;
+}
+
+/** Any number of things that are each there or not, four to a row. */
+export const Toggles = ({ label, names, value, unsure = [], onChange }: TogglesProps) => (
+  <div className={s.toggles} role="group" aria-label={label}>
+    {names.map((name, index) => {
+      const on = value.includes(index);
+      return (
+        <Button
+          key={name} look={on ? "primary" : "plain"} aria-pressed={on} data-unsure={unsure.includes(index)}
+          onClick={() => onChange(on ? value.filter((other) => other !== index) : [...value, index].sort((a, b) => a - b))}
+        >
+          {name}
+        </Button>
+      );
+    })}
+  </div>
+);
+
+interface PickProps<T extends string> {
+  readonly label: string;
+  readonly value: T;
+  readonly options: readonly (readonly [value: T, label: string])[];
+  readonly onChange: (value: T) => void;
+}
+
+/** One of several, when there are too many to show side by side. */
+export const Pick = <T extends string>({ label, value, options, onChange }: PickProps<T>) => (
+  <Select.Root size="3" value={value} onValueChange={(next) => onChange(next as T)}>
+    <Select.Trigger variant="soft" aria-label={label} />
+    <Select.Content position="popper" variant="soft" highContrast>
+      {options.map(([id, text]) => <Select.Item key={id} value={id}>{text}</Select.Item>)}
+    </Select.Content>
+  </Select.Root>
+);
+
+interface SheetProps {
+  readonly title: string;
+  readonly children: ReactNode;
+  readonly onClose: () => void;
+}
+
+/** A panel over the page, for things that are set once. */
+export const Sheet = ({ title, children, onClose }: SheetProps) => (
+  <ThemeDialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <ThemeDialog.Content size="3" maxWidth="440px" aria-describedby={undefined}>
+      <ThemeDialog.Title size="4" weight="medium">{title}</ThemeDialog.Title>
+      {children}
+      <div className={s.sheetEnd}><Button look="primary" onClick={onClose}>Done</Button></div>
+    </ThemeDialog.Content>
+  </ThemeDialog.Root>
+);

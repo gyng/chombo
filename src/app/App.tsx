@@ -1,0 +1,762 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { rankDiscards } from "../score/discard";
+import { scoreHand } from "../score/score";
+import { parseTiles, tileName } from "../score/tiles";
+import type { Tile, Wind } from "../score/tiles";
+import type { FoundTile } from "../scan/recognize";
+import { Button, Choice, Menu, Muted, Pick, Row, Stepper, Switch, Title } from "../ui";
+import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
+import type { Outcome, RulesetId, Settings } from "../rulesets";
+import { planOutcome, planShow, sampleShow, savedStyle, saveStyle } from "../callout/show";
+import type { Show, StyleName } from "../callout/show";
+import { savedVoice, saveVoice, say, sound, unlockSound } from "../callout/sound";
+import type { Voice } from "../callout/sound";
+import {
+  addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, throwTile, toHand,
+  toSituation, toWin, underRules, winningIndex,
+} from "./draft";
+import type { Draft, Target } from "./draft";
+import type { ScanTarget } from "../scan/scan";
+import type { Deal } from "../scan/guide";
+import { Camera, canShowCamera } from "./Camera";
+import type { Shot } from "./Camera";
+import { ReplayView } from "./ReplayView";
+import type { Replay } from "../replay/replay";
+import { allTiles, correct, doubtsIn, overused } from "./checks";
+import { PhotoButton, PhotoView } from "./Photo";
+import { Crop, Swap } from "./Swap";
+import type { Source } from "./Swap";
+import type { Photo } from "./Photo";
+import { newGame, PLAYERS, recordWin, seatWind } from "../game/game";
+import type { Game, Player } from "../game/game";
+import { Scoreboard } from "./Scoreboard";
+import { useGame } from "./useGame";
+import { AmericanForm, RegionalForm } from "./Regional";
+import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
+import type { Mode } from "./Result";
+import s from "./app.module.css";
+import { spokenName, TileButton } from "./TileFace";
+import { meldName, plainName, useLook, windName, yakuName } from "./names";
+import { Wordmark } from "../ui/Wordmark";
+import { Discards } from "./Discards";
+import { Guide } from "./Guide";
+import { Settings as SettingsSheet } from "./Settings";
+import { WINDS } from "./words";
+
+const PICKER = ["1234056789m", "1234056789p", "1234056789s", "1234567z"].map(parseTiles);
+
+
+const FLAGS = ["ippatsu", "lastTile", "afterKan", "robbedKan", "firstTurn"] as const;
+
+const flagName = (flag: (typeof FLAGS)[number], { win, seatWind }: Draft): string => plainName(yakuName(({
+  ippatsu: "ippatsu",
+  lastTile: win === "tsumo" ? "haitei" : "houtei",
+  afterKan: "rinshan",
+  robbedKan: "chankan",
+  firstTurn: seatWind === 0 ? "tenhou" : "chiihou",
+} as const)[flag]));
+
+const MODE_KEY = "chombo.mode";
+const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animals">;
+
+// Three.js is large, and only needed once somebody wins.
+const Callout = lazy(() => import("../callout/Callout").then((module) => ({ default: module.Callout })));
+
+export function App() {
+  useLook();
+  const windOptions = [0, 1, 2, 3].map((wind) => [String(wind), windName(wind)] as const);
+  const [chosen, setChosen] = useState(savedRuleset);
+  const [entered, setDraft] = useState(() => savedDraft(chosen) ?? underRules(EMPTY, chosen));
+  const { game, canUndo, start, play, undo, end } = useGame();
+  // The scoreboard only knows riichi.
+  const rules = game ? "riichi" : chosen;
+  const regional = rules === "riichi" || rules === "american" ? null : rules;
+  const deal = useMemo((): Deal => ({
+    sets: regional ? REGIONAL[regional].sets : 4, dora: rules === "riichi",
+    ...(regional ? { bonus: REGIONAL[regional].animals ? "flowers and animals" : "flowers" } : {}),
+  }), [regional, rules]);
+  const [settings, setSettings] = useState<Settings>(() => (regional ? savedSettings(regional) : {}));
+  const [winner, setWinner] = useState<Player | null>(null);
+  const [discarder, setDiscarder] = useState<Player | null>(null);
+  const declared = game !== null && winner !== null && game.riichi[winner];
+  // In a game, the scoreboard already knows all of this.
+  const withGame = (own: Draft): Draft => game === null ? own : {
+    ...own,
+    seatWind: winner === null ? own.seatWind : seatWind(game, winner),
+    roundWind: game.roundWind,
+    honba: game.honba,
+    riichiSticks: game.sticks,
+    riichi: !declared ? "none" : own.riichi === "double" ? "double" : "single",
+  };
+  const draft = withGame(entered);
+  const [target, setTarget] = useState<Target>("hand");
+  const [mode, setMode] = useState<Mode>(() =>
+    localStorage.getItem(MODE_KEY) === "scholar" ? "scholar" : "assistant",
+  );
+
+  const [photos, setPhotos] = useState<Partial<Record<ScanTarget, Photo>>>({});
+  // What the photos offered for each tile. Typed tiles are not in it.
+  const [reads, setReads] = useState<ReadonlyMap<Tile, FoundTile>>(new Map());
+  /** Tiles from a photo that somebody has looked at. */
+  const [checked, setChecked] = useState<ReadonlySet<Tile>>(new Set());
+  /** The photo did not show which tile won, so ask rather than guess. */
+  const [askWinner, setAskWinner] = useState(false);
+  const [unsureBonus, setUnsureBonus] = useState(NO_BONUS);
+  /** The tile being swapped. */
+  const [editing, setEditing] = useState<Tile | null>(null);
+  /** A scan is not scored until somebody has looked it over. */
+  const [reviewing, setReviewing] = useState(false);
+  const latestScan = useRef(0);
+  const [replayed, setReplayed] = useState<{ replay: Replay; seatWind: Wind } | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const phoneCamera = useRef<HTMLInputElement>(null);
+  const busy = Object.values(photos).some((photo) => photo.state === "reading");
+
+  const takePhoto = async (file: Blob, into: ScanTarget, shot?: Shot) => {
+    const id = ++latestScan.current;
+    const show = (photo: Photo) => setPhotos((current) => ({ ...current, [into]: photo }));
+    const url = URL.createObjectURL(file);
+    if (photos[into]) URL.revokeObjectURL(photos[into].url);
+    show({ url, state: "reading" });
+    try {
+      const { scan } = await import("../scan/scan");
+      const { change, reads: more, replay: played = null, riichi = [], winnerClear, unsure, ...seen } = await scan(file, { target: into, deal, ...shot });
+      if (id !== latestScan.current) return;
+      setReads((current) => new Map([...current, ...more]));
+      setDraft((current) => ({ ...current, ...change }));
+      setTarget("hand");
+      setEditing(null);
+      if (more.size > 0) setReviewing(true);
+      else if (into === "hand") setReviewing(false);
+      if (into === "hand") {
+        setAskWinner(winnerClear === false && (change.concealed?.length ?? 0) > 0);
+        setUnsureBonus(unsure ?? NO_BONUS);
+      }
+      if (into === "hand") setReplayed(played && { replay: played, seatWind: shot!.seatWind });
+      if (game && shot?.layout === "table") {
+        const at = (seat: number) => PLAYERS.find((player) => seatWind(game, player) === (shot.seatWind + seat) % 4)!;
+        setWinner(at(0));
+        setDiscarder(played?.discarder ? at(played.discarder) : null);
+        // Riichi costs points, so say so rather than change the score from a photo.
+        const missing = riichi.map(at).filter((player) => !game.riichi[player]);
+        if (missing.length > 0) {
+          const who = missing.map((player) => WINDS[seatWind(game, player)]).join(" and ");
+          seen.message = `${who} declared riichi on the table. Tap Riichi under their score to count it.`;
+        }
+      }
+      show({ url, state: "done", table: shot?.layout === "table", ...seen });
+    } catch (error) {
+      console.error(error);
+      if (id === latestScan.current) show({ url, state: "failed" });
+    }
+  };
+
+  /** What Clear wiped, until something new is entered. */
+  const [cleared, setCleared] = useState<(() => void) | null>(null);
+  const clear = () => {
+    // Also makes a scan still running count for nothing.
+    latestScan.current++;
+    setCleared(null);
+    setPhotos({});
+    setReplayed(null);
+    setReads(new Map());
+    setChecked(new Set());
+    setAskWinner(false);
+    setUnsureBonus(NO_BONUS);
+    setEditing(null);
+    setReviewing(false);
+    setDraft((current) => ({ ...nextHand(current), ...(game && { riichi: "none" }) }));
+    setTarget("hand");
+    setWinner(null);
+    setDiscarder(null);
+  };
+
+  const clearByHand = () => {
+    const restore = () => {
+      setPhotos(Object.fromEntries(Object.entries(photos).filter(([, photo]) => photo.state === "done")));
+      setReplayed(replayed);
+      setReads(reads);
+      setChecked(checked);
+      setAskWinner(askWinner);
+      setUnsureBonus(unsureBonus);
+      setReviewing(reviewing);
+      setDraft(entered);
+      setWinner(winner);
+      setDiscarder(discarder);
+      setCleared(null);
+    };
+    clear();
+    setCleared(() => restore);
+  };
+
+  const changeRules = (id: RulesetId) => {
+    saveRuleset(id);
+    setChosen(id);
+    if (id !== "riichi" && id !== "american") setSettings(savedSettings(id));
+    // Photos were read for the old rules, and a scan may still be running.
+    clear();
+    const kept = underRules(entered, id);
+    setDraft(kept);
+    // A tile that was hard to read still is, even if red fives have just become plain ones.
+    const tilesOf = ({ concealed, melds }: Draft) => [...concealed, ...melds.flatMap((meld) => meld.tiles)];
+    const before = tilesOf(entered);
+    setChecked(new Set(tilesOf(kept).filter((_, i) => checked.has(before[i]!))));
+    setAskWinner(askWinner && kept.concealed.length > 0);
+    setReviewing(reviewing && kept.concealed.length > 0);
+    setReads(new Map(tilesOf(kept).flatMap((tile, i) => {
+      const read = reads.get(before[i]!);
+      return read ? [[tile, read] as const] : [];
+    })));
+  };
+
+  /** Save how the hand ended and get ready for the next one. */
+  const handOver = (next: Game) => {
+    play(next);
+    clear();
+    window.scrollTo({ top: 0 });
+  };
+
+  const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }));
+  const can = possible(draft);
+  const left = handSize(draft) - draft.concealed.length;
+  // Ura dora only exist after riichi, so fall back if riichi is switched off.
+  const adding: Target = target === "ura" && !can.ura ? "hand" : target;
+  const hand = toHand(draft);
+  const result = rules === "riichi" && hand ? scoreHand(hand, toSituation(draft)) : null;
+  // Fourteen tiles that can't win yet: what to throw?
+  const throwing = result && !result.ok && (result.problem === "notWinningShape" || result.problem === "noYaku");
+  const discards = throwing ? rankDiscards(draft.concealed, draft.melds, draft.dora, draft) : null;
+  const win = regional && toWin(regional, draft);
+  const outcome: Outcome | null =
+    rules === "american" ? scoreAmerican(draft.cardValue, { selfDrawn: draft.win === "tsumo", jokerless: draft.jokerless })
+    : regional && win ? scoreRegional(regional, win, settings)
+    : null;
+  /** Whether a full hand is complete. One that is not full yet has nothing wrong with it. */
+  const wins = (own: Draft): boolean => {
+    const full = toHand(own);
+    if (!full || rules === "american") return true;
+    if (!regional) {
+      const scored = scoreHand(full, toSituation(own));
+      return scored.ok || scored.problem === "noYaku" || scored.problem === "badSituation";
+    }
+    const scored = scoreRegional(regional, toWin(regional, own)!, settings);
+    return scored.ok || scored.complete === true;
+  };
+  const doubtsOf = (own: Draft, read = reads, seen = checked) => doubtsIn(own, read, seen, possible(own).ura, wins);
+  const doubts = doubtsOf(draft);
+  const unsure = (tile: Tile) => doubts.some((doubt) => doubt.tile === tile);
+  // A tile still in doubt would come back looking certain, because the photo is gone.
+  const settled = !reviewing && doubts.length === 0 && !askWinner && unsureBonus.flowers.length + unsureBonus.animals.length === 0;
+  useEffect(() => saveDraft(rules, settled ? entered : null), [rules, settled, entered]);
+  const crowded = overused(allTiles(draft, can.ura));
+
+  const placed = new Map(allTiles(entered, true).flatMap((tile) => {
+    const read = reads.get(tile);
+    return read ? [[read.quad, tile] as const] : [];
+  }));
+  const sourceOf = (tile: Tile): Source | null => {
+    const found = reads.get(tile);
+    if (!found) return null;
+    for (const photo of Object.values(photos)) {
+      if (photo.state === "done" && photo.found.some(({ quad }) => quad === found.quad)) return { ...photo, found };
+    }
+    return null;
+  };
+  const tilePicker = PICKER.map((tiles) => tiles.filter((tile) => deal.dora || !tile.red));
+
+  /** Say what the tapped tile really is. */
+  const settle = (to: Tile) => {
+    const next = correct(entered, editing!, { ...to });
+    const read = new Map(reads), seen = new Set(checked);
+    for (const [old, now] of next.swapped) {
+      const found = reads.get(old);
+      if (found) read.set(now, found);
+      seen.add(now);
+    }
+    setDraft(next.draft);
+    setReads(read);
+    setChecked(seen);
+    setEditing(null);
+  };
+  /** Everything has been looked at, marked or not. */
+  const score = () => {
+    setChecked(new Set([...checked, ...allTiles(entered, true)]));
+    setUnsureBonus(NO_BONUS);
+    setEditing(null);
+    setReviewing(false);
+  };
+  const chooseWinner = (index: number) => {
+    set({ winning: index });
+    setAskWinner(false);
+    setEditing(null);
+  };
+  /** What else can be done with the tapped tile. */
+  const actionsFor = (tile: Tile) => {
+    const act = (label: string, change: (own: Draft) => Draft) =>
+      ({ label, onSelect: () => { setDraft(change); setEditing(null); } });
+    const index = entered.concealed.indexOf(tile);
+    if (index >= 0) {
+      const isWinner = !askWinner && left === 0 && index === winningIndex(draft);
+      return [
+        ...(isWinner ? [] : [{ label: "Winning tile", primary: askWinner, onSelect: () => chooseWinner(index) }]),
+        act("Remove", (own) => removeConcealed(own, index)),
+      ];
+    }
+    const type = (["dora", "ura"] as const).find((name) => entered[name].includes(tile));
+    if (type) return [act("Remove", (own) => ({ ...own, [type]: own[type].filter((other) => other !== tile) }))];
+    const kan = entered.melds.find(({ tiles }) => tiles.length === 4 && tiles.includes(tile));
+    if (!kan) return [];
+    const open = kan.type === "openKan";
+    return [act(open ? "Make it concealed" : "Make it open", (own) => ({
+      ...own, melds: own.melds.map((meld) => (meld === kan ? { ...meld, type: open ? "closedKan" as const : "openKan" as const } : meld)),
+    }))];
+  };
+  const photoView = (type: ScanTarget) => photos[type] && (
+    <PhotoView
+      photo={photos[type]}
+      room={type === "hand" && left > 0}
+      outcomeOf={(found) => {
+        const tile = placed.get(found.quad);
+        return !tile ? "unused" : unsure(tile) ? "unsure" : "used";
+      }}
+      onTap={(found) => {
+        const tile = placed.get(found.quad);
+        if (tile) setEditing(tile);
+        else if (type === "hand" && !found.bonus && left > 0) {
+          const extra = { ...found.guesses[0]!.tile };
+          setReads(new Map(reads).set(extra, found));
+          set({ concealed: [...entered.concealed, extra] });
+        }
+      }}
+    />
+  );
+  const noteFor = (tile: Tile, isWinner = false) =>
+    [isWinner && "winning tile", unsure(tile) && "check this"].filter(Boolean).join(", ") || undefined;
+  const toggle = (tile: Tile) => setEditing(editing === tile ? null : tile);
+  const tileButton = (tile: Tile, key: number, isWinner = false) => (
+    <TileButton
+      key={key} tile={tile} aria-expanded={editing === tile} note={noteFor(tile, isWinner)}
+      data-wins={isWinner} data-unsure={unsure(tile)} onClick={() => toggle(tile)}
+    />
+  );
+  /** The same tiles as they are in the photo, in the same places. Typed ones leave a gap. */
+  const cropsOf = (tiles: readonly Tile[]) => tiles.map((tile, key) => {
+    const source = sourceOf(tile);
+    return source
+      ? <span key={key} className={s.cropped} data-open={editing === tile} data-unsure={unsure(tile)} onClick={() => toggle(tile)}><Crop {...source} /></span>
+      : <span key={key} />;
+  });
+  const inPhoto = (tiles: readonly Tile[]) => tiles.some((tile) => sourceOf(tile) !== null);
+  const calledTiles = draft.melds.flatMap((meld) => meld.tiles);
+  /** Opens right under the row with the tapped tile in it. */
+  const swapFor = (tiles: readonly Tile[]) => editing && tiles.includes(editing) && (
+    <Swap
+      tile={editing}
+      guesses={(reads.get(editing)?.guesses ?? []).map((guess) => guess.tile).filter((tile) => deal.dora || !tile.red)}
+      doubt={doubts.find(({ tile }) => tile === editing) ?? null}
+      picker={tilePicker}
+      onPick={settle}
+      actions={actionsFor(editing)}
+    />
+  );
+  const blank = draft.concealed.length + draft.melds.length + draft.dora.length + draft.ura.length + draft.flowers.length + draft.animals.length === 0
+    && !(rules === "american" && (draft.jokerless || draft.cardValue !== EMPTY.cardValue))
+    && Object.keys(photos).length === 0;
+  const from = draft.win === "ron" && discarder !== winner ? discarder : null;
+  const asks = game === null || game.over || left > 0 ? null
+    : winner === null ? "Choose who won"
+    : draft.win === "ron" && from === null ? "Choose who discarded"
+    : null;
+  // A hand from the middle of a game has no winning tile to ask for.
+  const needsWinner = askWinner && left === 0 && wins(draft);
+  const hidden = reviewing || needsWinner;
+  const canRecord = game !== null && !game.over && winner !== null && asks === null && !hidden && result?.ok === true;
+
+  const [voice, setVoice] = useState(savedVoice);
+  const [style, setStyle] = useState(savedStyle);
+  const [won, setWon] = useState<{ show: Show; tileUrl: string | null } | null>(null);
+  /** Call from a tap, or the phone will not allow the sound. */
+  const announce = () => {
+    if (!result?.ok && !outcome?.ok) return;
+    unlockSound();
+    const tile = draft.concealed[winningIndex(draft)];
+    setWon({
+      show: result?.ok ? planShow(result.score, draft.win, draft.honba, draft.riichiSticks, style)
+        : planOutcome(rules, outcome as Extract<Outcome, { ok: true }>, draft.win === "tsumo", style),
+      tileUrl: tile ? `tiles/${tileName(tile)}.svg` : null,
+    });
+  };
+  /** Show off a style with a made-up win. */
+  const preview = (next: StyleName, yakuman = false) => {
+    unlockSound();
+    setWon({ show: sampleShow(next, yakuman), tileUrl: yakuman ? "tiles/7z.svg" : "tiles/0p.svg" });
+  };
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const changeStyle = (next: StyleName) => {
+    saveStyle(next);
+    setStyle(next);
+  };
+  const changeVoice = (next: Voice) => {
+    unlockSound();
+    saveVoice(next);
+    setVoice(next);
+    void say(next, "ron");
+  };
+
+  const add = (tile: Tile) => {
+    setDraft((current) => addTile(current, tile, adding));
+    // One tile makes a whole called set, so go straight back to the hand.
+    if (adding !== "dora" && adding !== "ura") setTarget("hand");
+  };
+
+  const changeMode = (next: Mode) => {
+    localStorage.setItem(MODE_KEY, next);
+    setMode(next);
+  };
+
+  const modeChoice = (
+    <Choice label="Mode" value={mode} onChange={changeMode} options={[["assistant", "Assistant"], ["scholar", "Scholar"]]} />
+  );
+  const missing = `${left < 0 ? "Remove" : "Add"} ${Math.abs(left)}${left > 0 ? " more" : ""} ${Math.abs(left) === 1 ? "tile" : "tiles"}`;
+
+  return (
+    <div className={s.page}>
+      <header className={s.header}>
+        <Wordmark />
+        <span className={s.actions}>
+        {!game && <Pick label="Rules" value={rules} options={RULESETS} onChange={changeRules} />}
+        <Menu
+          items={[
+            ...(game || rules !== "riichi" ? [] : [
+              { label: "New game, East and South", onSelect: () => start(newGame(1)) },
+              { label: "New game, East only", onSelect: () => start(newGame(0)) },
+            ]),
+            ...(rules === "riichi" ? [{ label: "Yaku guide", onSelect: () => setGuideOpen(true) }] : []),
+            { label: "Settings", onSelect: () => setSettingsOpen(true) },
+          ]}
+        >
+          <Button>Menu</Button>
+        </Menu>
+        </span>
+      </header>
+
+      {game && (
+        <Scoreboard
+          // Each hand starts afresh, even if a draw was half recorded.
+          key={`${game.roundWind} ${game.dealer} ${game.honba} ${game.over}`}
+          game={game}
+          canUndo={canUndo}
+          onPlay={play}
+          onRiichi={() => { unlockSound(); void sound(voice, "slam"); void say(voice, "riichi"); }}
+          onHandOver={handOver}
+          onUndo={undo}
+          onEnd={() => { end(); clear(); }}
+        />
+      )}
+
+      <main className={s.main}>
+        {rules !== "american" && <section aria-label="Hand" className={s.entry}>
+          <div className={s.photoButtons}>
+            <PhotoButton
+              primary
+              camera
+              inputRef={phoneCamera}
+              onOpen={canShowCamera() ? () => setCameraOpen(true) : undefined}
+              disabled={busy}
+              onPhoto={(file) => takePhoto(file, "hand")}
+            >
+              Scan hand
+            </PhotoButton>
+            <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>Choose photo</PhotoButton>
+          </div>
+          {photoView("hand")}
+          {inPhoto([...draft.concealed, ...calledTiles]) && (
+            // Hidden from screen readers, which get the same from the tiles below.
+            <div className={s.crops} aria-hidden="true">
+              <Muted>In your photo</Muted>
+              <div className={s.hand}>{cropsOf(draft.concealed)}</div>
+              {inPhoto(calledTiles) && (
+                <div className={s.calledCrops}>
+                  {draft.melds.map((meld, index) => <span key={index}>{cropsOf(meld.tiles)}</span>)}
+                </div>
+              )}
+              <Muted>Read as</Muted>
+            </div>
+          )}
+          <div className={s.hand}>
+            {draft.concealed.map((tile, index) => tileButton(tile, index, !askWinner && left === 0 && index === winningIndex(draft)))}
+            {Array.from({ length: Math.max(0, left) }, (_, index) => (
+              <span key={index} className={s.gap} />
+            ))}
+          </div>
+
+          {swapFor(draft.concealed)}
+          {draft.melds.map((meld, index) => (
+            <div key={index}>
+            <Row label={plainName(meldName(meld.type, rules))}>
+              <span className={s.group}>
+                {meld.tiles.map((tile, i) => tileButton(tile, i))}
+                <Button className={s.remove} onClick={() => set({ melds: draft.melds.filter((_, i) => i !== index) })}>
+                  Remove
+                </Button>
+              </span>
+            </Row>
+            {swapFor(meld.tiles)}
+            </div>
+          ))}
+
+          <div className={s.targets}>
+            <Choice
+              label="Add to"
+              fill
+              value={adding}
+              onChange={setTarget}
+              options={[
+                ["hand", "Hand"],
+                ["chi", regional ? "Chow" : "Chi"],
+                ["pon", regional ? "Pong" : "Pon"],
+                ["openKan", regional ? "Kong" : "Kan"],
+                ["closedKan", "Closed"],
+                ...(regional ? [] : [["dora", "Dora"] as const]),
+                ...(can.ura ? [["ura", "Ura"] as const] : []),
+              ]}
+            />
+          </div>
+          <Muted className={s.hint}>{adding === "hand" && (askWinner || draft.winning !== null) ? "Tap a tile to swap it, remove it, or make it the winning tile." : regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>
+
+          {/* A full hand only takes indicators, so make way for how it was won. */}
+          {!editing && (left > 0 || adding === "dora" || adding === "ura") && <div className={s.picker}>
+            {PICKER.map((tiles, row) => (
+              <div key={row}>
+                {tiles.filter((tile) => deal.dora || !tile.red).map((tile, index) => (
+                  <TileButton
+                    key={index}
+                    tile={tile}
+                    disabled={!canAdd(draft, tile, adding)}
+                    onClick={() => add(tile)}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>}
+        </section>}
+
+        <div>
+          {regional && (
+            <RegionalForm
+              id={regional} draft={draft} set={set} settings={settings}
+              unsure={unsureBonus} onChecked={() => setUnsureBonus(NO_BONUS)}
+              onSettings={(next) => { saveSettings(regional, next); setSettings(next); }}
+            />
+          )}
+          {rules === "american" && <AmericanForm draft={draft} set={set} />}
+          {discards && !reviewing && crowded === null && (
+            <Discards ranked={discards} scholar={mode === "scholar"} side={modeChoice} onThrow={(index) => { setDraft(throwTile(entered, index)); setAskWinner(false); }} />
+          )}
+          {rules === "riichi" && <section aria-label="Win">
+            <Title>How it was won</Title>
+            {(["dora", "ura"] as const).filter((type) => type === "dora" || can.ura).map((type) => {
+              const name = type === "dora" ? "Dora indicators" : "Ura indicators";
+              return (
+                <div key={type}>
+                  <Row label={name}>
+                    <span className={s.group}>
+                      {inPhoto(draft[type]) && <span className={s.besideCrops} aria-hidden="true">{cropsOf(draft[type])}</span>}
+                      {draft[type].map((tile, i) => tileButton(tile, i))}
+                      <PhotoButton
+                        camera
+                        label={`Scan ${name.toLowerCase()}`}
+                        disabled={busy}
+                        onPhoto={(file) => takePhoto(file, type)}
+                      >
+                        Scan
+                      </PhotoButton>
+                    </span>
+                  </Row>
+                  {swapFor(draft[type])}
+                  {photoView(type)}
+                </div>
+              );
+            })}
+            <Row label="Won by">
+              <Choice
+                label="Won by"
+                value={draft.win}
+                onChange={(win) => set({ win })}
+                options={[["ron", "Ron"], ["tsumo", "Tsumo"]]}
+              />
+            </Row>
+            {game ? (
+              <>
+                <Row label="Winner">
+                  <Choice
+                    label="Winner"
+                    value={winner === null ? "" : String(winner)}
+                    onChange={(player) => setWinner(Number(player) as Player)}
+                    options={bySeat(game)}
+                  />
+                </Row>
+                {draft.win === "ron" && (
+                  <Row label="Discarded by">
+                    <Choice
+                      label="Discarded by"
+                      value={from === null ? "" : String(from)}
+                      onChange={(player) => setDiscarder(Number(player) as Player)}
+                      options={bySeat(game).filter(([player]) => player !== String(winner))}
+                    />
+                  </Row>
+                )}
+              </>
+            ) : (
+              <>
+                <Row label="Seat">
+                  <Choice
+                    label="Seat wind"
+                    value={String(draft.seatWind)}
+                    onChange={(wind) => set({ seatWind: Number(wind) as Wind })}
+                    options={windOptions}
+                  />
+                </Row>
+                <Row label="Round">
+                  <Choice
+                    label="Round wind"
+                    value={String(draft.roundWind)}
+                    onChange={(wind) => set({ roundWind: Number(wind) as Wind })}
+                    options={windOptions}
+                  />
+                </Row>
+              </>
+            )}
+            {can.riichi && (game === null || declared) && (
+              <Row label="Riichi">
+                <Choice
+                  label="Riichi"
+                  value={draft.riichi}
+                  onChange={(riichi) => set({ riichi })}
+                  options={[...(game ? [] : [["none", "No"] as const]), ["single", "Yes"], ["double", "Double"]]}
+                />
+              </Row>
+            )}
+            {FLAGS.filter((flag) => can[flag]).map((flag) => (
+              <Row key={flag} label={flagName(flag, draft)}>
+                <Switch label={flagName(flag, draft)} checked={draft[flag]} onChange={(on) => set({ [flag]: on })} />
+              </Row>
+            ))}
+            {game === null && (
+              <>
+                <Row label="Honba">
+                  <Stepper label="honba" value={draft.honba} onChange={(honba) => set({ honba })} />
+                </Row>
+                <Row label="Riichi sticks">
+                  <Stepper
+                    label="riichi sticks"
+                    value={draft.riichiSticks}
+                    onChange={(riichiSticks) => set({ riichiSticks })}
+                  />
+                </Row>
+              </>
+            )}
+          </section>}
+          {outcome?.ok && !hidden && <OutcomeBreakdown outcome={outcome} rules={rules} mode={mode} side={modeChoice} />}
+          {result?.ok && !asks && !hidden && (
+            <Breakdown
+              score={result.score}
+              mode={mode}
+              side={modeChoice}
+            />
+          )}
+          {replayed && <ReplayView key={photos.hand?.url} {...replayed} />}
+        </div>
+      </main>
+
+      {cameraOpen && (
+        <Camera
+          deal={deal}
+          onClose={() => setCameraOpen(false)}
+          seatWind={draft.seatWind}
+          onPhoto={(photo, shot) => { setCameraOpen(false); void takePhoto(photo, "hand", shot); }}
+          onFallBack={() => { setCameraOpen(false); phoneCamera.current?.click(); }}
+        />
+      )}
+
+      {guideOpen && <Guide onClose={() => setGuideOpen(false)} />}
+
+      {settingsOpen && (
+        <SettingsSheet
+          style={style} onStyle={changeStyle} voice={voice} onVoice={changeVoice}
+          onPreview={(yakuman) => { setSettingsOpen(false); preview(style, yakuman); }}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {won && (
+        <Suspense>
+          <Callout {...won} voice={voice} onClose={() => setWon(null)} />
+        </Suspense>
+      )}
+
+      <footer className={s.dock}>
+        <div aria-live="polite" className={s.answer}>
+          {crowded !== null ? (
+            <p>More than four {spokenName({ kind: crowded, red: false })}</p>
+          ) : needsWinner ? (
+            <p>Which tile won? Tap it, then “Winning tile”.</p>
+          ) : left === 0 && reviewing ? (
+            <>
+              <p>Does it match the photo?</p>
+              <p className={s.mute}>
+                {doubts.length > 0 ? `Not sure of ${doubts.length} ${doubts.length === 1 ? "tile" : "tiles"}, marked ?`
+                  : unsureBonus.flowers.length + unsureBonus.animals.length > 0 ? "Check the outlined flowers too"
+                  : "Tap a tile to swap it"}
+              </p>
+            </>
+          ) : discards ? (
+            <>
+              <p>{result?.ok === false && result.problem === "noYaku" ? "Complete, but no yaku" : "Not a winning hand"}</p>
+              <p className={s.mute}>Best discard: {spokenName(discards[0]!.tile)}</p>
+            </>
+          ) : asks ? (
+            <p>{asks}</p>
+          ) : rules === "riichi" ? (
+            <Answer result={result} missing={missing} />
+          ) : (
+            <OutcomeAnswer outcome={outcome} rules={rules} missing={missing} />
+          )}
+        </div>
+        <span className={s.actions}>
+          {blank && cleared ? <Button onClick={cleared}>Undo clear</Button> : <Button disabled={blank} onClick={clearByHand}>Clear</Button>}
+          {left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>Score</Button>}
+          {game === null && !hidden && (outcome?.ok || (result?.ok && left === 0)) && <Button look="primary" onClick={announce}>Show win</Button>}
+          {canRecord && (
+            <Button
+              look="primary"
+              onClick={() => {
+                announce();
+                handOver(recordWin(game, { winner, discarder: from, payment: result.score.payment }));
+              }}
+            >
+              Record
+            </Button>
+          )}
+        </span>
+      </footer>
+    </div>
+  );
+}
+
+/** The players, named by the wind they are now, starting with the dealer. */
+const bySeat = (game: Game) =>
+  [...PLAYERS]
+    .sort((a, b) => seatWind(game, a) - seatWind(game, b))
+    .map((player) => [String(player), windName(seatWind(game, player))] as const);
+
+const HINTS: Record<Target, string> = {
+  hand: "The last tile you add is the winning tile. Tap a tile in the hand to change it.",
+  chi: "Tap the lowest tile of the run.",
+  pon: "Tap the tile that was called.",
+  openKan: "Tap the tile. For a kan made from your own four, use Closed.",
+  closedKan: "A closed kan. Tap the tile you hold four of.",
+  dora: "Tap the indicator as it appears on the table, not the dora it points to.",
+  ura: "Tap the indicator under the dora indicator.",
+};

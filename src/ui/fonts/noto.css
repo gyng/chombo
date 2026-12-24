@@ -1,0 +1,28 @@
+/* Written by tools/make_fonts.py. */
+@font-face {
+  font-family: "Noto Sans JP";
+  src: url("./NotoSansJP.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  ascent-override: 100%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Noto Sans SC";
+  src: url("./NotoSansSC.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  ascent-override: 100%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Noto Sans TC";
+  src: url("./NotoSansTC.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+  ascent-override: 100%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+}

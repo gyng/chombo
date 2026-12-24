@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState } from "react";
+import { Named } from "../app/Named";
+import { plainName } from "../app/names";
+import { formatPoints } from "../app/words";
+import { Button, FullScreen } from "../ui";
+import s from "./callout.module.css";
+import { MANNERS } from "./show";
+import type { Show } from "./show";
+import { hush, prepare, say, sound } from "./sound";
+import type { Voice } from "./sound";
+import { openStage } from "./stage";
+import type { Stage } from "./stage";
+import { MAKERS } from "./styles";
+
+interface CalloutProps {
+  readonly show: Show;
+  readonly voice: Voice;
+  /** The winning tile's picture. */
+  readonly tileUrl: string | null;
+  readonly onClose: () => void;
+}
+
+/** Runs up to the total, quicker for small wins. */
+const Points = ({ total, still }: { readonly total: number; readonly still: boolean }) => {
+  const [shown, setShown] = useState(still ? total : 0);
+  useEffect(() => {
+    if (still) return;
+    const from = performance.now(), length = Math.min(1500, 450 + total / 25);
+    let next = 0;
+    const round = total >= 1000 ? 100 : 1;
+    const step = () => {
+      const done = Math.min(1, (performance.now() - from) / length);
+      setShown(done === 1 ? total : Math.round((total * (1 - (1 - done) ** 3)) / round) * round);
+      if (done < 1) next = requestAnimationFrame(step);
+    };
+    step();
+    return () => cancelAnimationFrame(next);
+  }, [total, still]);
+  return <p className={s.points}><span aria-hidden="true">{formatPoints(shown)}</span><span className={s.spoken}>{formatPoints(total)}</span></p>;
+};
+
+const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+
+/** Announce a win: the call, each yaku, then the points. Tap to skip ahead, and again to close. */
+export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [landed, setLanded] = useState(0);
+  const [part, setPart] = useState<"call" | "list" | "end">("call");
+  const [plain, setPlain] = useState(false);
+  const skip = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const manner = MANNERS[show.style];
+    let stage: Stage | null = null;
+    try {
+      stage = openStage(canvas.current!, MAKERS[show.style], { tier: show.tier, tileUrl, calm: isCalm(), winds: show.dragons });
+    } catch (error) {
+      console.warn("No WebGL, so the win is shown without effects.", error);
+      setPlain(true);
+    }
+    let run = 0;
+    const finish = async () => {
+      const mine = ++run;
+      hush();
+      setLanded(show.beats.length);
+      stage?.end();
+      for (const [effect, from, volume] of manner.closing) if (show.tier >= from) void sound(voice, effect, volume);
+      if (show.tier >= 6) void wait(0.5).then(() => { if (mine === run) void sound(voice, "roar", 0.9); });
+      await wait(manner.lead);
+      if (mine !== run) return;
+      setPart("end");
+      stage?.word(show.limit?.letters ?? show.call.letters, 1);
+      await wait(0.15);
+      if (mine === run && show.limit?.line) void say(voice, show.limit.line);
+    };
+    let ending = false;
+    const end = () => {
+      if (ending) return;
+      ending = true;
+      void finish();
+    };
+    skip.current = end;
+    prepare(voice, [show.call.line, ...show.beats.map((beat) => beat.line), show.limit?.line ?? null].filter((line) => line !== null), ["slam", "sparkle", ...(manner.opening ? [manner.opening] : []), ...manner.closing.filter(([, from]) => show.tier >= from).map(([effect]) => effect), ...(show.tier >= 6 ? ["roar" as const] : [])]);
+
+    const play = async () => {
+      const mine = ++run;
+      const over = () => mine !== run;
+      stage?.word(show.call.letters, 0.35 + show.tier * 0.05);
+      void sound(voice, "slam");
+      if (manner.opening) void sound(voice, manner.opening, 0.5);
+      await Promise.all([show.call.line && say(voice, show.call.line), wait(1.5)]);
+      if (over()) return;
+      stage?.shrink();
+      setPart("list");
+      await wait(0.25);
+      for (let i = 0; i < show.beats.length && !over(); i++) {
+        const beat = show.beats[i]!;
+        setLanded(i + 1);
+        stage?.tap(beat.dora ? 0.9 : 0.5);
+        void sound(voice, beat.dora ? "sparkle" : "slam", beat.dora ? 0.5 : 0.25);
+        const length = beat.line ? await say(voice, beat.line) : 0;
+        await wait(Math.max(length + 0.08, 0.6));
+      }
+      if (over()) return;
+      await wait(0.25);
+      if (!over()) end();
+    };
+    void play();
+    return () => {
+      run = -1;
+      hush();
+      stage?.close();
+    };
+  }, [show, voice, tileUrl]);
+
+  const done = part === "end";
+  return (
+    <FullScreen title={`${show.limit ? plainName(show.limit.name) : "Win"}, ${formatPoints(show.points)} points`} onClose={onClose}>
+      <div className={s.stage} data-tier={show.tier} data-style={show.style} data-part={part} onClick={() => (done ? onClose() : skip.current())}>
+        <canvas ref={canvas} aria-hidden="true" />
+        {plain && <p className={s.word}>{done ? show.limit?.letters ?? show.call.letters : show.call.letters}</p>}
+        <div className={s.words}>
+          <ol>
+            {show.beats.slice(0, landed).map((beat, index) => (
+              <li key={index} data-dora={beat.dora}>
+                <span><Named name={beat.name} /></span>
+                <span>{beat.worth}</span>
+              </li>
+            ))}
+          </ol>
+          {done && (
+            <div className={s.total} role="status">
+              {show.cheer && <p className={s.cheer}>{show.cheer}</p>}
+              {show.limit && <p className={s.limit}><Named name={show.limit.name} /></p>}
+              <Points total={show.points} still={isCalm()} />
+            </div>
+          )}
+        </div>
+        <div className={s.action}>
+          {/* The whole screen can be tapped too. This is for keyboards and screen readers. */}
+          <Button look="primary" onClick={(event) => { event.stopPropagation(); if (done) onClose(); else skip.current(); }}>
+            {done ? "Done" : "Skip"}
+          </Button>
+        </div>
+      </div>
+    </FullScreen>
+  );
+};

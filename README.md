@@ -1,0 +1,79 @@
+# Chombo
+
+**Photograph a winning mahjong hand and see who pays what.** Free, in your phone's browser, with nothing to install.
+
+### [Open Chombo](https://gyng.github.io/chombo/)
+
+Your photos are read on your phone and never uploaded.
+
+| Line up the tiles | Check what it read | A yakuman |
+|:---:|:---:|:---:|
+| <img src="docs/images/camera.jpg" width="240" alt="The camera with outlines for the dora, hand, winning tile and called sets"> | <img src="docs/images/check.jpg" width="240" alt="Tiles cropped from the photo above the tiles they were read as, with two marked as unsure"> | <img src="docs/images/yakuman.jpg" width="240" alt="Golden letters, dragons and flying tiles over a 48,000 point win"> |
+
+## How to use it
+
+1. Tap **Scan hand** and line the tiles up with the outlines. Leave a gap before the winning tile. You can also choose a photo, or tap the tiles in.
+2. Compare the tiles with your photo. Any marked **?** are ones it wasn't sure of. Tap a tile to swap it.
+3. Tap **Score**, then set riichi, winds and how the hand was won.
+4. Tap **Show win** for the fireworks.
+
+To keep it handy, use **Add to Home Screen** in your browser's menu.
+
+## What it does
+
+- **Reads the whole win:** the hand, called sets, dora and ura dora.
+- **Explains the score:** Scholar mode shows why each yaku counts and where the fu comes from.
+- **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks.
+- **Suggests a discard** when your hand isn't finished, going for the fastest way to ready.
+- **Teaches the yaku** with a guide and an example of each.
+- **Celebrates:** five win styles, from Inferno to Bowling alley, called out by an anime girl or a yakuza.
+- **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
+
+| Every yaku and fu explained | Keeping score |
+|:---:|:---:|
+| <img src="docs/images/scholar.jpg" width="240" alt="Scholar mode listing each yaku and fu for a 5,800 point hand"> | <img src="docs/images/game.jpg" width="240" alt="The scoreboard for four players, in dark mode"> |
+
+## Rules
+
+Riichi (Tenhou rules), Hong Kong, Singapore, Taiwan, Chinese official and American. Switch with the button at the top.
+
+- House rules differ, above all in Singapore and Taiwan, so check a hand you know first.
+- American hands come from a yearly card, so you enter the value from your card and Chombo works out the payments.
+- The scoreboard, yaku guide, discard suggestions and whole-table photo are for riichi only.
+- Not covered: liability payments (pao), nagashi mangan, renhou and three-player games.
+
+## How well does it read tiles?
+
+It named 177 of 184 tiles (96%) correctly in public photos of real sets it was not trained on, and marked every miss as unsure.
+Those photos also guided improvements, so expect a little less with your own set. **It is new and has had little use at
+real tables**, so always check the tiles against your photo.
+
+- Best: tiles flat, sharp and evenly lit, photographed from above.
+- Harder: glare, blur, steep angles and unusual lettering.
+- Flowers are found reliably, but the exact one is right only about two times in three. Animals are unreliable, and jokers are left out.
+
+Did it misread your tiles? [Open an issue](https://github.com/gyng/chombo/issues) with the photo, if you're happy for it to be public.
+
+## Build it yourself
+
+```sh
+npm install
+npm run dev
+```
+
+See [docs/developing.md](docs/developing.md) for the tests, code layout and model training.
+
+## License
+
+MIT, apart from:
+
+- The tile faces in `public/tiles`: CC0.
+- The flower model, `public/models/flowers.onnx`: CC BY-SA 4.0, because it learned from photos under that license.
+  See `vision/CREDITS.md`.
+- The letter shapes in `src/callout/letters.json`: from [Reggae One](https://fonts.google.com/specimen/Reggae+One),
+  SIL Open Font License 1.1.
+- Noto Sans CJK and Geist Pixel in `src/ui/fonts`: SIL Open Font License 1.1.
+- The voices and sounds in `public/sounds`: made with ElevenLabs, and covered by its terms rather than MIT.
+- The tiles photographed in `docs/images` and `public/preview.jpg`: from
+  [Mahjong eg JP A](https://commons.wikimedia.org/wiki/File:Mahjong_eg_JP_A.jpg) by Cangjie6, CC BY-SA 4.0,
+  cut out and laid on a plain background. Those pictures are CC BY-SA 4.0 too.

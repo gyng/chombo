@@ -1,0 +1,27 @@
+import { find, recognize } from "./recognize";
+import type { Area } from "./recognize";
+
+/** Reading a photo takes a second or more of solid work, so it happens here, off the screen's thread. */
+export interface Ask {
+  readonly id: number;
+  readonly job: "find" | "recognize";
+  readonly photo: ImageBitmap;
+  readonly area: Area | undefined;
+  readonly base: string;
+  readonly flowers: boolean;
+}
+
+const scope = self as unknown as { onmessage: (event: MessageEvent<Ask>) => void; postMessage: (reply: unknown) => void };
+// One at a time: the models cannot run twice at once.
+let last: Promise<unknown> = Promise.resolve();
+scope.onmessage = ({ data: { id, job, photo, area, base, flowers } }) => {
+  last = last.then(async () => {
+    try {
+      scope.postMessage({ id, result: job === "find" ? await find(photo, base) : await recognize(photo, area, base, flowers) });
+    } catch (error) {
+      scope.postMessage({ id, error: String(error) });
+    } finally {
+      photo.close();
+    }
+  });
+};

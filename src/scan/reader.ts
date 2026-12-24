@@ -1,0 +1,58 @@
+import type { Point, Quad } from "./geometry";
+import type { Area, FoundTile } from "./recognize";
+import type { Ask } from "./worker";
+
+interface Waiting {
+  readonly done: (result: never) => void;
+  readonly fail: (error: Error) => void;
+}
+
+let worker: Worker | null = null;
+let count = 0;
+const waiting = new Map<number, Waiting>();
+
+function start(): Worker {
+  const started = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  started.onmessage = ({ data }: MessageEvent<{ id: number; result: never; error?: string }>) => {
+    const { done, fail } = waiting.get(data.id)!;
+    waiting.delete(data.id);
+    if (data.error === undefined) done(data.result);
+    else fail(new Error(data.error));
+  };
+  started.onerror = (event) => {
+    // It never started, or died. Let the next photo try afresh.
+    worker = null;
+    for (const { fail } of waiting.values()) fail(new Error(event.message || "The reader stopped."));
+    waiting.clear();
+  };
+  return started;
+}
+
+function ask<T>(job: Ask["job"], photo: ImageBitmap, area: Area | undefined, flowers = false): Promise<T> {
+  worker ??= start();
+  const id = ++count;
+  const reply = new Promise<T>((done, fail) => waiting.set(id, { done, fail }));
+  worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers } satisfies Ask, [photo]);
+  return reply;
+}
+
+/** Find and name every tile. The photo is handed over and cannot be used afterwards. */
+export const recognize = (photo: ImageBitmap, area: Area | undefined, flowers: boolean) => ask<FoundTile[]>("recognize", photo, area, flowers);
+
+/** How wide a tile is in the live picture: enough to count them, at about half the work. */
+const LIVE_TILE = 32;
+let small: OffscreenCanvas | null = null;
+
+/** Only find them, which is quick enough for a live picture. */
+export async function find(video: HTMLVideoElement, { tile, region }: Area): Promise<Quad[]> {
+  const scale = Math.min(1, LIVE_TILE / tile);
+  // Shrunk before it is copied. A phone can run out of memory copying whole 4K pictures.
+  small ??= new OffscreenCanvas(1, 1);
+  small.width = Math.round(region.width * scale);
+  small.height = Math.round(region.height * scale);
+  const context = small.getContext("2d")!;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(video, region.x, region.y, region.width, region.height, 0, 0, small.width, small.height);
+  const quads = await ask<Quad[]>("find", small.transferToImageBitmap(), undefined);
+  return quads.map((quad) => quad.map(([x, y]): Point => [region.x + x / scale, region.y + y / scale]) as unknown as Quad);
+}

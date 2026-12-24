@@ -1,0 +1,643 @@
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  font-size: var(--font-size-4);
+  font-weight: 600;
+}
+.mute {
+  color: var(--mute);
+  font-size: var(--font-size-2);
+}
+
+.main {
+  display: grid;
+  gap: 16px 64px;
+  padding-bottom: 24px;
+}
+.main > * {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .main {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+/* Tiles are ivory in both themes, because the artwork is drawn for that. */
+.tile {
+  display: block;
+  aspect-ratio: 3 / 4;
+  border: 1px solid #d5d0c4;
+  border-radius: 4px;
+  background: #fffdf7;
+}
+/* A number or letter in the corner, sized to the tile. */
+.tile[data-mark] {
+  position: relative;
+  container-type: inline-size;
+}
+.tile[data-mark]::after {
+  content: attr(data-mark);
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 0.15em;
+  border-radius: 0 3px 0 0.3em;
+  background: #fffdf7;
+  color: #1c1c1c;
+  font-size: max(10px, 34cqw);
+  font-weight: 700;
+  line-height: 1.05;
+}
+.tile[data-red="true"]::after {
+  color: #c01818;
+}
+.tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 6%;
+}
+.tile[data-mark] img {
+  padding: 22% 14% 2% 2%;
+}
+.tileButton {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+.tileButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.tileButton:focus-visible {
+  outline: 2px solid var(--focus-8);
+  outline-offset: 2px;
+}
+.tileButton:active:not(:disabled) .tile {
+  background: #ece7da;
+}
+.tileButton[data-wins="true"] {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.photoButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.photo {
+  margin-bottom: 16px;
+}
+.photo > div {
+  position: relative;
+  margin: 0 auto;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  border-radius: var(--round);
+}
+.photo svg {
+  border-radius: var(--round);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.photo polygon {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.photo p {
+  margin-top: var(--space-2);
+}
+.photo polygon {
+  cursor: pointer;
+  pointer-events: all;
+}
+.photo polygon[data-outcome="unused"] {
+  stroke: rgb(255 255 255 / 0.4);
+  fill: rgb(0 0 0 / 0.45);
+}
+.photo polygon[data-outcome="unsure"] {
+  stroke: var(--warn);
+  stroke-dasharray: 4 3;
+}
+/* A tile the reader was not sure of. */
+.tileButton[data-unsure="true"] .tile {
+  border: 2px dashed var(--warn);
+}
+
+.hand {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.gap {
+  aspect-ratio: 3 / 4;
+  border-radius: 4px;
+  background: var(--fill);
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.group .tile {
+  width: 30px;
+}
+.group button {
+  flex-shrink: 0;
+}
+.remove {
+  margin-left: var(--space-2);
+}
+
+.targets {
+  margin-top: var(--space-4);
+}
+.hint {
+  min-height: 40px;
+  margin: var(--space-2) 0;
+}
+.sample {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.picker {
+  display: grid;
+  gap: 6px;
+}
+.picker > div {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.main section + section,
+.main section + div {
+  margin-top: var(--space-5);
+}
+
+.dock {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 72px;
+  margin: 0 -16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.answer {
+  flex: 1;
+  min-width: 0;
+}
+.payments {
+  display: flex;
+  gap: 32px;
+}
+.payments dd {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 36px;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-top: 4px;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 8px 0;
+}
+.line > :last-child {
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.board {
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.boardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  min-height: var(--control);
+}
+.boardHead p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.players {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.players li > p:first-child {
+  color: var(--mute);
+}
+.players li[data-dealer="true"] > p:first-child {
+  color: var(--fg);
+  font-weight: 500;
+}
+.players input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  /* Smaller text would make a phone zoom in when it is tapped. */
+  font: 400 16px/24px var(--default-font-family);
+  text-overflow: ellipsis;
+}
+.players input:focus {
+  box-shadow: 0 1px 0 var(--fg);
+}
+.points {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.points[data-best="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.players button {
+  width: 100%;
+  margin-top: var(--space-1);
+  padding: 0;
+}
+.players + .boardHead {
+  margin-top: 12px;
+}
+.camera {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.viewfinder {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+/* Both are scaled to fit in the same way, so the outlines stay on the same tiles. */
+.viewfinder video,
+.viewfinder svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.viewfinder rect {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.viewfinder g[data-empty="true"] {
+  opacity: 0.55;
+}
+/* Tiles the live view has found. */
+.viewfinder polygon {
+  fill: rgb(255 255 255 / 0.18);
+  stroke: #ffd166;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.viewfinder text {
+  fill: #fff;
+  paint-order: stroke;
+  stroke: rgb(0 0 0 / 0.6);
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+.problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+}
+.guide {
+  width: 100%;
+  /* Two lines, so the picture stays still when the words change. */
+  min-height: 40px;
+  text-align: center;
+  text-wrap: balance;
+}
+.shutter {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.shutter > :first-child {
+  justify-self: start;
+}
+.shutter button[aria-label] {
+  padding: 0;
+  cursor: pointer;
+  width: 64px;
+  height: 64px;
+  border: 4px solid var(--bg);
+  border-radius: 50%;
+  outline: 3px solid var(--fg);
+  background: var(--fg);
+}
+.shutter button[aria-label]:active {
+  opacity: 0.7;
+}
+.shutter button[aria-label]:disabled {
+  opacity: 0.3;
+}
+
+.scrub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.ponds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 12px 0;
+}
+.ponds ol {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  min-height: 34px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ponds li[data-riichi="true"] {
+  rotate: 90deg;
+  scale: 0.8;
+}
+.ponds li[data-called="true"] {
+  opacity: 0.35;
+}
+.ponds li[data-last="true"] {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.cameraOptions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-4) 0;
+}
+.cameraExtras {
+  display: flex;
+  gap: var(--space-2);
+  justify-self: end;
+}
+/* The ring fills while the camera waits for you to hold still. */
+@property --filled {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+.shutter button[data-holding="true"] {
+  outline: none;
+  border-color: transparent;
+  background:
+    linear-gradient(var(--fg), var(--fg)) content-box,
+    conic-gradient(#ffd166 var(--filled), var(--gray-a6) 0) border-box;
+  background-clip: content-box, border-box;
+  animation: fill var(--hold) linear forwards;
+}
+@keyframes fill {
+  to {
+    --filled: 100%;
+  }
+}
+/* On its side, the controls go beside the picture so it can use the full height. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .camera {
+    display: grid;
+    grid-template: 1fr auto / minmax(0, 1fr) 272px;
+  }
+  .camera > .viewfinder {
+    grid-row: 1 / 3;
+  }
+  .cameraOptions {
+    align-content: center;
+    padding-inline: var(--space-2);
+  }
+  /* The shutter on its own, with the smaller buttons beneath it. */
+  .shutter {
+    grid-template: auto auto / 1fr 1fr;
+    gap: var(--space-4) var(--space-2);
+  }
+  .shutter > button[aria-label] {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: center;
+  }
+  .shutter > :first-child {
+    grid-area: 2 / 1;
+  }
+  .cameraExtras {
+    grid-area: 2 / 2;
+  }
+}
+
+/* The yaku guide. */
+.guideEntry + .guideEntry {
+  border-top: 1px solid var(--gray-a4);
+}
+.guideEntry {
+  padding: var(--space-3) 0;
+}
+.guideEntry > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.guideEntry > div:first-child span:last-child {
+  flex-shrink: 0;
+}
+/* Always one line: up to 18 tiles share the width, and shrink to fit it. */
+.example {
+  display: flex;
+  align-items: flex-start;
+  gap: 1px;
+  margin-top: var(--space-2);
+}
+.example > span {
+  display: contents;
+}
+.example .tile {
+  flex: 0 1 22px;
+  min-width: 0;
+  border-radius: 2px;
+}
+.example > span + span .tile:first-child {
+  margin-left: 5px;
+}
+.example .tile img {
+  padding: 4%;
+}
+
+/* What to discard: the tile to throw on the left, what it waits for on the right. */
+.discard {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.discard + .discard {
+  border-top: 1px solid var(--gray-a4);
+}
+.useful {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: var(--space-1);
+}
+.useful .tile {
+  width: 20px;
+  border-radius: 2px;
+}
+.useful .tile img {
+  padding: 4%;
+}
+
+/* The hand as photographed, apart from the hand as read. */
+.crops {
+  margin-bottom: var(--space-2);
+}
+.crops > * + * {
+  margin-top: var(--space-2);
+}
+.crops > :last-child {
+  margin-top: var(--space-5);
+}
+.crop {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 4px;
+}
+.cropped {
+  border-radius: 4px;
+  cursor: pointer;
+}
+.cropped[data-unsure="true"] {
+  outline: 2px dashed var(--warn);
+}
+.cropped[data-open="true"] {
+  outline: 3px solid var(--fg);
+}
+.calledCrops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.calledCrops > span,
+.besideCrops {
+  display: flex;
+  gap: 4px;
+}
+.calledCrops .cropped,
+.besideCrops .cropped {
+  width: 30px;
+}
+.besideCrops {
+  margin-right: var(--space-3);
+}
+.tileButton {
+  position: relative;
+}
+.group .tileButton {
+  width: 30px;
+}
+.tileButton[aria-expanded="true"] {
+  outline: 3px solid var(--fg);
+  outline-offset: 1px;
+}
+.tileButton[data-unsure="true"]::after {
+  content: "?";
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--warn);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+/* Swapping a tile, in the page. */
+.swap {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--round);
+  background: var(--gray-a3);
+}
+.offered {
+  display: flex;
+  gap: var(--space-2);
+}
+.offered .tile {
+  width: 52px;
+}
+.swap [data-current="true"] .tile {
+  outline: 2px solid var(--fg);
+}
+.tileActions {
+  display: flex;
+  gap: var(--space-2);
+}
