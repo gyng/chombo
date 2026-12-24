@@ -15,6 +15,7 @@ node tools/check-flowers.mjs  # scans a hand with flowers and animals; needs Chr
 node tools/check-game.mjs   # moving between hands and between rules; needs Chrome
 python tools/make_fonts.py  # run after adding Japanese or Chinese text; a unit test fails if you forget
 node tools/check-rules.mjs  # every ruleset; needs Chrome
+node tools/check-live.mjs   # the published site; needs Chrome and the pictures in data/
 node tools/shoot-readme.mjs # the README pictures, link preview and icons; needs Chrome and the pictures in data/
 node tools/check-app.mjs    # headless browser checks of the last build; needs Chrome and the pictures in data/
 ```
