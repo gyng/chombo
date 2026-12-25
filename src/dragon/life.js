@@ -284,6 +284,11 @@ export function live({ front, back, glass }, faces, night, tell) {
       if (looks) void rewarm().catch((error) => tell("broken", String(error)));
       else if (colors || wants.energy !== was.energy || size || wants.seed !== was.seed) drawn = drawn && wants.energy !== "still";
     },
+    /** Put other faces on its tiles. */
+    dress(faces, clay) {
+      dragon.dress(faces, clay);
+      drawn = drawn && wants.energy !== "still";
+    },
     touch: (kind, values) => touch[kind](values),
     move: (name, force) => (name === "roar" ? bellow(force) : MOVES[name]()),
     close() {

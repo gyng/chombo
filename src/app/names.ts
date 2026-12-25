@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { RulesetId } from "../rulesets";
 import type { Limit, MeldType, YakuId, YakumanId } from "../score/types";
+import { keepArt, TILE_STYLES } from "./tile-styles";
+import type { TileStyle } from "./tile-styles";
 import regional from "./regional-names.txt?raw";
 
 export const NAMES = [
@@ -18,20 +20,30 @@ export interface Look {
   /** Numbers and letters in the corners of the tiles. */
   readonly marks: boolean;
   readonly title: Title;
+  readonly tiles: TileStyle;
+  /** Tiles as real blocks, rather than flat ones drawn to look like it. */
+  readonly solid: boolean;
 }
 
 const stored = (key: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(key));
 let look: Look = {
   names: NAMES.find(([id]) => id === stored("chombo.language"))?.[0] ?? "both", marks: stored("chombo.marks") === "on",
   title: TITLES.find(([id]) => id === stored("chombo.title"))?.[0] ?? "square",
+  tiles: TILE_STYLES.find(([id]) => id === stored("chombo.tiles"))?.[0] ?? "classic", solid: stored("chombo.solid") !== "off",
 };
+const dress = () => { if (typeof document !== "undefined") document.documentElement.dataset["tiles"] = look.tiles; };
+dress();
 const watching = new Set<() => void>();
 export const currentLook = () => look;
 export function changeLook(change: Partial<Look>) {
   look = { ...look, ...change };
+  dress();
+  if (change.tiles) keepArt(change.tiles);
   localStorage.setItem("chombo.language", look.names);
   localStorage.setItem("chombo.marks", look.marks ? "on" : "off");
   localStorage.setItem("chombo.title", look.title);
+  localStorage.setItem("chombo.tiles", look.tiles);
+  localStorage.setItem("chombo.solid", look.solid ? "on" : "off");
   for (const changed of watching) changed();
 }
 export const useLook = () => useSyncExternalStore((changed) => {

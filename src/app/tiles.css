@@ -1,0 +1,49 @@
+/* The colors of each tile style: the face, the sides, the back, and the numbers in the corner. */
+:root {
+  --tile-face: linear-gradient(170deg, #fffefa 30%, #f6f1e4);
+  --tile-edge: #ddd6c4;
+  --tile-side: #e0d8c3;
+  --tile-back: #2e7d57;
+  --tile-mark: #1c1c1c;
+  --tile-mark-red: #c01818;
+  --tile-chip: #fffdf7;
+}
+:root[data-tiles="midnight"] {
+  --tile-face: linear-gradient(170deg, #2b2c35 20%, #17181d);
+  --tile-edge: #3d3e49;
+  --tile-side: #30313b;
+  --tile-back: #c08a22;
+  --tile-mark: #fff;
+  --tile-mark-red: #ff7a7a;
+  --tile-chip: #1d1e24;
+}
+:root[data-tiles="brush"] {
+  --tile-face: linear-gradient(170deg, #fff9ea 30%, #f6e9c9);
+  --tile-edge: #e2cfa2;
+  --tile-side: #ecd9b0;
+  --tile-back: #8a5a2b;
+  --tile-chip: #fff6e2;
+}
+:root[data-tiles="numbers"] {
+  --tile-face: linear-gradient(170deg, #fff 40%, #f1f3f8);
+  --tile-edge: #d5dae5;
+  --tile-side: #dfe4ee;
+  --tile-back: #1c4fd0;
+  --tile-chip: #fff;
+}
+:root[data-tiles="neon"] {
+  --tile-face: linear-gradient(170deg, #1a1636 10%, #0a0815);
+  --tile-edge: #4b3f8f;
+  --tile-side: #241d4a;
+  --tile-back: #ff35c8;
+  --tile-mark: #ffe14d;
+  --tile-mark-red: #ff7a83;
+  --tile-chip: #0d0b1a;
+}
+:root[data-tiles="pixel"] {
+  --tile-face: #fffdf6;
+  --tile-edge: #18181f;
+  --tile-side: #e3c4a0;
+  --tile-back: #127a48;
+  --tile-round: 0px;
+}

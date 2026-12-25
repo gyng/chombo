@@ -28,6 +28,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 
 - **Six rulesets:** riichi, Hong Kong, Singapore, Taiwan, Chinese official and American. For American hands, you enter the value from your card.
 - **A riichi reference:** every yaku with its romaji and an example, points by han and fu, and how fu add up.
+- **Six tile styles:** classic, midnight, brush, big numbers, neon and pixel. The dragon wears them too. Tiles are solid blocks that tilt and tumble, or flat if you prefer.
 - **Your choice of names:** Japanese or Chinese, English, romanized, or native and English together.
 
 ### Win loudly

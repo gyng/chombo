@@ -1,3 +1,5 @@
+import { currentLook } from "../app/names";
+import { TILE_COLORS } from "../app/tile-styles";
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, ConeGeometry,
   DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Points,
@@ -74,11 +76,12 @@ export function sparks(count: number, tint: Color, swirl: number): Actor {
 }
 
 export const tileShape = () => new RoundedBoxGeometry(0.75, 1, 0.5, 3, 0.07);
-/** Ivory in front with the winning tile on it, and a green back. */
+/** The winning tile on its front, and the sides and back of the chosen style. */
 export function tileSkin(face: Texture): Material[] {
-  const ivory = new MeshPhysicalMaterial({ color: 0xe9dfc8, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const { side, back: behind } = TILE_COLORS[currentLook().tiles];
+  const ivory = new MeshPhysicalMaterial({ color: side, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 });
   const front = new MeshPhysicalMaterial({ map: face, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05 });
-  const back = new MeshPhysicalMaterial({ color: 0x0b6b43, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 });
+  const back = new MeshPhysicalMaterial({ color: behind, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06 });
   return [ivory, ivory, ivory, ivory, front, back];
 }
 

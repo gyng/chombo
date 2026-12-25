@@ -1,3 +1,5 @@
+import { currentLook } from "../app/names";
+import { TILE_COLORS } from "../app/tile-styles";
 import { openDragon, savedDragon } from "../dragon/dragon";
 import look from "../dragon/dragon.module.css";
 import letterData from "./letters.json";
@@ -42,7 +44,8 @@ function drawWord(word: string, hot: boolean): HTMLCanvasElement {
 /** The winning tile in dots. */
 function drawTile(url: string): HTMLCanvasElement {
   const canvas = Object.assign(document.createElement("canvas"), { width: 38, height: 53 }), pen = canvas.getContext("2d")!;
-  for (const [color, x, y, w, h] of [["#07060f", 1, 0, 36, 53], ["#07060f", 0, 1, 38, 51], ["#0c7a48", 1, 44, 36, 8], ["#d3a98a", 1, 40, 36, 6], ["#fff8e6", 1, 1, 36, 42]] as const) {
+  const { face, side, back } = TILE_COLORS[currentLook().tiles];
+  for (const [color, x, y, w, h] of [["#07060f", 1, 0, 36, 53], ["#07060f", 0, 1, 38, 51], [back, 1, 44, 36, 8], [side, 1, 40, 36, 6], [face, 1, 1, 36, 42]] as const) {
     pen.fillStyle = color;
     pen.fillRect(x, y, w, h);
   }
@@ -58,7 +61,7 @@ export function openDragonStage(host: HTMLElement, { tier, tileUrl, calm }: { re
   const behind = layer(look["behind"]!), front = layer(look["front"]!), words = layer(s["dots"]!);
   const style = savedDragon();
   host.dataset["pixels"] = String(style.look === "sprite" || style.look === "crt");
-  const dragon = openDragon({ behind, front }, { ...style, energy: tier >= 4 ? "wild" : "lively" }, (...news) => {
+  const dragon = openDragon({ behind, front }, { ...style, tiles: currentLook().tiles, energy: tier >= 4 ? "wild" : "lively" }, (...news) => {
     if (news[0] === "broken") behind.dataset["still"] = "true";
     if (news[0] === "shown") host.dataset["shown"] = "true";
   }, true);

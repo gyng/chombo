@@ -75,7 +75,7 @@
 }
 .windTile [data-tile] {
   --thick: 2px;
-  border-radius: 3px;
+  --round: 2px;
 }
 /* On the edge of the seat, like the marker a dealer puts in front of them. */
 .dealer {

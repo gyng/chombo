@@ -9,7 +9,7 @@ import { Button, Dark, IconAction, Menu, Pick, Row, Title } from "../ui";
 import type { MenuEntry } from "../ui";
 import { rock, Wordmark } from "../ui/Wordmark";
 import { clack } from "./feel";
-import { changeLook, TITLES, useLook } from "./names";
+import { changeLook, currentLook, TITLES, useLook } from "./names";
 import s from "./home.module.css";
 
 export interface HomeEntry {
@@ -89,7 +89,7 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
 
   useEffect(() => {
     const page = home.current!;
-    const opened = openDragon({ behind: behind.current!, front: front.current! }, latest.current.dragon, (...news) => {
+    const opened = openDragon({ behind: behind.current!, front: front.current! }, { ...latest.current.dragon, tiles: currentLook().tiles }, (...news) => {
       if (news[0] === "shown" || news[0] === "broken") setState(news[0]);
       else if (news[0] === "pace") page.dataset["pace"] = `${news[1]} ${news[2]}`;
       else if (news[0] === "grown") latest.current.onDragon({ ...latest.current.dragon, seed: news[1] });
@@ -114,7 +114,7 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
       live.current = null;
     };
   }, []);
-  useEffect(() => live.current?.set({ ...dragon, paused: covered }), [dragon, covered]);
+  useEffect(() => live.current?.set({ ...dragon, tiles: look.tiles, paused: covered }), [dragon, look.tiles, covered]);
 
   const place = (event: PointerEvent): [number, number, number] => {
     const { left, top, width, height } = home.current!.getBoundingClientRect();

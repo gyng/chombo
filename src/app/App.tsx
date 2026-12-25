@@ -57,6 +57,7 @@ import { Home } from "./Home";
 import type { HomeEntry } from "./Home";
 import { Discards } from "./Discards";
 import { WINDS } from "./words";
+import { artOf } from "./tile-styles";
 
 const PICKER = ["1234056789m", "1234056789p", "1234056789s", "1234567z"].map(parseTiles);
 
@@ -526,13 +527,13 @@ export function App() {
     setWon({
       show: worth ? planShow(worth, draft.win, draft.honba, draft.riichiSticks, style)
         : planOutcome(rules, outcome as Extract<Outcome, { ok: true }>, draft.win === "tsumo", style),
-      tileUrl: tile ? `tiles/${tileName(tile)}.svg` : null,
+      tileUrl: tile ? artOf(look.tiles, tileName(tile)) : null,
     });
   };
   /** Show off a style with a made-up win. */
   const preview = (next: StyleName, yakuman = false) => {
     unlockSound();
-    setWon({ show: sampleShow(next, yakuman), tileUrl: yakuman ? "tiles/7z.svg" : "tiles/0p.svg" });
+    setWon({ show: sampleShow(next, yakuman), tileUrl: artOf(look.tiles, yakuman ? "7z" : "0p") });
   };
   const install = useInstall();
   const [stepsOpen, setStepsOpen] = useState(false);

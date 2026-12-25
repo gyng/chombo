@@ -82,6 +82,23 @@ try {
   await page.screenshot({ path: "runs/screens/marks.png", fullPage: true });
   await page.reload();
   check("numbers remembered", (await marks()).length > 0);
+  const drawn = () => page.locator("[data-tile] img").evaluateAll(async (all) => {
+    await Promise.all(all.map((img) => img.decode().catch(() => {})));
+    return [document.documentElement.dataset.tiles, all.filter((img) => !img.naturalWidth).length, new Set(all.map((img) => img.getAttribute("src").split("/").slice(1, -1).join())).size];
+  });
+  for (const [name, id] of [["Midnight", "midnight"], ["Brush", "brush"], ["Big numbers", "numbers"], ["Neon", "neon"], ["Pixel", "pixel"]]) {
+    await settings(); await choose("Tile style", name);
+    if (id === "neon") { await page.waitForTimeout(300); await page.screenshot({ path: "runs/screens/settings-tiles.png" }); }
+    await done();
+    check(`${name}: every tile is drawn, all alike`, await drawn(), [id, 0, 1]);
+  }
+  check("3D to begin with", await page.locator("[data-loose] [data-side=near]").count() > 0);
+  await settings(); await page.getByRole("switch", { name: "3D tiles" }).click(); await done();
+  check("flat if asked", await page.locator("[data-side]").count(), 0);
+  await page.reload();
+  check("tiles remembered", [...(await drawn()), await page.locator("[data-side]").count()], ["pixel", 0, 1, 0]);
+  await settings(); await choose("Tile style", "Midnight"); await choose("Win style", "Inferno");
+  check("a win with black tiles", (await play("Big win"))[0], "inferno");
   check("no errors", errors, []);
 } finally { await browser.close(); server.httpServer.close(); }
 process.exit(failed ? 1 : 0);

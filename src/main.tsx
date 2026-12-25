@@ -10,6 +10,7 @@ import { watchInstall } from "./app/install";
 import { Design } from "./ui";
 import "./ui/fonts/noto.css";
 import "./ui/tokens.css";
+import "./app/tiles.css";
 
 watchFingers();
 watchInstall();

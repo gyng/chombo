@@ -1,3 +1,4 @@
+import type { TileStyle } from "../app/tile-styles";
 export const LOOKS = [["sprite", "Pixel art"], ["real", "Realistic"], ["vector", "Vector tube"], ["cockpit", "Black glass"], ["crt", "CRT"]] as const;
 export const COLORS = [["jade", "Jade"], ["crimson", "Crimson"], ["gold", "Gold"], ["neon", "Neon"], ["ocean", "Ocean"]] as const;
 /** The main button beside it. */
@@ -36,13 +37,16 @@ export function savedDragon(): DragonStyle {
 }
 export const saveDragon = (style: DragonStyle) => localStorage.setItem(KEY, JSON.stringify({ ...style, chosen: true }));
 
+/** Whose faces its tiles wear, too. */
+export type Dressed = DragonStyle & { readonly tiles: TileStyle };
+
 /** What it tells the page, for sound, touch and testing. */
 export type News =
   | ["shown"] | ["broken", reason?: string] | ["pace", frames: number, quality: number] | ["grown", seed: number]
   | ["tile"] | ["held"] | ["gulp"] | ["bite"] | ["purr"] | ["startle"] | ["rattle", tiles: number] | ["roar", force: number];
 
 export interface Dragon {
-  readonly set: (wants: Partial<DragonStyle> & { readonly paused?: boolean }) => void;
+  readonly set: (wants: Partial<Dressed> & { readonly paused?: boolean }) => void;
   readonly move: (move: Move | "roar", force?: number) => void;
   readonly touch: (kind: "point" | "tilt" | "down" | "drag" | "up" | "cancel", ...values: number[]) => void;
   readonly close: () => void;
@@ -59,9 +63,9 @@ interface Places {
 }
 
 /** Put a dragon on the page. It arrives when it is ready, and nothing waits for it. `tame` is for win callouts: it does only what it is told. */
-export function openDragon({ behind, front }: Places, style: DragonStyle, onNews: (...news: News) => void, tame = false): Dragon {
+export function openDragon({ behind, front }: Places, style: Dressed, onNews: (...news: News) => void, tame = false): Dragon {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const wanted = <T extends Partial<DragonStyle>>(next: T) => (calm ? { ...next, energy: "still" } : next);
+  const wanted = <T extends Partial<Dressed>>(next: T) => (calm ? { ...next, energy: "still" } : next);
   const canvases: HTMLCanvasElement[] = [];
   const size = () => ({ w: behind.clientWidth, h: behind.clientHeight, dpr: devicePixelRatio });
   let worker: Worker | null = null;

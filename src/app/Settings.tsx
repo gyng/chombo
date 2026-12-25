@@ -9,6 +9,7 @@ import { parseTiles } from "../score/tiles";
 import { RULESETS } from "../rulesets";
 import type { RulesetId } from "../rulesets";
 import { changeLook, doraName, NAMES, TITLES, useLook, yakuName, amount } from "./names";
+import { TILE_STYLES } from "./tile-styles";
 import { savedFeel, saveFeel } from "./feel";
 import { Named } from "./Named";
 import { TileFace } from "./TileFace";
@@ -47,13 +48,20 @@ export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, vo
       <Row label="Names">
         <Pick label="Names" value={look.names} options={NAMES} onChange={(names) => changeLook({ names })} />
       </Row>
+      <Muted><Named name={yakuName("tanyao")} /> · <Named name={doraName("dora")} /> {amount(2, "han")}</Muted>
+      <h3 className={s.part}>Tiles</h3>
+      <div className={s.sample} role="group" aria-label="Example">
+        <span className={s.group} data-real>{SAMPLE.map((tile, index) => <TileFace key={index} tile={tile} />)}</span>
+      </div>
+      <Row label="Tile style">
+        <Pick label="Tile style" value={look.tiles} options={TILE_STYLES} onChange={(tiles) => changeLook({ tiles })} />
+      </Row>
+      <Row label="3D tiles">
+        <Switch label="3D tiles" checked={look.solid} onChange={(solid) => changeLook({ solid })} />
+      </Row>
       <Row label="Numbers on tiles">
         <Switch label="Numbers on tiles" checked={look.marks} onChange={(marks) => changeLook({ marks })} />
       </Row>
-      <div className={s.sample} role="group" aria-label="Example">
-        <span className={s.group}>{SAMPLE.map((tile, index) => <TileFace key={index} tile={tile} />)}</span>
-        <Muted><Named name={yakuName("tanyao")} /> · <Named name={doraName("dora")} /> {amount(2, "han")}</Muted>
-      </div>
       <h3 className={s.part}>Wins</h3>
       <Row label="Win style">
         <Pick label="Win style" value={style} options={STYLES} onChange={onStyle} />

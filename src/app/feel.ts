@@ -108,8 +108,18 @@ function flight({ x, y, scale, height, turn }: Fall) {
 /** Above everything else while it moves. Not one of the keyframes: animating that would keep the graphics chip from doing the work. */
 function move(tile: HTMLElement, frames: Keyframe[], timing: KeyframeAnimationOptions) {
   tile.style.zIndex = "5";
+  tile.dataset["tumbling"] = "";
   const moving = tile.animate(frames, timing);
-  moving.onfinish = moving.oncancel = () => { tile.style.zIndex = ""; };
+  moving.onfinish = moving.oncancel = () => {
+    tile.style.zIndex = "";
+    delete tile.dataset["tumbling"];
+  };
+}
+/** Roll the block itself over in the air, for solid tiles. It ends lying as the styles have it. */
+function roll(tile: HTMLElement, x: number, y: number, timing: KeyframeAnimationOptions) {
+  if (!tile.querySelector("[data-solid]")) return;
+  const lying = (dx: number, dy: number) => ({ transform: `perspective(600cqw) scale(0.96) rotateX(${15 + dx}deg) rotateY(${dy}deg)` });
+  tile.querySelector("[data-block]")!.animate([lying(x, y), lying(0, 0)], timing);
 }
 
 type Arrival = { readonly how: "place"; readonly from: DOMRect } | { readonly how: "deal" | "turn" };
@@ -144,7 +154,10 @@ export function land(tile: HTMLElement) {
       if (arrival.how === "turn") {
         knock("tile", 0.7, x);
         buzz(8);
-        if (moving) move(one,
+        if (moving && one.querySelector("[data-solid]")) {
+          move(one, [{ transform: "translateY(-14px)" }, { transform: "none" }], { duration: 480, easing: "ease-out" });
+          roll(one, 0, -180, { duration: 420, easing: "cubic-bezier(0.3, 1.3, 0.5, 1)" });
+        } else if (moving) move(one,
           [{ transform: "perspective(300px) translateY(-14px) rotateY(-90deg)" }, { transform: "none" }],
           { duration: 480, easing: getComputedStyle(one).getPropertyValue("--bouncy") || "ease-out" },
         );
@@ -158,6 +171,8 @@ export function land(tile: HTMLElement) {
       } : { x: 0, y: -10, scale: 1.05, height: 14, turn: between(-7, 7) });
       const wait = i * (from ? 40 : 24);
       if (moving) move(one, from ? frames : [{ ...frames[0], opacity: 0 }, ...frames.slice(1)], { duration, delay: wait, fill: "backwards" });
+      // Over once, or tipped a little when dealt, and flat again when it lands.
+      if (moving) roll(one, from ? -360 : -50, from ? between(-30, 30) : between(-25, 25), { duration: (hits[0]?.at ?? 0.2) * 1000, delay: wait, fill: "backwards", easing: "cubic-bezier(0.3, 0.6, 0.6, 1)" });
       for (const { at, force } of moving ? hits.slice(0, 2) : [{ at: 0, force: 1 }]) knock("table", force * (from ? 0.9 : 0.5), x, at + wait / 1000);
     });
     buzz(arrival.how === "deal" ? tiles.flatMap(() => [5, 19]) : 10);
@@ -174,11 +189,13 @@ function sweep(tiles: Iterable<Element>, launch: (i: number) => { vx: number; vy
     const ghost = tile.cloneNode(true) as HTMLElement;
     ghost.inert = true;
     ghost.setAttribute("aria-hidden", "true");
+    ghost.dataset["tumbling"] = "";
     Object.assign(ghost.style, {
       position: "fixed", left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, margin: 0, zIndex: 30, pointerEvents: "none",
     });
     table.append(ghost);
     const { vx, vy, spin, pull } = launch(i);
+    ghost.querySelector("[data-block]")?.animate([{}, { transform: `perspective(600cqw) scale(0.96) rotateX(${between(-540, 540)}deg) rotateY(${between(-420, 420)}deg)` }], { duration: ghost.matches("[data-solid]") ? 620 : 0, fill: "forwards" });
     const frames = Array.from({ length: 13 }, (_, step): Keyframe => {
       const t = (step / 12) * 0.62;
       return {

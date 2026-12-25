@@ -13,12 +13,13 @@ export function mount(canvas, back, faces, night) {
   const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "high-performance" });
   gl.setClearColor(0, 0); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.info.autoReset = false;
   const scene = new T.Scene(), eye = new T.PerspectiveCamera(34, 1, 1, 60);
-  const U = { time: { value: 0 }, glow: { value: new T.Color() }, jade: { value: new T.Color() }, rimA: { value: new T.Color() }, rimB: { value: new T.Color() }, mist: { value: new T.Color() }, flash: { value: 0 }, roar: { value: 0 }, pulse: { value: -9 }, spine: { value: null }, atlas: { value: null }, breath: { value: -9 }, mouth: { value: V() }, aim: { value: V(0, 0, 1) }, px: { value: 1 }, wire: { value: 0 }, rich: { value: 0 }, chunk: { value: new T.Vector2(1, 1) }, moonAt: { value: V(0.3, 0.42, -0.86).normalize() }, moonlight: { value: new T.Color() }, poke: { value: V(0, -99, 6) }, wind: { value: V() }, burst: { value: new T.Vector4(0, 0, 0, -99) } }; let kind = "real";
+  const U = { time: { value: 0 }, glow: { value: new T.Color() }, jade: { value: new T.Color() }, rimA: { value: new T.Color() }, rimB: { value: new T.Color() }, mist: { value: new T.Color() }, flash: { value: 0 }, roar: { value: 0 }, pulse: { value: -9 }, spine: { value: null }, atlas: { value: null }, clay: { value: new T.Color(1, 1, 1) }, breath: { value: -9 }, mouth: { value: V() }, aim: { value: V(0, 0, 1) }, px: { value: 1 }, wire: { value: 0 }, rich: { value: 0 }, chunk: { value: new T.Vector2(1, 1) }, moonAt: { value: V(0.3, 0.42, -0.86).normalize() }, moonlight: { value: new T.Color() }, poke: { value: V(0, -99, 6) }, wind: { value: V() }, burst: { value: new T.Vector4(0, 0, 0, -99) } }; let kind = "real";
 
   /** Every material made here. Each look compiles only the parts it needs. */
   const made = [], keep = (m) => (made.push(m), m);
   // All 34 faces on one picture, already upside down, the way the graphics chip wants it.
   const atlas = new T.Texture(faces); atlas.flipY = false; atlas.colorSpace = T.SRGBColorSpace; atlas.anisotropy = 4; atlas.needsUpdate = true; U.atlas.value = atlas;
+  const redress = (next, clay) => { if (next !== atlas.image) { atlas.dispose(); atlas.image = next; atlas.needsUpdate = true; } U.clay.value.set(clay); };
 
   // ---- Light. A painted room of soft lamps, baked once: realistic reflections that cost next to nothing.
   const lamps = () => { const room = new T.Scene(); const lamp = (color, power, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(power), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
@@ -54,7 +55,7 @@ vec3 V=normalize(vViewPosition);float f=pow(1.-saturate(dot(normal,V)),4.);
         .replace("#include <beginnormal_vertex>", place ? "vec3 P0,objectNormal;put(P0,objectNormal);" : "#include <beginnormal_vertex>")
         .replace("#include <begin_vertex>", place ? "vec3 P1,N1;put(P1,N1);vec3 transformed=P1;" : "#include <begin_vertex>")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 at4=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nat4=instanceMatrix*at4;\n#endif\nvAt=(modelMatrix*at4).xyz;");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}\nuniform sampler2D atlas;varying vec3 vAt;${vert.replace(/attribute[^;]*;/g, "")}`)
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}\nuniform sampler2D atlas;uniform vec3 clay;varying vec3 vAt;${vert.replace(/attribute[^;]*;/g, "")}`)
         .replace("#include <map_fragment>", `float soft=0.,thin=0.,heat=0.;float shade=${shade};${color}if(wire>.5){float ln=${line};vec3 ik=${ink};float far=mix(1.15,.22,smoothstep(14.,19.5,vViewPosition.z))*smoothstep(-5.6,-1.5,vAt.y);gl_FragColor=vec4(ik*(ln*(.85+flash*1.2+roar*.35)+.012)*far,1.);return;}`)
         .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance+=${glowing};`)
         .replace("#include <aomap_fragment>", "reflectedLight.directDiffuse*=mix(1.,shade,.6);reflectedLight.indirectDiffuse*=shade;reflectedLight.indirectSpecular*=shade;reflectedLight.directSpecular*=shade;")
@@ -77,8 +78,8 @@ vec4 A=AT(0),B=AT(1),C=AT(2),D=AT(3);`;
     l*=vec3(r*.79*chunk.x,D.w*1.12*chunk.y,r*.5);float a=.13+slot.w+lift*1.5;c=cos(a);s=sin(a);l.yz=vec2(l.y*c-l.z*s,l.y*s+l.z*c);l.z+=pop*r*(.7+hv*3.4);l.x+=pop*r*(fract(hv*7.)-.5)*2.;l.y+=pop*r*(fract(hv*13.)-.5)*2.;m.yz=vec2(m.y*c-m.z*s,m.y*s+m.z*c);
     p=A.xyz+N*(r*(.9+lift)+l.z)+S*l.x+F*l.y;n=normalize(S*m.x+F*m.y+N*m.z);vIn=position;vInN=normal;vTile=vec4(mark.xyz,w);vHeight=l.z/(r*.28);`;
   const LINES = { line: "tileLine", ink: "mix(rimB,rimA,iv)*(.8+vTile.w*1.1)+glow*vTile.w*.5" };
-  const TILE_COLOR = `float tileLine;{vec3 e=abs(vIn)/vec3(.38,.5,.28);float mid=max(min(e.x,e.y),min(max(e.x,e.y),e.z)),w=fwidth(mid)*1.3+.012;tileLine=(1.-smoothstep(w,w*2.2,1.-mid))*(1.+1.5*smoothstep(.8,1.,min(e.x,min(e.y,e.z))));}float iv=smoothstep(-.09,-.05,vIn.z);vec3 ivory=mix(vec3(1.,.93,.78),vec3(.9,.77,.55),vTile.y*.55);
-    if(vInN.z>.6&&vTile.x>=0.){vec2 g=vec2(vIn.x/.72+.5,.5+vIn.y/.95);vec2 cell=vec2(mod(vTile.x,8.),4.-floor(vTile.x/8.));vec3 ink=texture2D(atlas,(cell+clamp(g,.01,.99))/vec2(8.,5.)).rgb;ivory*=ink;tileLine=max(tileLine,smoothstep(.25,.75,1.-min(ink.r,min(ink.g,ink.b)))*.8);}
+  const TILE_COLOR = `float tileLine;{vec3 e=abs(vIn)/vec3(.38,.5,.28);float mid=max(min(e.x,e.y),min(max(e.x,e.y),e.z)),w=fwidth(mid)*1.3+.012;tileLine=(1.-smoothstep(w,w*2.2,1.-mid))*(1.+1.5*smoothstep(.8,1.,min(e.x,min(e.y,e.z))));}float iv=smoothstep(-.09,-.05,vIn.z);vec3 ivory=mix(vec3(1.,.93,.78),vec3(.9,.77,.55),vTile.y*.55);vec3 bare=ivory;ivory*=clay;
+    if(vInN.z>.6&&vTile.x>=0.){vec2 g=vec2(vIn.x/.72+.5,.5+vIn.y/.95);vec2 cell=vec2(mod(vTile.x,8.),4.-floor(vTile.x/8.));vec3 ink=texture2D(atlas,(cell+clamp(g,.01,.99))/vec2(8.,5.)).rgb;ivory=bare*ink;vec3 off=abs(ink-clay);tileLine=max(tileLine,smoothstep(.25,.75,max(off.r,max(off.g,off.b)))*.8);}
     if(vTile.z>.5){ivory=vec3(.8,.5,.2)*(.8+.35*vTile.y)*(.72+.28*smoothstep(-.6,.6,sin(vIn.y*26.)));}diffuseColor.rgb=mix(jade*(.8+.4*vTile.y),ivory,iv);soft=mix(.8,1.,iv);{vec3 e=abs(vIn)/vec3(.38,.5,.28);thin=smoothstep(.45,1.,max(e.x,e.y));}heat=vTile.w;`;
   const GLOW = "glow*(smoothstep(.2,-1.05,vHeight)*(.12+vTile.w*2.6)+iv*vTile.w*.035)";
   const lacquer = () => new T.MeshPhysicalMaterial({ roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.16 });
@@ -304,5 +305,5 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
   async function warm() { const tube = kind === "sprite" || kind === "crt"; gl.setRenderTarget(full); await gl.compileAsync(scene, eye);
     const one = new T.Scene(), passes = [bright, blur, ...(kind === "real" || kind === "sprite" ? [] : [linger]), ...(tube ? [bounce, settle, relight, last, paint] : [])]; for (const m of passes) one.add(new T.Mesh(plate.geometry, m));
     gl.setRenderTarget(small[0]); await gl.compileAsync(one, flat); gl.setRenderTarget(null); one.clear(); one.add(new T.Mesh(plate.geometry, tube ? blow : last)); await gl.compileAsync(one, flat); await sky.ready(); }
-  return { warm, pick, spot, feed, snap, hold, fromMouth, poke: (k, t, wide = 9) => U.poke.value.set(k, t, wide), spark: (x, y, t) => { const p = spot(x, y, 2.2); U.burst.value.set(p.x, p.y, p.z, t); }, pulse: (t) => { U.pulse.value = t; }, close: () => { gl.dispose(); gl.forceContextLoss(); sky.close(); }, grow, dye, frame, size, look, breathe: (t) => { U.breath.value = U.pulse.value = t; }, strike: () => { bolt[0] = (Math.random() - 0.5) * 0.42; bolt[1] = Math.random() * 40; } };
+  return { warm, dress: redress, pick, spot, feed, snap, hold, fromMouth, poke: (k, t, wide = 9) => U.poke.value.set(k, t, wide), spark: (x, y, t) => { const p = spot(x, y, 2.2); U.burst.value.set(p.x, p.y, p.z, t); }, pulse: (t) => { U.pulse.value = t; }, close: () => { gl.dispose(); gl.forceContextLoss(); sky.close(); }, grow, dye, frame, size, look, breathe: (t) => { U.breath.value = U.pulse.value = t; }, strike: () => { bolt[0] = (Math.random() - 0.5) * 0.42; bolt[1] = Math.random() * 40; } };
 }

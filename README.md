@@ -36,6 +36,7 @@ Chombo can be installed like an app: open **More → Install app**. It then open
 - **Has a reference:** every yaku with an example, a points table by han and fu, and how fu add up. It is under **More**.
 - **Celebrates:** six win styles, from Inferno to Bowling alley to the dragon, called out by an anime girl or a yakuza.
 - **Has a dragon.** Poke it, stroke it, throw it around, or drag it a tile to eat. Change its look, colors and mood, or give it orders, in **More → Dragon**.
+- **Dresses up:** six tile styles, from classic to neon, in 3D or flat.
 - **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
 
 | Every yaku and fu explained | Keeping score |

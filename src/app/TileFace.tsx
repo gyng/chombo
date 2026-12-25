@@ -4,6 +4,7 @@ import { rankOf, suitOf, tileName } from "../score/tiles";
 import type { Tile } from "../score/tiles";
 import { land } from "./feel";
 import { useLook } from "./names";
+import { artOf } from "./tile-styles";
 import { WINDS } from "./words";
 import s from "./app.module.css";
 
@@ -19,10 +20,15 @@ const MARKS = ["E", "S", "W", "N", "Wh", "Gr", "Rd"];
 const markOf = ({ kind }: Tile) => (suitOf(kind) === 3 ? MARKS[kind - 27]! : String(rankOf(kind)));
 
 export const TileFace = ({ tile }: { readonly tile: Tile }) => {
-  const { marks } = useLook();
+  const { marks, tiles, solid } = useLook();
   return (
-    <span className={s.tile} data-tile data-mark={marks ? markOf(tile) : undefined} data-red={tile.red}>
-      <img src={`tiles/${tileName(tile)}.svg`} alt="" draggable={false} />
+    <span className={s.tile} data-tile data-solid={solid || undefined}>
+      <span className={s.block} data-block>
+        <span className={s.face} data-mark={marks ? markOf(tile) : undefined} data-red={tile.red}>
+          <img src={artOf(tiles, tileName(tile))} alt="" draggable={false} />
+        </span>
+        {solid && <><i data-side="near" /><i data-side="far" /><i data-side="left" /><i data-side="right" /><i data-side="back" /></>}
+      </span>
     </span>
   );
 };

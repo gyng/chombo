@@ -1,3 +1,5 @@
+import { currentLook } from "../app/names";
+import { TILE_COLORS } from "../app/tile-styles";
 import {
   ACESFilmicToneMapping, BackSide, CanvasTexture, Color, DirectionalLight, ExtrudeGeometry, Group, HalfFloatType, Mesh,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, Sprite, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace,
@@ -112,7 +114,7 @@ const ease = (x: number) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 4);
 function faceTexture(url: string | null): CanvasTexture {
   const board = Object.assign(document.createElement("canvas"), { width: 384, height: 512 });
   const pen = board.getContext("2d")!;
-  pen.fillStyle = "#f4ecd9";
+  pen.fillStyle = TILE_COLORS[currentLook().tiles].face;
   pen.fillRect(0, 0, 384, 512);
   const texture = new CanvasTexture(board);
   texture.colorSpace = SRGBColorSpace;
