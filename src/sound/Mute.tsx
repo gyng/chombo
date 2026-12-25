@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isMuted, setMuted, watchMuted } from "../callout/sound";
+import { isMuted, setMuted, watchMuted } from "./sound";
 import { IconAction } from "../ui";
 
 /** Silences everything at once: voices, effects, clicks and the timer. On every screen that makes a noise. */

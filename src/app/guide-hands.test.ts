@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { scoreHand } from "../score/score";
 import type { Situation } from "../score/types";
 import { handOf, RIICHI_GUIDE } from "./guide-hands";
-import { YAKU } from "./words";
+import { YAKU } from "../look/words";
 
 const entries = RIICHI_GUIDE.flatMap(([heading, all]) => all.map((entry) => ({ heading, ...entry })));
 

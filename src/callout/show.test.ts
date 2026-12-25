@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
-import { YAKU } from "../app/words";
+import { YAKU } from "../look/words";
 import { scoreHand } from "../score/score";
 import { parseTile, parseTiles } from "../score/tiles";
 import { MANNERS, SAMPLE_HANDS, sampleShow, SIZES, tierOf } from "./show";
-import { VOICES } from "./sound";
+import { VOICES } from "../sound/sound";
 
 test("4,000 is respectable, 8,000 is big, and it builds from there", () => {
   expect([1000, 2000, 3900, 5200, 7700, 8000, 12000, 16000, 24000, 32000].map((points) => tierOf(points, false)))

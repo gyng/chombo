@@ -1,5 +1,5 @@
-import { currentLook } from "../app/names";
-import { TILE_COLORS } from "../app/tile-styles";
+import { currentLook } from "../look/names";
+import { TILE_COLORS } from "../look/tile-styles";
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, ConeGeometry,
   DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Points,

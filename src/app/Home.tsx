@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, PointerEvent } from "react";
-import type { Voice } from "../callout/sound";
-import { sound, unlockSound } from "../callout/sound";
+import type { Voice } from "../sound/sound";
+import { sound, unlockSound } from "../sound/sound";
 import { ACCENTS, COLORS, ENERGIES, LOOKS, MOVES, openDragon } from "../dragon/dragon";
 import type { Dragon, DragonStyle, News } from "../dragon/dragon";
 import d from "../dragon/dragon.module.css";
 import { Button, Dark, IconAction, Menu, Pick, Row, Tab, Title } from "../ui";
 import type { MenuEntry } from "../ui";
 import { rock, Wordmark } from "../ui/Wordmark";
-import { clack } from "./feel";
-import { changeLook, currentLook, TITLES, useLook } from "./names";
-import { Mute } from "./Mute";
+import { clack } from "../look/feel";
+import { changeLook, currentLook, TITLES, useLook } from "../look/names";
+import { Mute } from "../sound/Mute";
 import s from "./home.module.css";
 
 /** What most people came for. */

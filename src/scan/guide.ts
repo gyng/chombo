@@ -1,4 +1,4 @@
-import type { Draft } from "../app/draft";
+import type { Draft } from "../hand/draft";
 import { inOrder, meldsIn } from "./arrange";
 import { centerOf } from "./geometry";
 import type { Quad } from "./geometry";

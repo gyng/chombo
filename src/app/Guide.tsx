@@ -3,10 +3,10 @@ import { Muted, Title } from "../ui";
 import s from "./app.module.css";
 import { handOf, RIICHI_GUIDE } from "./guide-hands";
 import type { Entry } from "./guide-hands";
-import { YakuNamed } from "./Named";
-import { amount, limitName, plainName, useLook } from "./names";
-import { spokenName, TileFace } from "./TileFace";
-import { YAKU } from "./words";
+import { YakuNamed } from "../look/Named";
+import { amount, limitName, plainName, useLook } from "../look/names";
+import { spokenName, TileFace } from "../look/TileFace";
+import { YAKU } from "../look/words";
 
 const Tiles = ({ tiles }: { readonly tiles: readonly Tile[] }) => (
   <span>{tiles.map((tile, index) => <TileFace key={index} tile={tile} />)}</span>

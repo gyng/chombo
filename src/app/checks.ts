@@ -2,7 +2,7 @@ import type { FoundTile } from "../scan/recognize";
 import { countKinds, isHonor } from "../score/tiles";
 import type { Kind, Tile } from "../score/tiles";
 import type { Meld } from "../score/types";
-import type { Draft } from "./draft";
+import type { Draft } from "../hand/draft";
 
 /** Below this, the app asks for a second look. */
 export const SURE = 0.8;

@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { isPastGame } from "../game/results";
 import type { PastGame } from "../game/results";
-import { formatPoints } from "./words";
 import { stored } from "./stored";
 
 const names = stored("chombo.names", (saved): readonly string[] =>
@@ -22,4 +21,3 @@ export const keep = (game: PastGame) => {
 };
 
 export const PLACES = ["1st", "2nd", "3rd", "4th"];
-export const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatPoints(Math.abs(value))}`;

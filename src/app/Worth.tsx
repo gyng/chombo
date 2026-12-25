@@ -4,7 +4,7 @@ import { TENHOU } from "../score/types";
 import type { Situation } from "../score/types";
 import { Button, Muted, Title } from "../ui";
 import s from "./board.module.css";
-import { limitName, plainName, useLook } from "./names";
+import { limitName, plainName, useLook } from "../look/names";
 import { still } from "./sticks";
 
 /** A win somebody has already counted. From 5 han the fu make no difference. */

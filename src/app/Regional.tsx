@@ -2,9 +2,9 @@ import { firstTurnName, REGIONAL } from "../rulesets";
 import type { RegionalId, Settings } from "../rulesets";
 import type { Wind } from "../score/tiles";
 import { Button, Choice, Muted, Row, Stepper, Switch, Title, Toggles } from "../ui";
-import { possibleIn } from "./draft";
-import type { Draft } from "./draft";
-import { useLook, windName } from "./names";
+import { possibleIn } from "../hand/draft";
+import type { Draft } from "../hand/draft";
+import { useLook, windName } from "../look/names";
 
 // In the order they are numbered on the tiles.
 const FLOWERS = ["Plum", "Orchid", "Mum", "Bamboo", "Spring", "Summer", "Autumn", "Winter"];

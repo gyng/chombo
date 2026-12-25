@@ -1,5 +1,3 @@
-import { ENDINGS } from "../callout/moment";
-import type { EndingId } from "../callout/moment";
 import { useSyncExternalStore } from "react";
 import type { RulesetId } from "../rulesets";
 import type { Limit, MeldType, YakuId, YakumanId } from "../score/types";
@@ -125,6 +123,13 @@ const LIMITS: Record<Limit, Entry> = {
 };
 
 const DORA = { dora: ["Dora", "ドラ", "Dora"], ura: ["Ura dora", "裏ドラ", "Ura dora"], red: ["Red fives", "赤ドラ", "Aka dora"] } as const;
+
+export const ENDINGS = {
+  ready: ["Tenpai", "聴牌", "Tenpai"], not: ["Noten", "不聴", "Noten"],
+  double: ["Double ron", "ダブロン", "Daburon"], triple: ["Triple ron", "トリプルロン", "Toripuru ron"],
+  draw: ["Exhaustive draw", "流局", "Ryuukyoku"], abort: ["Aborted hand", "途中流局", "Tochuu ryuukyoku"],
+} as const;
+export type EndingId = keyof typeof ENDINGS;
 
 const MELDS: Record<MeldType, Entry> = {
   chi: ["Run", "チー", "Chi"], pon: ["Triplet", "ポン", "Pon"], openKan: ["Open quad", "明槓", "Minkan"], closedKan: ["Closed quad", "暗槓", "Ankan"],

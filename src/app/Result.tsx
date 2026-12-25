@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import type { Outcome } from "../rulesets";
 import { Muted, Title } from "../ui";
 import s from "./app.module.css";
-import { amount, doraName, limitName, lineName, plainName, useLook, yakuName } from "./names";
-import { Named, YakuNamed } from "./Named";
+import { amount, doraName, limitName, lineName, plainName, useLook, yakuName } from "../look/names";
+import { Named, YakuNamed } from "../look/Named";
 import type { RulesetId } from "../rulesets";
-import { formatPoints, fuName, paymentLines, WAITS, YAKU } from "./words";
+import { formatPoints, fuName, paymentLines, WAITS, YAKU } from "../look/words";
 
 export type Mode = "assistant" | "scholar";
 

@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { Cards, Sheet } from "../ui";
 import { BASIC, changeTheme, chosenTheme, THEME_GROUPS, watchTheme } from "../ui/themes";
 import type { Colors, ThemeOption } from "../ui/themes";
-import { clack } from "./feel";
+import { clack } from "../look/feel";
 import s from "./themes.module.css";
 
 export const useTheme = () => useSyncExternalStore(watchTheme, chosenTheme);

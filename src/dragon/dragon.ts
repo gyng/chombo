@@ -1,4 +1,4 @@
-import type { TileStyle } from "../app/tile-styles";
+import type { TileStyle } from "../look/tile-styles";
 export const LOOKS = [["sprite", "Pixel art"], ["real", "Realistic"], ["vector", "Vector tube"], ["cockpit", "Black glass"], ["crt", "CRT"]] as const;
 export const COLORS = [["jade", "Jade"], ["crimson", "Crimson"], ["gold", "Gold"], ["neon", "Neon"], ["ocean", "Ocean"]] as const;
 /** The main button beside it. */

@@ -1,9 +1,9 @@
 import type { Score } from "../score/types";
 import type { Outcome } from "../rulesets";
-import { amount, doraName, limitName, lineName, plainName, yakuName } from "../app/names";
-import type { Name } from "../app/names";
+import { amount, doraName, limitName, lineName, plainName, yakuName } from "../look/names";
+import type { Name } from "../look/names";
 import type { RulesetId } from "../rulesets";
-import type { Effect, Line } from "./sound";
+import type { Effect, Line } from "../sound/sound";
 
 /** How far to go. 1 is a respectable win and 2 is a big one. */
 export type Tier = 0 | 1 | 2 | 3 | 4 | 5 | 6;

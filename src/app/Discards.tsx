@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Discard } from "../score/discard";
 import { Button, Muted, Title } from "../ui";
 import s from "./app.module.css";
-import { spokenName, TileFace } from "./TileFace";
+import { spokenName, TileFace } from "../look/TileFace";
 
 const tiles = (count: number) => `${count} ${count === 1 ? "tile" : "tiles"}`;
 

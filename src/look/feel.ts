@@ -1,4 +1,4 @@
-import { speakers, unlockSound } from "../callout/sound";
+import { speakers, unlockSound } from "../sound/sound";
 
 /**
  * Tiles behave like small, heavy blocks: they fly, land, bounce, click and

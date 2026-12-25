@@ -1,6 +1,6 @@
 // The dragon lives here, away from the page, so that preparing and drawing it never holds up a tap.
 import { live } from "./life.js";
-import { sheetOf, TILE_COLORS } from "../app/tile-styles";
+import { sheetOf, TILE_COLORS } from "../look/tile-styles";
 
 let dragon = null, base = "", tiles = "", early = [], closed = false;
 const tell = (what, ...values) => postMessage([what, ...values]);

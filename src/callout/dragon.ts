@@ -1,5 +1,5 @@
-import { currentLook } from "../app/names";
-import { TILE_COLORS } from "../app/tile-styles";
+import { currentLook } from "../look/names";
+import { TILE_COLORS } from "../look/tile-styles";
 import { openDragon, savedDragon } from "../dragon/dragon";
 import look from "../dragon/dragon.module.css";
 import letterData from "./letters/reggae.json";

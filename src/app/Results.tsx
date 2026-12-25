@@ -3,9 +3,9 @@ import { givePlace, placesOf, totalsOf } from "../game/results";
 import type { PastGame } from "../game/results";
 import { Button, Choice, Grid, Muted, Sheet, Title } from "../ui";
 import s from "./board.module.css";
-import { forget, keep, namesNow, PLACES, signed, usePast } from "./players";
+import { forget, keep, namesNow, PLACES, usePast } from "./players";
 import { Points } from "./Points";
-import { formatPoints } from "./words";
+import { formatPoints, signed } from "../look/words";
 
 /** Whether to look at, or keep, points or only places. The last choice is remembered. */
 const KEY = "chombo.keep";

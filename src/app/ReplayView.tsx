@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { Replay, Seat } from "../replay/replay";
 import type { Wind } from "../score/tiles";
 import s from "./app.module.css";
-import { spokenName, TileFace } from "./TileFace";
+import { spokenName, TileFace } from "../look/TileFace";
 import { IconAction, Muted, Slider, Title } from "../ui";
-import { WINDS } from "./words";
+import { WINDS } from "../look/words";
 
 interface ReplayViewProps {
   readonly replay: Replay;

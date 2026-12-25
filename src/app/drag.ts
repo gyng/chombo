@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { clack } from "./feel";
+import { clack } from "../look/feel";
 
 /**
  * Lets the tiles of a hand be dragged into another order. While one is held the rest make way,

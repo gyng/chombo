@@ -53,189 +53,8 @@
   }
 }
 
-/* Tiles are ivory in both themes, because the artwork is drawn for that. */
-.tile {
-  --thick: 5px;
-  --round: var(--tile-round, 4px);
-  display: block;
-  position: relative;
-  aspect-ratio: 3 / 4;
-  border-radius: var(--round);
-  container-type: inline-size;
-}
-.block,
-.face {
-  position: absolute;
-  inset: 0;
-}
-.face {
-  border-radius: var(--round);
-  background: var(--tile-face);
-  box-shadow: var(--painted);
-}
-/* Flat: a block seen from just above, with its near side, the back, and the shadow under it all painted on. */
-.face {
-  --painted:
-    inset 0 0 0 1px var(--tile-edge),
-    0 calc(var(--thick) * 0.6) 0 var(--tile-side),
-    0 var(--thick) 0 var(--tile-back),
-    0 calc(var(--thick) + 1px) 3px rgb(0 0 0 / 0.35);
-}
-/*
- * Solid: a real block, leaning back a little so that its near side shows. Lengths are in parts of its width.
- * Every side is a layer for the graphics chip, so tiles that only wait to be picked are painted until they are touched.
- */
-.tile[data-solid] {
-  --round: min(var(--tile-round, 2px), 2px);
-}
-:is([data-loose], [data-real], [data-tumbling], .tileButton:active:not(:disabled)) .tile[data-solid] {
-  box-shadow: 0 calc(var(--thick) + 1px) 4px rgb(0 0 0 / 0.4);
-}
-.tile[data-tumbling],
-[data-tumbling] .tile[data-solid] {
-  box-shadow: none;
-}
-.tile[data-solid]:is([data-loose] *, [data-real] *, [data-tumbling] *, .tileButton:active:not(:disabled) *, [data-tumbling]) .face {
-  box-shadow: inset 0 0 0 1px var(--tile-edge);
-}
-.tile[data-solid]:not([data-loose] *, [data-real] *, [data-tumbling] *, .tileButton:active:not(:disabled) *, [data-tumbling]) i {
-  display: none;
-}
-.tile[data-solid]:is([data-loose] *, [data-real] *, [data-tumbling] *, .tileButton:active:not(:disabled) *, [data-tumbling]) .block {
-  --deep: 55cqw;
-  transform-style: preserve-3d;
-  transform-origin: 50% 50% calc(var(--deep) / -2);
-  transform: perspective(600cqw) scale(0.96) rotateX(15deg);
-}
-.block i {
-  position: absolute;
-  display: block;
-  border-radius: 1px;
-}
-/* Each side folds back from its edge of the face. Those facing away are only there while the block moves, to save the phone work. */
-.block i:not([data-side="near"]) {
-  visibility: hidden;
-  transition: visibility 0s 480ms;
-}
-.tileButton:active:not(:disabled) .block i,
-[data-tumbling] .block i {
-  visibility: visible;
-  transition: none;
-}
-.block [data-side="near"],
-.block [data-side="far"] {
-  left: 0;
-  width: 100%;
-  height: var(--deep);
-}
-.block [data-side="left"],
-.block [data-side="right"] {
-  top: 0;
-  width: var(--deep);
-  height: 100%;
-}
-.block [data-side="near"] {
-  top: 100%;
-  transform-origin: top;
-  transform: rotateX(-90deg);
-  background: linear-gradient(var(--tile-side) 58%, var(--tile-back) 58%);
-}
-.block [data-side="far"] {
-  bottom: 100%;
-  transform-origin: bottom;
-  transform: rotateX(90deg);
-  background: linear-gradient(to top, var(--tile-edge) 58%, var(--tile-back) 58%);
-}
-.block [data-side="left"] {
-  right: 100%;
-  transform-origin: right;
-  transform: rotateY(-90deg);
-  background: linear-gradient(to left, var(--tile-edge) 58%, var(--tile-back) 58%);
-}
-.block [data-side="right"] {
-  left: 100%;
-  transform-origin: left;
-  transform: rotateY(90deg);
-  background: linear-gradient(to right, var(--tile-edge) 58%, var(--tile-back) 58%);
-}
-.block [data-side="back"] {
-  inset: 0;
-  transform: translateZ(calc(var(--deep) * -1));
-  background: linear-gradient(170deg, #ffffff40, #0000 40%), var(--tile-back);
-}
-/* A number or letter in the corner, sized to the tile. */
-.face[data-mark]::after {
-  content: attr(data-mark);
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  padding: 0 0.15em;
-  border-radius: 0 var(--round) 0 0.3em;
-  background: var(--tile-chip);
-  color: var(--tile-mark);
-  font-size: max(10px, 34cqw);
-  font-weight: 700;
-  line-height: 1.05;
-}
-.face[data-red="true"]::after {
-  color: var(--tile-mark-red);
-}
-.tile img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 6%;
-}
-.tile .face[data-mark] img {
-  padding: 22% 14% 2% 2%;
-}
-.tileButton {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  cursor: pointer;
-}
-.tileButton:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-.tileButton:focus-visible {
-  outline: 2px solid var(--focus-8);
-  outline-offset: 2px;
-}
-/* Pushed into the table under the finger, leaning towards it. Let go, and it springs back. */
-.tileButton .tile,
-.tileButton .block {
-  transition: transform 480ms var(--bouncy), box-shadow 160ms;
-}
-.tileButton:active:not(:disabled) .tile[data-solid] .block {
-  transform: perspective(600cqw) translateY(3px) scale(0.96) rotateX(calc(15deg + var(--lean-x, 0) * 44deg)) rotateY(calc(var(--lean-y, 0) * 50deg));
-  transition-duration: 50ms;
-}
-.tileButton:active:not(:disabled) .tile:not([data-solid]) {
-  --thick: 2px;
-  transform: perspective(160px) translateY(3px) rotateX(calc(var(--lean-x, 0) * 26deg)) rotateY(calc(var(--lean-y, 0) * 26deg));
-  transition-duration: 50ms;
-}
-/* The one being swapped is picked up. */
-.tileButton[aria-expanded="true"] .tile {
-  transform: translateY(-5px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .tileButton .tile,
-  .tileButton:active:not(:disabled) .tile:not([data-solid]) {
-    transform: none;
-    transition: none;
-  }
-  .tileButton:active:not(:disabled) .tile[data-solid] .block {
-    transform: perspective(600cqw) scale(0.96) rotateX(15deg);
-    transition: none;
-  }
-}
 /* The winning tile: gold, and named underneath. */
-.tileButton[data-wins="true"] {
+[data-tile-button][data-wins="true"] {
   --tile-face: var(--tile-win);
   --tile-edge: var(--tile-win-edge);
   --tile-side: var(--tile-win-edge);
@@ -244,7 +63,7 @@
   outline: 2px solid #d18a00;
   outline-offset: 2px;
 }
-.tileButton[data-wins="true"]::before {
+[data-tile-button][data-wins="true"]::before {
   content: "Winning";
   position: absolute;
   top: calc(100% + 9px);
@@ -256,15 +75,15 @@
   transform: translateX(-50%);
 }
 /* Sideways drags a tile; up and down still scrolls. */
-[data-hand] .tileButton {
+[data-hand] [data-tile-button] {
   touch-action: pan-y;
   user-select: none;
   -webkit-touch-callout: none;
 }
-[data-dragging] .tileButton:not([data-lifted]) {
+[data-dragging] [data-tile-button]:not([data-lifted]) {
   transition: transform 180ms ease-out;
 }
-.tileButton[data-lifted] {
+[data-tile-button][data-lifted] {
   position: relative;
   z-index: 6;
   cursor: grabbing;
@@ -355,7 +174,7 @@
   stroke-dasharray: 4 3;
 }
 /* A tile the reader was not sure of. */
-.tileButton[data-unsure="true"] .face {
+[data-tile-button][data-unsure="true"] [data-face] {
   border: 2px dashed var(--warn);
 }
 
@@ -380,7 +199,7 @@
   align-items: center;
   gap: 4px;
 }
-.group .tile {
+.group [data-tile] {
   --thick: 3px;
   width: 30px;
 }
@@ -460,7 +279,7 @@
 }
 /* They pop up in a quick ripple from the corner, and can be tapped all the while. */
 @media (prefers-reduced-motion: no-preference) {
-  .picker .tileButton {
+  .picker [data-tile-button] {
     animation: pop 230ms calc(var(--i) * 10ms) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
   }
 }
@@ -643,7 +462,7 @@
   gap: 16px;
   margin: 12px 0;
 }
-.ponds .tile {
+.ponds [data-tile] {
   --thick: 2px;
 }
 .ponds ol {
@@ -741,12 +560,6 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.romaji {
-  display: block;
-  color: var(--gray-11);
-  font-size: var(--font-size-1);
-  font-weight: 400;
-}
 /* The yaku guide. */
 .guideEntry + .guideEntry {
   border-top: 1px solid var(--gray-a4);
@@ -772,16 +585,16 @@
 .example > span {
   display: contents;
 }
-.example .tile {
+.example [data-tile] {
   --thick: 2px;
   --round: 2px;
   flex: 0 1 22px;
   min-width: 0;
 }
-.example > span + span .tile:first-child {
+.example > span + span [data-tile]:first-child {
   margin-left: 5px;
 }
-.example .tile img {
+.example [data-tile] img {
   padding: 4%;
 }
 
@@ -802,12 +615,12 @@
   gap: 5px 2px;
   margin-top: var(--space-1);
 }
-.useful .tile {
+.useful [data-tile] {
   --thick: 2px;
   --round: 2px;
   width: 20px;
 }
-.useful .tile img {
+.useful [data-tile] img {
   padding: 4%;
 }
 
@@ -859,17 +672,17 @@
 .besideCrops {
   margin-right: var(--space-3);
 }
-.tileButton {
+[data-tile-button] {
   position: relative;
 }
-.group .tileButton {
+.group [data-tile-button] {
   width: 30px;
 }
-.tileButton[aria-expanded="true"] {
+[data-tile-button][aria-expanded="true"] {
   outline: 3px solid var(--fg);
   outline-offset: 1px;
 }
-.tileButton[data-unsure="true"]::after {
+[data-tile-button][data-unsure="true"]::after {
   content: "?";
   position: absolute;
   right: -4px;
@@ -906,10 +719,10 @@
   display: flex;
   gap: var(--space-2);
 }
-.offered .tile {
+.offered [data-tile] {
   width: 52px;
 }
-.swap [data-current="true"] .tile {
+.swap [data-current="true"] [data-tile] {
   outline: 2px solid var(--fg);
 }
 .tileActions {

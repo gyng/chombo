@@ -101,3 +101,4 @@ export function paymentLines(payment: Payment): readonly (readonly [who: string,
 }
 
 export const formatPoints = points;
+export const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatPoints(Math.abs(value))}`;

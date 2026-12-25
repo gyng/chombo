@@ -9,7 +9,7 @@ import { tableZones } from "../scan/table";
 import type { TableZone } from "../scan/table";
 import { Button, Choice, FullScreen, Muted } from "../ui";
 import s from "./app.module.css";
-import { windName } from "./names";
+import { windName } from "../look/names";
 
 const LABELS = {
   dora: "Dora", ura: "Ura dora", hand: "Hand", winning: "Win", called: "Called sets", discards: "Discards", flowers: "Flowers",

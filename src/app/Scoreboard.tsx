@@ -3,14 +3,14 @@ import { canRiichi, correct, PLAYERS, placeOf, seatWind, toggleRiichi } from "..
 import type { Game, Player, PlayedHand } from "../game/game";
 import { Button, Choice, Grid, IconAction, Menu, Muted, Row, Sheet, Stepper } from "../ui";
 import s from "./board.module.css";
-import { clack } from "./feel";
-import { useLook, windName } from "./names";
-import { PLACES, rename, signed, useNames } from "./players";
+import { clack } from "../look/feel";
+import { useLook, windName } from "../look/names";
+import { PLACES, rename, useNames } from "./players";
 import { Points } from "./Points";
 import { LANDS, slide, still } from "./sticks";
-import { TileFace } from "./TileFace";
+import { TileFace } from "../look/TileFace";
 import { Clock, TimerSheet } from "./Timer";
-import { formatPoints } from "./words";
+import { formatPoints, signed } from "../look/words";
 
 /** What the seats are for right now. */
 export type Asking =

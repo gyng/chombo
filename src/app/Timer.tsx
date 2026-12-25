@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { speakers, unlockSound } from "../callout/sound";
+import { speakers, unlockSound } from "../sound/sound";
 import { Button, Choice, Icon, Row, Sheet, Stepper } from "../ui";
 import s from "./board.module.css";
 import { stored } from "./stored";

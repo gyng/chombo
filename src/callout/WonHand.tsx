@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { clack } from "../app/feel";
-import { TileFace, spokenName } from "../app/TileFace";
+import { clack } from "../look/feel";
+import { TileFace, spokenName } from "../look/TileFace";
 import type { Hand } from "../score/types";
 import s from "./callout.module.css";
 import { Turning } from "./Turning";

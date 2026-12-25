@@ -1,7 +1,7 @@
 import type { YakuId, YakumanId } from "../score/types";
 import { romaji, yakuName } from "./names";
 import type { Name } from "./names";
-import s from "./app.module.css";
+import s from "./tiles.module.css";
 
 /** A name in one language or two. */
 export const Named = ({ name: { native, text, lang } }: { readonly name: Name }) => (

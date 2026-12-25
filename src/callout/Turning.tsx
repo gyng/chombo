@@ -1,5 +1,5 @@
-import { useLook } from "../app/names";
-import { TileFace } from "../app/TileFace";
+import { useLook } from "../look/names";
+import { TileFace } from "../look/TileFace";
 import type { Tile } from "../score/tiles";
 import s from "./callout.module.css";
 

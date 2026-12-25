@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Muted, Row } from "../ui";
 import s from "./board.module.css";
-import { formatPoints } from "./words";
+import { formatPoints } from "../look/words";
 
 const STEPS = [-1000, -100, 100, 1000];
 

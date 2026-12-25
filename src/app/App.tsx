@@ -1,3 +1,4 @@
+import { Picker } from "./Picker";
 import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { rankDiscards, waitsOf } from "../score/discard";
@@ -11,14 +12,14 @@ import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSetti
 import type { Outcome, RulesetId, Settings } from "../rulesets";
 import { planOutcome, planShow, SAMPLE_HANDS, sampleShow, savedStyle, saveStyle } from "../callout/show";
 import type { Show, Size, StyleName } from "../callout/show";
-import { savedVoice, saveVoice, say, sound, unlockSound } from "../callout/sound";
-import type { Voice } from "../callout/sound";
+import { savedVoice, saveVoice, say, sound, unlockSound } from "../sound/sound";
+import type { Voice } from "../sound/sound";
 import type { Moment, Shown } from "../callout/moment";
 import {
   addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, throwTile, toHand,
   chooseWinning, insertTile, moveTile, toSituation, toWin, underRules, winningIndex,
-} from "./draft";
-import type { Draft, Target } from "./draft";
+} from "../hand/draft";
+import type { Draft, Target } from "../hand/draft";
 import type { ScanTarget } from "../scan/scan";
 import type { Deal } from "../scan/guide";
 import type { Shot } from "./Camera";
@@ -45,24 +46,24 @@ import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
 import type { Mode } from "./Result";
 import s from "./app.module.css";
 import board from "./board.module.css";
-import { keyOf, LooseTile, Picker, spokenName } from "./TileFace";
-import { clack, dealt, pickedUp, stamped, swept, thrown, turned } from "./feel";
+import { keyOf, LooseTile, spokenName } from "../look/TileFace";
+import { clack, dealt, pickedUp, stamped, swept, thrown, turned } from "../look/feel";
 import { warm } from "../scan/reader";
 import { askToInstall, NOTES, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
-import { meldName, plainName, useLook, windName, yakuName } from "./names";
-import type { Look } from "./names";
+import { meldName, plainName, useLook, windName, yakuName } from "../look/names";
+import type { Look } from "../look/names";
 import { Wordmark } from "../ui/Wordmark";
 import { savedDragon, saveDragon } from "../dragon/dragon";
 import type { DragonStyle } from "../dragon/dragon";
 import { Home } from "./Home";
 import type { HomeStart, HomeTab } from "./Home";
 import { Discards } from "./Discards";
-import { Mute } from "./Mute";
+import { Mute } from "../sound/Mute";
 import { TenpaiHandsSheet } from "./TenpaiHands";
 import type { TenpaiHands } from "./TenpaiHands";
 import { HandRow } from "./HandRow";
-import { WINDS } from "./words";
-import { artOf } from "./tile-styles";
+import { WINDS } from "../look/words";
+import { artOf } from "../look/tile-styles";
 
 const SAMPLE_TENPAI: Partial<Record<Player, string>> = { 0: "234567m33567p78s", 2: "111222333m4455z" };
 /** Only a finished tenpai hand is worth showing. */

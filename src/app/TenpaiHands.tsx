@@ -1,3 +1,4 @@
+import { Picker } from "./Picker";
 import { useRef, useState } from "react";
 import type { Player } from "../game/game";
 import { waitsOf } from "../score/discard";
@@ -5,8 +6,8 @@ import { tileName } from "../score/tiles";
 import type { Tile } from "../score/tiles";
 import { Button, Choice, Muted, Sheet } from "../ui";
 import s from "./app.module.css";
-import { pickedUp } from "./feel";
-import { keyOf, LooseTile, Picker, TileFace, spokenName } from "./TileFace";
+import { pickedUp } from "../look/feel";
+import { keyOf, LooseTile, TileFace, spokenName } from "../look/TileFace";
 
 export type TenpaiHands = Readonly<Partial<Record<Player, readonly Tile[]>>>;
 

@@ -1,4 +1,4 @@
-import { clack } from "./feel";
+import { clack } from "../look/feel";
 import s from "./board.module.css";
 
 /** Points change hands as the sticks they are at a real table. */

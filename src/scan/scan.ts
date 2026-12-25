@@ -1,4 +1,4 @@
-import type { Draft } from "../app/draft";
+import type { Draft } from "../hand/draft";
 import { luckOf, replay } from "../replay/replay";
 import type { Replay, Seat } from "../replay/replay";
 import type { Tile, Wind } from "../score/tiles";

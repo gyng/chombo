@@ -5,7 +5,7 @@ import "@radix-ui/themes/components.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
-import { watchFingers } from "./app/feel";
+import { watchFingers } from "./look/feel";
 import { watchInstall } from "./app/install";
 import { Design } from "./ui";
 import "./ui/fonts/noto.css";

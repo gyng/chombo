@@ -6,7 +6,7 @@ import { tileName } from "../score/tiles";
 import { Button, Muted } from "../ui";
 import s from "./app.module.css";
 import type { Doubt } from "./checks";
-import { spokenName, TileButton } from "./TileFace";
+import { spokenName, TileButton } from "../look/TileFace";
 
 export interface Source {
   readonly url: string;

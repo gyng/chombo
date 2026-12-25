@@ -1,5 +1,5 @@
-import { currentLook } from "../app/names";
-import { TILE_COLORS } from "../app/tile-styles";
+import { currentLook } from "../look/names";
+import { TILE_COLORS } from "../look/tile-styles";
 import {
   ACESFilmicToneMapping, BackSide, CanvasTexture, Color, DirectionalLight, ExtrudeGeometry, Group, HalfFloatType, Mesh,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, Sprite, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace,

@@ -164,7 +164,7 @@ def sheet(style):
         page.paste(art, (i % 8 * w + 10, i // 8 * h + 12), art)
     page.save(ROOT / f"public/dragon/faces-{style}.webp", quality=82)
 
-# The color of each face, as in src/app/tile-styles.ts.
+# The color of each face, as in src/look/tile-styles.ts.
 FACES = dict(midnight="#1d1e24", brush="#fff6e2", numbers="#ffffff", neon="#0d0b1a", pixel="#ffffff")
 for make in (midnight, brush, numbers, neon, pixel):
     if len(sys.argv) < 2 or make.__name__ in sys.argv:

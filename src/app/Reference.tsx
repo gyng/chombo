@@ -6,9 +6,9 @@ import { Choice, Grid, Muted, Sheet, Title } from "../ui";
 import s from "./app.module.css";
 import { Guide } from "./Guide";
 import { RIICHI_GUIDE } from "./guide-hands";
-import { Named, YakuNamed } from "./Named";
-import { amount, limitName, plainName, useLook } from "./names";
-import { formatPoints } from "./words";
+import { Named, YakuNamed } from "../look/Named";
+import { amount, limitName, plainName, useLook } from "../look/names";
+import { formatPoints } from "../look/words";
 
 const TABS = [["yaku", "Yaku"], ["hands", "Hands"], ["points", "Points"], ["fu", "Fu"]] as const;
 

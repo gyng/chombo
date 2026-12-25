@@ -4,8 +4,8 @@ import { scoreHand } from "../score/score";
 import { parseTile, parseTiles, tileName } from "../score/tiles";
 import type { Tile } from "../score/tiles";
 import { correct, doubtsIn, overused } from "./checks";
-import { addTile, EMPTY, throwTile, toHand, toSituation } from "./draft";
-import type { Draft } from "./draft";
+import { addTile, EMPTY, throwTile, toHand, toSituation } from "../hand/draft";
+import type { Draft } from "../hand/draft";
 
 const quad = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
 /** A scanned hand. `odd` gives some tiles, by position, their own confidence and other guesses. */
