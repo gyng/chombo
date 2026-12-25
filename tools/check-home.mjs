@@ -106,11 +106,11 @@ const checks = {
     await settings(page);
     await pick(page, "Rules", "Hong Kong");
     await page.getByRole("button", { name: "Done" }).tap();
-    expect("Hong Kong has no scoreboard or guide yet", await buttons(page), ["Score a hand", "", "Wins", "Dragon", "Settings"]);
+    expect("Hong Kong has no scoreboard or guide yet", await buttons(page), ["Score a hand", "", "Play mahjong", "Wins", "Dragon", "Settings"]);
     await settings(page);
     await pick(page, "Rules", "American");
     await page.getByRole("button", { name: "Done" }).tap();
-    expect("American hands come from a card", await buttons(page), ["Score a win", "Wins", "Dragon", "Settings"]);
+    expect("American hands come from a card", await buttons(page), ["Score a win", "Play mahjong", "Wins", "Dragon", "Settings"]);
   },
   async looks(open) {
     const page = await open({ height: 844 });

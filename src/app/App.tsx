@@ -60,7 +60,8 @@ import { Home } from "./Home";
 import type { HomeStart, HomeTab } from "./Home";
 import { Discards } from "./Discards";
 import { LanguagePick } from "./LanguagePick";
-import { isPlaying } from "./usePlay";
+import { isPlaying } from "./playing";
+import { Opening } from "./Opening";
 import { Mute } from "../sound/Mute";
 import { TenpaiHandsSheet } from "./TenpaiHands";
 import type { TenpaiHands } from "./TenpaiHands";
@@ -682,7 +683,7 @@ export function App() {
         covered={cameraOpen || guideOpen || galleryOpen || won !== null || results !== null}
       />
     ) : atPlay ? (
-      <Suspense>
+      <Suspense fallback={<main aria-busy="true"><Opening part={0.05} /></main>}>
         <Play style={style} voice={voice} covered={won !== null || moment !== null} celebrate={celebrate} show={show} tileArt={tileArt} onHome={goHome} />
       </Suspense>
     ) : (

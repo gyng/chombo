@@ -1,5 +1,6 @@
 /* The table is a square seen from above. Each seat is the whole square, turned to face its player. */
 .play {
+  position: relative;
   --board: min(100vw, 100dvh - 262px);
   display: flex;
   flex-direction: column;
@@ -11,6 +12,26 @@
   background: radial-gradient(circle at 50% 35%, #12573f, #06261d 85%);
   user-select: none;
   touch-action: manipulation;
+}
+.deep {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 420ms;
+  pointer-events: none;
+}
+.play[data-deep="on"] .deep {
+  opacity: 1;
+}
+/* The flat table steps aside, but stays for screen readers. */
+.play[data-deep="on"] :is(.seat, .middle) {
+  opacity: 0;
+  transition: opacity 300ms;
+}
+.play > :not(.deep, [role="progressbar"]) {
+  position: relative;
 }
 .top {
   display: grid;
@@ -193,7 +214,7 @@
 }
 .said {
   position: absolute;
-  top: 74%;
+  top: 76%;
   left: 50%;
   padding: 4px 14px;
   border-radius: 8px;
@@ -201,8 +222,19 @@
   font-size: 20px;
   background: #ffd27a;
   box-shadow: 0 3px 0 #a86a12;
-  transform: translate(-50%, -50%) rotate(calc(var(--turn) * -1));
+  transform: translate(-50%, -50%);
   animation: said 1100ms var(--firm) both;
+}
+.said[data-place="1"] {
+  top: 50%;
+  left: 78%;
+}
+.said[data-place="2"] {
+  top: 24%;
+}
+.said[data-place="3"] {
+  top: 50%;
+  left: 22%;
 }
 @keyframes said {
   0% {

@@ -6,7 +6,7 @@ import { preview } from "vite";
 
 mkdirSync("runs/screens/play", { recursive: true });
 const server = await preview({ preview: { port: 4482, strictPort: true }, logLevel: "error", build: { outDir: process.argv[2] ?? "dist" } });
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
 let failed = false;
 const expect = (name, got, want) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -16,22 +16,28 @@ const expect = (name, got, want) => {
 
 /** How long a game lasts is down to luck, so not every one has to. */
 let ended = 0;
-async function game(width, height) {
-  const at = `${width}x${height}`;
+async function game(width, height, deep) {
+  const at = `${width}x${height}${deep ? " in 3D" : ""}`;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: "block", reducedMotion: "reduce", locale: "en-US" });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(() => {
+  await page.addInitScript((deep) => {
     localStorage.setItem("chombo.muted", "on");
+    if (!localStorage.getItem("chombo.graphics")) localStorage.setItem("chombo.graphics", JSON.stringify({ chosen: deep || "flat" }));
     const real = window.setTimeout;
     window.setTimeout = (run, wait, ...rest) => real(run, wait >= 100 && wait <= 700 ? wait / 12 : wait, ...rest);
-  });
-  const shoot = (name) => page.screenshot({ path: `runs/screens/play/${at}-${name}.png` });
+  }, deep);
+  const shoot = (name) => page.screenshot({ path: `runs/screens/play/${width}x${height}-${name}.png` });
   await page.goto("http://localhost:4482/");
   await page.getByRole("button", { name: "Play mahjong" }).tap();
   await page.getByRole("button", { name: "East only" }).tap();
   await page.locator("[data-hand] > button").first().waitFor();
+
+  if (deep) {
+    await page.locator("main[data-deep=on]").waitFor();
+    expect(`${at}: the table is drawn`, await page.locator("main > canvas:not([hidden])").evaluate((canvas) => canvas.width > innerWidth), true);
+  }
 
   /** What is wrong with the table as it stands. */
   const faults = () => page.evaluate(() => {
@@ -119,13 +125,19 @@ async function game(width, height) {
   ended += await page.getByRole("button", { name: "Play again" }).count();
   expect(`${at}: ${hands} hands, and no points lost`, [hands > 1, [...sums]], [true, [100000]]);
   expect(`${at}: nothing sticks out or overlaps (${Object.keys(seen).join(", ")})`, [...wrong], []);
+  if (deep) {
+    expect(`${at}: it keeps up`, await page.locator("main[data-deep=on]").count(), 1);
+    await page.locator("main > canvas:not([hidden])").evaluate((canvas) => canvas.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
+    await page.locator("main[data-deep=off]").waitFor();
+    expect(`${at}: the flat table takes over when the graphics give up`, await page.locator("[data-board] ol").first().evaluate((e) => getComputedStyle(e.closest("section")).opacity), "1");
+  }
   while (await page.getByRole("dialog").count()) { await page.keyboard.press("Escape"); await page.waitForTimeout(150); }
   await page.getByRole("button", { name: "Home" }).tap();
   await page.getByRole("button", { name: /Play mahjong|Back to your mahjong game/ }).waitFor();
   expect(`${at}: no errors`, errors, []);
   await context.close();
 }
-await Promise.all([game(393, 659), game(375, 553), game(844, 390), game(734, 340)].map((one) => one.catch((error) => expect("finished", error.message.slice(0, 300), "without errors"))));
+await Promise.all([game(393, 659, "high"), game(375, 553, ""), game(844, 390, ""), game(734, 340, "medium")].map((one) => one.catch((error) => expect("finished", error.message.slice(0, 300), "without errors"))));
 expect("a game was played to the end", ended > 0, true);
 await browser.close();
 server.httpServer.close();

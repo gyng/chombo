@@ -16,6 +16,7 @@ import { TileFace } from "../look/TileFace";
 import { useTheme } from "./Themes";
 import { themeName } from "../ui/themes";
 import th from "./themes.module.css";
+import { changeGraphics, GRAPHICS, useGraphics } from "./graphics";
 import s from "./app.module.css";
 
 interface SettingsProps {
@@ -40,7 +41,7 @@ const SAMPLE = parseTiles("3m0p7s1z7z");
 
 export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, voice, onVoice, onPreview, onGallery, onThemes, onClose }: SettingsProps) => {
   "use no memo"; // The names depend on a setting the compiler cannot see.
-  const look = useLook();
+  const look = useLook(), graphics = useGraphics();
   const theme = useTheme();
   const [feel, setFeel] = useState(savedFeel);
   return (
@@ -72,6 +73,9 @@ export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, vo
       </Row>
       <Row label={t("3D tiles")}>
         <Switch label={t("3D tiles")} checked={look.solid} onChange={(solid) => changeLook({ solid })} />
+      </Row>
+      <Row label={t("Game graphics")}>
+        <Pick label={t("Game graphics")} value={graphics.chosen} options={GRAPHICS} onChange={changeGraphics} />
       </Row>
       <Row label={t("Numbers on tiles")}>
         <Switch label={t("Numbers on tiles")} checked={look.marks} onChange={(marks) => changeLook({ marks })} />

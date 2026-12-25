@@ -333,7 +333,7 @@ const Dropdown = memo(({ label, value, options, onChange, prominent, badge }: Pi
       <Select.Trigger variant="surface" aria-label={label} className={s.prominent}>
         {options.find(([id]) => id === value)?.[1]}
       </Select.Trigger>
-    ) : badge ? <Select.Trigger variant="soft" aria-label={label} className={`${s.key} ${s.badge}`}>{badge}</Select.Trigger>
+    ) : badge ? <Select.Trigger variant="soft" aria-label={label} data-untranslated className={`${s.key} ${s.badge}`}>{badge}</Select.Trigger>
     : <Select.Trigger variant="soft" aria-label={label} />}
     <Select.Content position="popper" variant="soft" highContrast>
       {options.map(([id, text]) => <Select.Item key={id} value={id}>{text}</Select.Item>)}

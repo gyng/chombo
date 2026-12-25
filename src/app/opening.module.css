@@ -1,0 +1,46 @@
+.opening {
+  position: absolute;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  min-height: 100dvh;
+  color: #cfe0d6;
+  font-size: 14px;
+  background: radial-gradient(circle at 50% 42%, #12573f, #06261d 85%);
+  transition: opacity 420ms, visibility 420ms;
+}
+.opening[data-done="true"] {
+  visibility: hidden;
+  opacity: 0;
+}
+.row {
+  display: flex;
+  gap: 2px;
+  perspective: 300px;
+}
+/* Face down until its share is loaded, then it stands up. */
+.row i {
+  width: 17px;
+  height: 23px;
+  border-radius: 3px;
+  background: #0b6b43;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25), 0 3px 0 #06402a;
+  opacity: 0.55;
+  transform: rotateX(62deg);
+  transform-origin: 50% 100%;
+  transition: transform 320ms calc(var(--i) * 12ms) cubic-bezier(0.3, 1.7, 0.5, 1), background-color 120ms calc(var(--i) * 12ms), opacity 200ms;
+}
+.row i[data-up="true"] {
+  background: #fbf6e8;
+  box-shadow: inset 0 -4px 0 #e4d9bf, 0 3px 0 #0b6b43, 0 6px 9px rgb(0 0 0 / 0.4);
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row i {
+    transition: none;
+  }
+}

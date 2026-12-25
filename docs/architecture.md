@@ -43,6 +43,8 @@ Each folder in `src` may only use the ones below it. `src/layers.test.ts` holds 
 
 The game against the computer is `app/Play.tsx`, the screen, and `app/usePlay.ts`, which holds the Table and lets `table/bot.ts` answer for the other three from their own views.
 
+The 3D table is the `board` folder. `places.ts` says where each tile lies for a View, `motion.ts` how it gets there, `light.ts` how it is lit, and `board.ts` draws it. It lies over a flat table made of ordinary page elements, which screen readers use, and which takes over if the graphics fail. The game loads apart from the main app, so the home screen may only use `app/playing.ts` to ask about it.
+
 So the game screen must only ever know a `View` and a way to send an `Act`. Whether the other end is this page, a friend's phone or a server is one small part to swap.
 
 **With a camera over a real table,** nobody deals, so `deal` doesn't fit. It would record what it sees in `game`, and use `score` and `replay`.

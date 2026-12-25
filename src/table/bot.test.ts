@@ -8,13 +8,14 @@ import { seeded, shuffled } from "./wall";
 
 it("plays a game to the end by itself, and wins hands", () => {
   const random = seeded(5), ended: Record<string, number> = {};
-  let game = newGame(0), slowest = 0;
+  const thought: number[] = [];
+  let game = newGame(0);
   for (let hand = 0; hand < 25 && !game.over; hand++) {
     let table = deal(game, shuffled(random));
     while (table.phase.is !== "over") {
       const player = PLAYERS.find((p) => legal(table, p).length > 0)!, started = performance.now();
       const chosen = chooseAct(viewFor(table, player));
-      slowest = Math.max(slowest, performance.now() - started);
+      thought.push(performance.now() - started);
       table = act(table, player, chosen);
     }
     ended[table.phase.ending.how] = (ended[table.phase.ending.how] ?? 0) + 1;
@@ -22,8 +23,10 @@ it("plays a game to the end by itself, and wins hands", () => {
   }
   expect(game.over).toBe(true);
   expect(ended["win"]).toBeGreaterThan(1);
-  // Nobody should notice it thinking, even on a phone ten times slower.
-  expect(slowest).toBeLessThan(400);
+  // Nobody should notice it thinking, even on a much slower phone. One in a hundred may be held up by something else.
+  const usual = thought.sort((a, b) => a - b)[Math.floor(thought.length * 0.99)]!;
+  if (process.env["SHOW"]) console.log(`thinks for ${thought[Math.floor(thought.length / 2)]!.toFixed(1)} ms, at most ${usual.toFixed(1)} ms`);
+  expect(usual).toBeLessThan(150);
 }, 60_000);
 
 const player = { held: 13, melds: [], pond: [], riichi: false };

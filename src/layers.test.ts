@@ -15,7 +15,8 @@ const MAY_USE: Record<string, readonly string[]> = {
   look: ["i18n", "score", "rulesets", "sound", "ui"],
   dragon: ["i18n", "look"],
   callout: ["i18n", "score", "rulesets", "game", "ui", "sound", "look", "dragon"],
-  app: ["i18n", "score", "rulesets", "game", "table", "replay", "hand", "scan", "ui", "sound", "look", "dragon", "callout"],
+  board: ["score", "game", "table", "look"],
+  app: ["i18n", "score", "rulesets", "game", "table", "replay", "hand", "scan", "ui", "sound", "look", "dragon", "callout", "board"],
 };
 
 const sources = import.meta.glob<string>(["./*/**/*.{ts,tsx,js}", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });

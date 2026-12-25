@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
+import type { Words } from "../board/board";
 import type { Show, StyleName } from "../callout/show";
 import { planShow } from "../callout/show";
 import type { Moment } from "../callout/moment";
@@ -18,7 +19,9 @@ import { say, sound, unlockSound } from "../sound/sound";
 import type { Voice } from "../sound/sound";
 import type { Act } from "../table/table";
 import { Button, Dark, IconAction, Menu, Muted } from "../ui";
+import { Opening } from "./Opening";
 import { PLACES } from "./players";
+import { changeGraphics, GRAPHICS, stepDown, useGraphics } from "./graphics";
 import { shownOf } from "./useEndings";
 import { usePlay } from "./usePlay";
 import type { Watcher } from "./usePlay";
@@ -35,6 +38,8 @@ interface PlayProps {
   readonly onHome: () => void;
 }
 
+const DeepTable = lazy(() => import("../board/DeepTable").then((module) => ({ default: module.DeepTable })));
+
 const RIVALS = [t("Duck"), t("Cow"), t("Wolf")];
 /** Round the table from this player: themselves, then right, across and left. */
 const placeFrom = (me: Player, player: Player) => (player - me + 4) % 4;
@@ -46,11 +51,16 @@ const calledAs = (did: Act): string | null =>
   : did.do === "discard" && did.riichi ? t("Riichi") : null;
 
 export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }: PlayProps) => {
-  useLook();
+  const { tiles: tileStyle } = useLook();
+  const { chosen, auto } = useGraphics(), level = chosen === "auto" ? auto : chosen;
+  // Which level is on the screen, or could not be drawn at all.
+  const [drawn, setDrawn] = useState<string | null>(null);
+  const [part, setPart] = useState(0.1), [patient, setPatient] = useState(true);
+  const deep = level === "flat" || drawn === "broken" ? "off" : drawn === level ? "on" : "coming";
   const [lifted, setLifted] = useState<Tile | null>(null);
   const [declaring, setDeclaring] = useState(false);
   const [hinting, setHinting] = useState(false);
-  const [said, setSaid] = useState<{ readonly by: Player; readonly text: string; readonly key: number } | null>(null);
+  const [said, setSaid] = useState<{ readonly by: Player; readonly text: string; readonly hard: boolean; readonly key: number } | null>(null);
   useEffect(() => {
     if (!said) return;
     const timer = setTimeout(() => setSaid(null), 1100);
@@ -58,13 +68,14 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
   }, [said]);
 
   const watch: Watcher = (before, after, by, did) => {
-    if (did.do === "discard") clack("tile", 0.5);
+    // On the table in 3D, tiles click when they land.
+    if (did.do === "discard" && deep !== "on") clack("tile", 0.5);
     // An offer is only taken once everybody has answered, so go by what is on the table.
     const melds = PLAYERS.find((player) => after.players[player].melds.length > before.players[player].melds.length);
     const text = did.do === "discard" ? calledAs(did) : melds === undefined ? (did.do === "addedKan" ? t("Kan") : null)
       : calledAs({ do: after.players[melds].melds.at(-1)!.type, using: [] } as unknown as Act) ?? t("Kan");
     if (text) {
-      setSaid({ by: did.do === "discard" ? by : melds ?? by, text, key: Date.now() });
+      setSaid({ by: did.do === "discard" ? by : melds ?? by, text, hard: did.do === "discard", key: Date.now() });
       if (did.do === "discard") { void sound(voice, "slam"); void say(voice, "riichi"); } else clack("tile", 1);
     }
     if (by === after.me || after.turn !== before.turn) { setLifted(null); setDeclaring(false); }
@@ -81,7 +92,15 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
       players: PLAYERS.map((player) => ({ player, name: nameOf(me, player), ready: ending.ready.includes(player), change: game.change?.[player] ?? 0, shown: shown[player] ? shownOf(shown[player]) : undefined })),
     });
   };
-  const { view, send, next, begin, leave } = usePlay(covered, watch);
+  // Only for the first time, and never so long that a slow line keeps anybody from playing on the flat table.
+  const loading = deep === "coming" && drawn === null && patient;
+  const { view, send, next, begin, leave } = usePlay(covered || loading, watch);
+  const started = view !== null;
+  useEffect(() => {
+    if (!started) { void import("../board/DeepTable"); return; }
+    const timer = setTimeout(() => setPatient(false), 9000);
+    return () => clearTimeout(timer);
+  }, [started]);
   const deals = (start: () => void) => { unlockSound(); dealt(); setLifted(null); setDeclaring(false); start(); };
 
   const lengths = [
@@ -100,6 +119,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
         <Mute />
         {view && <Menu items={[
           { label: hinting ? t("Hide hints") : t("Show hints"), onSelect: () => setHinting(!hinting) },
+          { label: t("Graphics"), items: GRAPHICS.map(([id, label]) => ({ label: id === chosen ? `✓ ${label}` : label, onSelect: () => { setDrawn(null); changeGraphics(id); } })) },
           { label: t("New game"), items: lengths },
           { label: t("Leave the game"), onSelect: () => { leave(); onHome(); } },
         ]}><IconAction icon="more" aria-label={t("Menu")} /></Menu>}
@@ -144,15 +164,34 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
     : offered && others.length > 0 ? t("{who} threw {tile}", { who: nameOf(me, offered.from), tile: spokenName(offered.tile) })
     : turn !== null ? t("{who} is thinking…", { who: nameOf(me, turn) }) : "";
 
+  const middle = [
+    `${windName(game.roundWind)} ${game.dealer + 1}`, t("{count} left", { count: view.left }),
+    ...(game.honba > 0 ? [t("{honba} honba", { honba: game.honba })] : []),
+    ...(game.sticks > 0 ? [t("{count} sticks", { count: game.sticks, one: "{count} stick" })] : []),
+  ];
+  const words: Words = {
+    middle, turn: turn === null ? null : placeFrom(me, turn),
+    seats: PLAYERS.toSorted((a, b) => placeFrom(me, a) - placeFrom(me, b)).map((player) => ({
+      wind: windName(seatWind(game, player)), points: game.points[player].toLocaleString("en"), dealer: game.dealer === player, riichi: players[player].riichi,
+    })),
+  };
+
   return (
-    <Dark><main className={s.play}>
+    <Dark><main className={s.play} data-deep={deep}>
+      {level !== "flat" && deep !== "off" && (
+        <Suspense>
+          <DeepTable
+            view={view} words={words} tiles={tileStyle} level={level} said={said && { seat: placeFrom(me, said.by), hard: said.hard, key: said.key }} over="[data-board]" className={s.deep}
+            onReady={() => setDrawn(level)} onBroken={() => setDrawn("broken")} onSlow={stepDown} onProgress={setPart}
+          />
+        </Suspense>
+      )}
+      {level !== "flat" && <Opening part={part} done={!loading} />}
       {top}
       <div className={s.board} data-board>
         <div className={s.middle}>
-          <b>{windName(game.roundWind)} {game.dealer + 1}</b>
-          <span>{t("{count} left", { count: view.left })}</span>
-          {game.honba > 0 && <span>{t("{honba} honba", { honba: game.honba })}</span>}
-          {game.sticks > 0 && <span>{t("{count} sticks", { count: game.sticks, one: "{count} stick" })}</span>}
+          <b>{middle[0]}</b>
+          {middle.slice(1).map((text) => <span key={text}>{text}</span>)}
         </div>
         {PLAYERS.filter((player) => player !== me).map((player) => (
           <small key={player} className={s.name} data-place={placeFrom(me, player)} data-name aria-hidden="true">{nameOf(me, player)}</small>
@@ -187,10 +226,10 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
                     <span key={at} data-called={meld.called?.kind === tile.kind && at === 0}><TileFace tile={tile} /></span>)}</span>
                 ))}
               </div>
-              {said?.by === player && <strong key={said.key} className={s.said}>{said.text}</strong>}
             </section>
           );
         })}
+        {said && <strong key={said.key} className={s.said} data-place={placeFrom(me, said.by)}>{said.text}</strong>}
       </div>
 
       {ending && !covered ? (

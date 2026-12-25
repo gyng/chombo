@@ -6,6 +6,7 @@ import { chooseAct } from "../table/bot";
 import { act, deal, legal, viewFor } from "../table/table";
 import type { Act, Table, View } from "../table/table";
 import { shuffled } from "../table/wall";
+import { PLAY_KEY } from "./playing";
 import { stored } from "./stored";
 
 /** A game on this phone. The screen never sees this, only its own view of it. */
@@ -22,8 +23,7 @@ function whole(saved: Match): Match {
   const own = table.seats[phase.turn].tiles.findLast(({ kind, red }) => kind === drew.kind && red === drew.red) ?? drew;
   return { ...saved, table: { ...table, phase: { ...phase, drew: own } } };
 }
-const match = stored("chombo.play", (saved): Match | null => ((saved as Match | null)?.version === 1 ? whole(saved as Match) : null));
-export const isPlaying = () => { const now = match.get(); return now !== null && !now.table.game.over; };
+const match = stored(PLAY_KEY, (saved): Match | null => ((saved as Match | null)?.version === 1 ? whole(saved as Match) : null));
 
 const chance = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
 
