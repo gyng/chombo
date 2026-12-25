@@ -30,12 +30,8 @@ const openFor = (check) => async ({ width = 390, height = 664, saved = {}, befor
 const home = (page) => page.getByRole("navigation", { name: "Home" });
 const entry = (page, name) => home(page).getByRole("button", { name });
 const dragon = (page) => page.locator("[data-dragon=shown]");
-const more = async (page, ...names) => {
-  await entry(page, "More").tap();
-  for (const name of names) await page.getByRole("menuitem", { name, exact: true }).tap();
-};
-const settings = (page) => more(page, "Settings");
-const tame = async (page) => { await more(page, "Dragon"); await page.getByRole("region", { name: "Dragon" }).waitFor(); };
+const settings = (page) => entry(page, "Settings").tap();
+const tame = async (page) => { await entry(page, "Dragon").tap(); await page.getByRole("region", { name: "Dragon" }).waitFor(); };
 const done = (page) => page.getByRole("button", { name: "Done" }).tap();
 const buttons = (page) => home(page).getByRole("button").allInnerTexts();
 const pick = async (page, label, option) => {
@@ -86,7 +82,7 @@ const checks = {
     await table(page).waitFor();
     await page.goBack();
     await home(page).waitFor();
-    await more(page, "Reference");
+    await entry(page, "Reference").tap();
     await page.getByRole("dialog", { name: "Reference" }).waitFor();
     await page.getByRole("button", { name: "Done" }).tap();
     await entry(page, "Scan with the camera").tap();
@@ -110,11 +106,11 @@ const checks = {
     await settings(page);
     await pick(page, "Rules", "Hong Kong");
     await page.getByRole("button", { name: "Done" }).tap();
-    expect("Hong Kong has no scoreboard or guide yet", await buttons(page), ["Score a hand", "", "More"]);
+    expect("Hong Kong has no scoreboard or guide yet", await buttons(page), ["Score a hand", "", "Wins", "Dragon", "Settings"]);
     await settings(page);
     await pick(page, "Rules", "American");
     await page.getByRole("button", { name: "Done" }).tap();
-    expect("American hands come from a card", await buttons(page), ["Score a win", "More"]);
+    expect("American hands come from a card", await buttons(page), ["Score a win", "Wins", "Dragon", "Settings"]);
   },
   async looks(open) {
     const page = await open({ height: 844 });
@@ -221,7 +217,7 @@ const checks = {
       return picture.naturalWidth;
     }) >= 195);
     await page.screenshot({ path: "runs/screens/home/without.png" });
-    await more(page, "Reference");
+    await entry(page, "Reference").tap();
     await page.getByRole("dialog", { name: "Reference" }).waitFor();
   },
   async fits(open) {
@@ -235,6 +231,7 @@ const checks = {
           const { left, right, top, bottom } = box(button);
           if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) out.push(`${button.innerText} is cut off`);
           if (left < title.right && right > title.left && top < title.bottom && bottom > title.top) out.push(`${button.innerText} covers the title`);
+          if (button.scrollWidth > button.clientWidth + 1) out.push(`${button.innerText} does not fit`);
           if (bottom - top < 40) out.push(`${button.innerText} is only ${bottom - top} tall`);
         }
         if (document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight) out.push("scrolls");
@@ -242,13 +239,14 @@ const checks = {
       });
       expect(`fits ${width} by ${height}`, faults, []);
       await page.screenshot({ path: `runs/screens/home/${width}.png` });
-      await entry(page, "More").tap();
-      await page.getByRole("menuitem", { name: "Dragon" }).waitFor();
+      await entry(page, "Keep score").tap();
+      await page.getByRole("menuitem", { name: "East only" }).waitFor();
       await page.waitForTimeout(300);
       const cut = await page.getByRole("menuitem").evaluateAll((all) => all.filter((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return left < 0 || top < 0 || right > innerWidth || bottom > innerHeight; }).map((e) => e.innerText));
       expect(`the menu fits ${width} by ${height}`, cut, []);
       await page.screenshot({ path: `runs/screens/home/${width}-more.png` });
-      await page.getByRole("menuitem", { name: "Dragon" }).tap();
+      await page.keyboard.press("Escape");
+      await entry(page, "Dragon").tap();
       const panel = page.getByRole("region", { name: "Dragon" });
       await panel.waitFor();
       const wrong = await panel.evaluate((e) => {

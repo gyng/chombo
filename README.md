@@ -25,7 +25,7 @@ To keep it handy, use **Add to Home Screen** in your browser's menu.
 
 ### Keep it on your phone
 
-Chombo can be installed like an app: open **More → Install app**. It then opens full screen, and once it has read its first photo it works without a signal. On Android you can also share a photo to it straight from your gallery, or hold its icon to jump to the camera or the yaku guide.
+Chombo can be installed like an app: open **Settings → Install app**. It then opens full screen, and once it has read its first photo it works without a signal. On Android you can also share a photo to it straight from your gallery, or hold its icon to jump to the camera or the yaku guide.
 
 ## What it does
 
@@ -33,9 +33,9 @@ Chombo can be installed like an app: open **More → Install app**. It then open
 - **Explains the score:** Scholar mode shows why each yaku counts and where the fu comes from.
 - **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks. Enter a win by its tiles, or just its han and fu. There is a timer, and a tally across games.
 - **Suggests a discard** when your hand isn't finished, going for the fastest way to ready.
-- **Has a reference:** every yaku with an example, a points table by han and fu, and how fu add up. It is under **More**.
+- **Has a reference:** every yaku with an example, a points table by han and fu, and how fu add up. It is under **Reference**.
 - **Celebrates:** sixteen win styles, from Inferno to Bowling alley to a giant duck, called out by an anime girl or a yakuza.
-- **Has a dragon.** Poke it, stroke it, throw it around, or drag it a tile to eat. Change its look, colors and mood, or give it orders, in **More → Dragon**.
+- **Has a dragon.** Poke it, stroke it, throw it around, or drag it a tile to eat. Change its look, colors and mood, or give it orders, under **Dragon**.
 - **Dresses up:** six tile styles, from classic to neon, in 3D or flat.
 - **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
 
@@ -45,7 +45,7 @@ Chombo can be installed like an app: open **More → Install app**. It then open
 
 ## Rules
 
-Riichi (Tenhou rules), Hong Kong, Singapore, Taiwan, Chinese official and American. Switch in **More → Settings**, or with the button at the top of the scoring screen.
+Riichi (Tenhou rules), Hong Kong, Singapore, Taiwan, Chinese official and American. Switch in **Settings**, or with the button at the top of the scoring screen.
 
 - House rules differ, above all in Singapore and Taiwan, so check a hand you know first.
 - American hands come from a yearly card, so you enter the value from your card and Chombo works out the payments.

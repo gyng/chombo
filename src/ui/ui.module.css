@@ -187,6 +187,34 @@
   clip-path: inset(50%);
 }
 
+.tab.tab {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  height: 58px;
+  margin: 0;
+  padding: 8px 0 6px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0;
+  transition: transform 300ms var(--firm);
+}
+.tab svg {
+  width: 24px;
+  height: 24px;
+}
+.tab:active {
+  transform: translateY(2px) scale(0.94);
+  transition-duration: 40ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab:active {
+    transform: none;
+  }
+}
+
 /* Cards with a picture, to pick one from. */
 .cards.cards {
   grid-template-columns: repeat(3, minmax(0, 1fr));

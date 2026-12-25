@@ -31,7 +31,7 @@ export function live({ front, back, glass }, faces, night, tell) {
 
   const fit = () => {
     const [sharp, shadows, thrift] = QUALITY[quality];
-    dragon.size(wants.w, wants.h, Math.min(wants.dpr, sharp), shadows, thrift, !wants.tame && wants.h <= 500 && wants.w > wants.h ? 0.16 : 0);
+    dragon.size(wants.w, wants.h, Math.min(wants.dpr, sharp), shadows, thrift, !wants.tame && wants.h <= 500 && wants.w > wants.h ? 0.16 : 0, !wants.tame && wants.h > 500 ? 0.085 : 0);
   };
   const wake = () => {
     if (pose.sleep > 0.5) {

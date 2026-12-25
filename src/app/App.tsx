@@ -55,7 +55,7 @@ import { Wordmark } from "../ui/Wordmark";
 import { savedDragon, saveDragon } from "../dragon/dragon";
 import type { DragonStyle } from "../dragon/dragon";
 import { Home } from "./Home";
-import type { HomeEntry } from "./Home";
+import type { HomeStart, HomeTab } from "./Home";
 import { Discards } from "./Discards";
 import { Mute } from "./Mute";
 import { TenpaiHandsSheet } from "./TenpaiHands";
@@ -735,22 +735,21 @@ export function App() {
     phoneCamera.current?.click();
   };
   const riichiOnly = rules === "riichi";
-  const entries: HomeEntry[] = [
-    rules === "american" ? { label: "Score a win", onSelect: toTable } : { label: "Score a hand", onSelect: toTable, onCamera: openCamera },
-    ...(game ? [{ label: "Back to the game", onSelect: toTable }] : riichiOnly ? [{ label: "Keep score", choices: newGames }] : []),
+  const main: HomeStart = rules === "american" ? { label: "Score a win", onSelect: toTable }
+    : { label: game ? "Back to the game" : "Score a hand", onSelect: toTable, onCamera: game ? undefined : openCamera };
+  const tabs: HomeTab[] = [
+    ...(riichiOnly && !game ? [{ label: "Keep score", icon: "score", choices: newGames } as const] : []),
+    ...(riichiOnly ? [{ label: "Reference", icon: "book", onSelect: () => setGuideOpen(true) } as const] : []),
+    { label: "Wins", icon: "star", onSelect: () => setGalleryOpen(true) },
+    { label: "Dragon", icon: "dragon", onSelect: () => setTaming(true) },
+    { label: "Settings", icon: "settings", onSelect: () => setSettingsOpen(true) },
   ];
 
   return (
     <>
     {atHome ? (
       <Home
-        entries={entries}
-        more={[
-          ...(riichiOnly ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
-          { label: "Dragon", onSelect: () => setTaming(true) },
-          { label: "Win gallery", onSelect: () => setGalleryOpen(true) },
-          { label: "Settings", onSelect: () => setSettingsOpen(true) },
-        ]}
+        start={main} tabs={tabs}
         dragon={dragon} onDragon={changeDragon} voice={voice} taming={taming} onTaming={setTaming}
         covered={cameraOpen || guideOpen || galleryOpen || won !== null || results !== null}
       />

@@ -39,6 +39,14 @@ export const Button = ({ look = "plain", big = false, ...props }: ButtonProps) =
   <ThemeButton type="button" size={big ? "4" : "3"} {...LOOKS[look]} {...props} className={`${s.key} ${props.className ?? ""}`} data-look={look} />
 );
 
+/** One of a row of places to go: a picture with its name underneath. */
+export const Tab = ({ icon, children, ...props }: Omit<ComponentProps<"button">, "color"> & { readonly icon: keyof typeof ICONS }) => (
+  <ThemeButton type="button" size="3" variant="ghost" highContrast {...props} className={s.tab}>
+    <Icon name={icon} />
+    {children}
+  </ThemeButton>
+);
+
 /** A section's title, with an optional control beside it. */
 export const Title = ({ children, side }: { readonly children: ReactNode; readonly side?: ReactNode }) => (
   <div className={s.title}>
@@ -185,6 +193,11 @@ export const Slider = ({ label, text, max, value, onChange }: SliderProps) => (
 const ICONS = {
   minus: "M3 7.5h9", plus: "M3 7.5h9M7.5 3v9", left: "M9 3.5 5 7.5l4 4", right: "m6 3.5 4 4-4 4",
   camera: "M1.5 5a1 1 0 0 1 1-1h2l1-1.5h4L10.500 4h2a1 1 0 0 1 1 1v6.500a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1ZM7.500 5.700a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z",
+  score: "M3 12.500V8.500M7.500 12.500v-10M12 12.500v-7",
+  book: "M7.500 4.200C6.300 3.200 4.500 2.800 2 2.800v8.400c2.500 0 4.300.4 5.500 1.400 1.200-1 3-1.400 5.500-1.400V2.800c-2.500 0-4.300.4-5.500 1.400ZM7.500 4.200v8.400",
+  star: "m7.500 1.800 1.700 3.700 4 .5-3 2.700.8 4-3.500-2-3.500 2 .8-4-3-2.700 4-.5Z",
+  dragon: "M7.500 1.500c.8 3 4 4 4 7.300a4 4 0 0 1-8 0c0-1.600.8-2.500 1.700-3.300.2 1 .6 1.500 1.200 1.700C6 5 6.500 3 7.500 1.500Z",
+  settings: "M2 4.500h5.500M11.500 4.500H13M2 10.500h1.500M7.500 10.500H13M9.500 2.700a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600ZM5.500 8.700a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600Z",
   close: "M4 4l7 7M11 4l-7 7",
   more: "M3 7.5h.01M7.5 7.5h.01M12 7.5h.01",
   sound: "M2 5.800v3.400h2.300l3.200 2.800V3L4.300 5.800ZM9.700 5.500a2.800 2.800 0 0 1 0 4M11.600 3.600a5.500 5.500 0 0 1 0 7.800",

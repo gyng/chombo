@@ -32,7 +32,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Six rulesets:** riichi, Hong Kong, Singapore, Taiwan, Chinese official and American. For American hands, you enter the value from your card.
 - **A riichi reference:** every yaku with its romaji and an example, points by han and fu, and how fu add up.
 - **Six tile styles:** classic, midnight, brush, big numbers, neon and pixel. The dragon wears them too. Tiles are solid blocks that tilt and tumble, or flat if you prefer.
-- **Eighteen themes.** Light, dark or whatever your phone uses, ones that look like an iPhone or Android app, six calm colors, and fun ones such as Mahjong table, Sakura and Terminal.
+- **Eighteen themes.** Light, dark or whatever your phone uses, ones that look like an iPhone or Android app, six calm colors, and fun ones such as Green felt, Sakura and Terminal.
 - **Your choice of names:** Japanese or Chinese, English, romanized, or native and English together.
 
 ### Win loudly
@@ -41,8 +41,8 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Sixteen styles.** Cool ones like Inferno and Neon city, daft ones like Bowling alley, Giant duck and Cow abduction, and a few your uncle would forward: Slideshow, Airbrushed wolves and Good morning.
 - **Three tell a tiny story,** and the ending depends on the size of the win: Vault heist, Monster attack and Soap opera.
 - **Playing somewhere quiet?** One tap on the speaker button silences everything, even halfway through a win.
-- **Try them all** in the win gallery, under **More**, at any size of win.
-- **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and eats or burns any that drift past its mouth. Poke it, or drag it a tile. Choose its look, colors and mood under More → Dragon. It takes a moment to wake up, but the menu works right away.
+- **Try them all** in the win gallery, under **Wins**, at any size of win.
+- **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and eats or burns any that drift past its mouth. Poke it, or drag it a tile. Choose its look, colors and mood under **Dragon**. It takes a moment to wake up, but the menu works right away.
 
 ### Take it to the table
 

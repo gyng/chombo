@@ -42,7 +42,7 @@ const checks = {
     expect("System to begin with", await page.getByRole("radio", { name: "System" }).isChecked(), true);
     await page.waitForTimeout(500);
     await page.screenshot({ path: "runs/screens/themes/picker.png" });
-    await page.getByRole("radio", { name: "Mahjong table" }).click();
+    await page.getByRole("radio", { name: "Green felt" }).click();
     await page.waitForTimeout(600);
     expect("changes at once", await background(page), "rgb(12, 68, 48)");
     await page.screenshot({ path: "runs/screens/themes/picker-felt.png" });
@@ -53,6 +53,17 @@ const checks = {
     for (const name of ["Sakura", "Dark", "Light"]) await page.getByRole("radio", { name, exact: true }).click(); // Faster than they can spread.
     await page.waitForTimeout(600);
     expect("quick changes end on the last", await background(page), "rgb(255, 255, 255)");
+    // Changing again while the colors were still spreading used to crash the page.
+    const lasted = await page.evaluate(async () => {
+      const all = [...document.querySelectorAll("[role=dialog] [role=radio]")];
+      for (let i = 0; i < 160; i++) { all[(i * 7) % all.length].click(); await new Promise((next) => setTimeout(next, 25)); }
+      all.find((one) => /^Light/.test(one.textContent) || one.ariaLabel === "Light")?.click();
+      return true;
+    }).catch((error) => error.message);
+    expect("survives restless fingers", lasted, true);
+    await page.waitForTimeout(600);
+    await page.getByRole("radio", { name: "Light", exact: true }).click();
+    await page.waitForTimeout(600);
     await page.keyboard.press("ArrowRight", { delay: 80 });
     await page.waitForTimeout(600);
     expect("arrow keys work", await background(page), "rgb(17, 17, 17)");
@@ -86,7 +97,7 @@ const checks = {
     await context.close();
   },
 };
-const THEMES = { ios: "iPhone", android: "Android", paper: "Paper", sky: "Sky", mint: "Mint", midnight: "Midnight", plum: "Plum", coffee: "Coffee", felt: "Mahjong table", gate: "Red gate", sakura: "Sakura", arcade: "Arcade", kopitiam: "Kopitiam", pocket: "Pocket game", terminal: "Terminal" };
+const THEMES = { ios: "iPhone", android: "Android", paper: "Paper", sky: "Sky", mint: "Mint", midnight: "Midnight", plum: "Plum", coffee: "Coffee", felt: "Green felt", gate: "Red gate", sakura: "Sakura", arcade: "Arcade", kopitiam: "Kopitiam", pocket: "Pocket game", terminal: "Terminal" };
 const each = async ([id, name, colorScheme = "light"]) => {
   const page = await open({ reducedMotion: "reduce", colorScheme });
   const file = colorScheme === "dark" ? `${id}-night` : id;

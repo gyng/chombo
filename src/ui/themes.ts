@@ -43,7 +43,7 @@ export const THEME_GROUPS: readonly (readonly [name: string, themes: readonly Th
     theme("coffee", "Coffee", true, "#1f1714", "#f0e4da", "#e0a878", "#20140c"),
   ]],
   ["Fun", [
-    theme("felt", "Mahjong table", true, "#0c4430", "#f9f4e0", "#ffcf5c", "#2b1d00"),
+    theme("felt", "Green felt", true, "#0c4430", "#f9f4e0", "#ffcf5c", "#2b1d00"),
     theme("gate", "Red gate", true, "#6e1212", "#ffefe0", "#ffd27a", "#3a0a05"),
     theme("sakura", "Sakura", false, "#ffeaf1", "#571f38", "#b92d64", "#ffffff"),
     theme("arcade", "Arcade", true, "#120726", "#f4e5ff", "#ff5ecb", "#24001c"),
@@ -104,6 +104,8 @@ export const watchTheme = (tell: () => void) => {
   return () => { watching.delete(tell); };
 };
 
+let spreading = false;
+
 /** The new colors spread from the place that was tapped, where the browser can. */
 export function changeTheme(id: string, x = innerWidth / 2, y = innerHeight / 2) {
   const apply = () => {
@@ -114,9 +116,13 @@ export function changeTheme(id: string, x = innerWidth / 2, y = innerHeight / 2)
     else localStorage.removeItem(KEY);
     flushSync(changed);
   };
-  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+  // Starting again before the last has finished can crash Chrome, so quick changes just happen.
+  if (spreading || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
   const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  document.startViewTransition(apply).ready.then(() => document.documentElement.animate(
+  spreading = true;
+  const spread = document.startViewTransition(apply);
+  spread.finished.finally(() => { spreading = false; });
+  spread.ready.then(() => document.documentElement.animate(
     { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
     { duration: 420, easing: "cubic-bezier(0.3, 0, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
   )).catch(() => { /* Another one was picked before it began. */ });

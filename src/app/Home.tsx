@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, PointerEvent } from "react";
+import type { ComponentProps, CSSProperties, PointerEvent } from "react";
 import type { Voice } from "../callout/sound";
 import { sound, unlockSound } from "../callout/sound";
 import { ACCENTS, COLORS, ENERGIES, LOOKS, MOVES, openDragon } from "../dragon/dragon";
 import type { Dragon, DragonStyle, News } from "../dragon/dragon";
 import d from "../dragon/dragon.module.css";
-import { Button, Dark, IconAction, Menu, Pick, Row, Title } from "../ui";
+import { Button, Dark, IconAction, Menu, Pick, Row, Tab, Title } from "../ui";
 import type { MenuEntry } from "../ui";
 import { rock, Wordmark } from "../ui/Wordmark";
 import { clack } from "./feel";
@@ -13,20 +13,22 @@ import { changeLook, currentLook, TITLES, useLook } from "./names";
 import { Mute } from "./Mute";
 import s from "./home.module.css";
 
-export interface HomeEntry {
+/** What most people came for. */
+export interface HomeStart {
   readonly label: string;
-  readonly onSelect?: () => void;
+  readonly onSelect: () => void;
   /** Gives it a companion, for going straight to the camera. */
-  readonly onCamera?: () => void;
-  /** Ask which first. */
-  readonly choices?: readonly MenuEntry[];
+  readonly onCamera?: (() => void) | undefined;
 }
+export type HomeTab = { readonly label: string; readonly icon: ComponentProps<typeof Tab>["icon"] } & (
+  | { readonly onSelect: () => void }
+  /** Asks which first. */
+  | { readonly choices: readonly MenuEntry[] }
+);
 
 interface HomeProps {
-  /** The first one is what most people came for. */
-  readonly entries: readonly HomeEntry[];
-  /** Everything else, behind one button. */
-  readonly more: readonly MenuEntry[];
+  readonly start: HomeStart;
+  readonly tabs: readonly HomeTab[];
   readonly dragon: DragonStyle;
   readonly onDragon: (style: DragonStyle) => void;
   readonly voice: Voice;
@@ -84,7 +86,7 @@ function react(news: News, home: HTMLElement, voice: Voice) {
   }
 }
 
-export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming, covered }: HomeProps) => {
+export const Home = ({ start, tabs, dragon, onDragon, voice, taming, onTaming, covered }: HomeProps) => {
   const look = useLook();
   const home = useRef<HTMLElement>(null), behind = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null);
   const live = useRef<Dragon | null>(null);
@@ -132,7 +134,7 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
   return (
     <Dark>
       <main
-        ref={home} className={s.home} data-dragon={state} data-look={dragon.look} data-pixels={dragon.look === "sprite" || dragon.look === "crt"}
+        ref={home} className={s.home} data-dragon={state} data-taming={taming} data-look={dragon.look} data-pixels={dragon.look === "sprite" || dragon.look === "crt"}
         style={{ "--accent": ACCENTS[dragon.colors][0], "--on-accent": ACCENTS[dragon.colors][1] } as CSSProperties}
         onPointerDown={(event) => {
           if (onControl(event)) return live.current?.move("pulse");
@@ -154,6 +156,7 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
           Waking the dragon
         </div>
         <Mute className={s.mute} />
+        <div ref={front} className={d.front} data-shakes />
         <div className={s.title}>
           <Wordmark
             big shape={look.title}
@@ -163,9 +166,8 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
               changeLook({ title: TITLES[next]![0] });
             }}
           />
+          <p className={s.subtitle}>MAHJONG TOOLKIT</p>
         </div>
-        <div ref={front} className={d.front} data-shakes />
-        <p className={s.subtitle}>MAHJONG TOOLKIT</p>
         {taming ? (
           <section className={s.taming} aria-label="Dragon">
             <Title side={<Button look="primary" onClick={() => onTaming(false)}>Done</Button>}>Dragon</Title>
@@ -178,20 +180,16 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
               ))}
             </div>
           </section>
-        ) : <nav className={s.menu} aria-label="Home" data-shakes>
-          {entries.map(({ label, onSelect, onCamera, choices }, index) => {
-            const button = <Button key={label} big look={index === 0 ? "primary" : "plain"} className={s.entry} onClick={onSelect}>{label}</Button>;
-            if (onCamera) return (
-              <span key={label} className={s.pair}>
-                {button}
-                <IconAction icon="camera" aria-label="Scan with the camera" className={s.entry} data-look="primary" onClick={onCamera} />
-              </span>
-            );
-            return choices ? <Menu key={label} items={choices}>{button}</Menu> : button;
-          })}
-          <Menu items={more}>
-            <Button className={s.more}>More</Button>
-          </Menu>
+        ) : <nav className={s.menu} aria-label="Home">
+          <span className={s.start} data-shakes>
+            <Button big look="primary" className={s.main} onClick={start.onSelect}>{start.label}</Button>
+            {start.onCamera && <IconAction icon="camera" aria-label="Scan with the camera" className={s.main} data-look="primary" onClick={start.onCamera} />}
+          </span>
+          <span className={s.tabs}>
+            {tabs.map((tab) => "choices" in tab
+              ? <Menu key={tab.label} items={tab.choices}><Tab icon={tab.icon}>{tab.label}</Tab></Menu>
+              : <Tab key={tab.label} icon={tab.icon} onClick={tab.onSelect}>{tab.label}</Tab>)}
+          </span>
         </nav>}
       </main>
     </Dark>
