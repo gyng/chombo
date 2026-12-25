@@ -64,3 +64,7 @@ Flowers and animals are read by a second model, only downloaded under rules that
 - React Compiler skips redrawing what hasn't changed. It gives up on code it can't handle without saying so, so `src/app/compiled.test.ts` checks the main screen. Components that show names say `"use no memo"`, because names depend on a setting the compiler can't see.
 - `tools/trim-css.ts` drops the styles of Radix components the app doesn't use.
 - The tile drawings in `public/tiles` were shrunk with `svgo --precision 2`.
+
+## Installed app
+
+`tools/offline.ts` writes the service worker at build time. Small files are kept on the first visit; the models, sounds and win effects once they have been used. An installed app fetches the riichi models by itself. A new version waits until somebody taps Update, unless the open page is already that version. `src/app/install.ts` has the page's side of it. Check with `tools/check-pwa.mjs` and `tools/check-offline.mjs`.

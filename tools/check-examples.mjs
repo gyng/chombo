@@ -16,7 +16,7 @@ const expect = (name, got, want) => {
   failed ||= !ok;
 };
 async function open(width = 390) {
-  const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: "block" });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => expect("no errors", String(error), ""));

@@ -81,7 +81,7 @@ let loading: Promise<Models> | null = null;
 let loadingFlowers: Promise<InferenceSession> | null = null;
 
 const open = (ort: Ort, name: string, base: string) =>
-  ort.InferenceSession.create(new URL(`models/${name}.onnx`, base).href, { executionProviders: ["wasm"] });
+  ort.InferenceSession.create(new URL(`models/${name}.onnx?v=${__MODELS__}`, base).href, { executionProviders: ["wasm"] });
 
 /** A second reader, only fetched for rules with flowers. The first is better at the tiles of a hand. */
 function loadFlowers(ort: Ort, base: string): Promise<InferenceSession> {

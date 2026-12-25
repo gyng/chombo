@@ -1,7 +1,10 @@
 .page {
+  /* Clear of the notch when the phone is on its side. */
+  --left: max(16px, env(safe-area-inset-left));
+  --right: max(16px, env(safe-area-inset-right));
   max-width: 1040px;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 var(--right) 0 var(--left);
 }
 .header {
   display: flex;
@@ -220,9 +223,20 @@
 .targets {
   margin-top: var(--space-4);
 }
+[data-hand] {
+  /* Clear of the bottom bar. */
+  scroll-margin-bottom: 96px;
+}
+[data-players] {
+  display: block;
+  scroll-margin-bottom: 200px;
+}
 .hint {
-  min-height: 40px;
+  min-height: 20px;
   margin: var(--space-2) 0;
+}
+.hint:last-child {
+  margin-bottom: 0;
 }
 .sample {
   display: grid;
@@ -256,8 +270,8 @@
   justify-content: space-between;
   gap: 16px;
   min-height: 72px;
-  margin: 0 -16px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  margin: 0 calc(var(--right) * -1) 0 calc(var(--left) * -1);
+  padding: 12px var(--right) calc(12px + env(safe-area-inset-bottom)) var(--left);
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
@@ -267,7 +281,10 @@
 }
 .payments {
   display: flex;
-  gap: 32px;
+  gap: 24px;
+}
+.payments dt {
+  white-space: nowrap;
 }
 .payments dd {
   transform-origin: 0 60%;
@@ -724,6 +741,9 @@
   display: flex;
   gap: var(--space-2);
 }
+.short {
+  display: none;
+}
 /* Pictures to try before having any tiles. */
 .main .examples {
   margin: 0 0 var(--space-4);
@@ -768,4 +788,76 @@
   .shutter button[aria-label] {
     transition: none;
   }
+}
+@media (max-width: 359px) {
+  .hint {
+    min-height: 40px;
+  }
+}
+/* Between a phone browser's bars there is little height. Every tile to tap should still be in view. */
+@media (max-height: 740px) and (orientation: portrait) {
+  .header {
+    height: 52px;
+  }
+  .photoButtons {
+    margin-bottom: var(--space-3);
+  }
+  .main .examples {
+    margin-bottom: var(--space-3);
+  }
+  .main .examples {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .examples > p span,
+  .examples img {
+    display: none;
+  }
+  .examples > p .short {
+    display: inline;
+  }
+  .examples > div {
+    margin-top: 0;
+  }
+  .examples button {
+    min-height: 32px;
+    border-radius: var(--round);
+    background: var(--fill);
+  }
+  .main {
+    row-gap: 0;
+  }
+  .targets {
+    margin-top: var(--space-2);
+  }
+  .picker {
+    gap: 8px;
+  }
+}
+.steps {
+  margin: var(--space-2) 0 var(--space-3);
+  padding-left: 1.4em;
+  list-style: decimal;
+}
+.steps li {
+  padding: var(--space-1) 0;
+}
+/* Floats, so that the page under it stays where it is. */
+.notice {
+  position: fixed;
+  inset: calc(8px + env(safe-area-inset-top)) 8px auto;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--color-panel-solid);
+  box-shadow: var(--shadow-5);
 }

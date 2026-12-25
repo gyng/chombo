@@ -1,0 +1,95 @@
+import { createHash } from "node:crypto";
+import type { Plugin } from "vite";
+
+/** Runs in the browser, beside the page. `SMALL` and `ALL` are filled in below. */
+const worker = (SMALL: readonly string[], ALL: readonly string[]) => {
+  const scope = self as unknown as {
+    skipWaiting(): Promise<void>;
+    clients: { claim(): Promise<void> };
+    addEventListener(name: string, listener: (event: never) => void): void;
+    registration: { scope: string };
+  };
+  const base = scope.registration.scope;
+  const cache = () => caches.open("chombo");
+  scope.addEventListener("install", (event: { waitUntil(work: Promise<unknown>): void }) => {
+    event.waitUntil(cache().then((kept) => kept.addAll(SMALL.map((path) => base + path))));
+  });
+  // Only once every page of the last version is closed, as they may still want its files.
+  scope.addEventListener("activate", (event: { waitUntil(work: Promise<unknown>): void }) => {
+    event.waitUntil(cache().then(async (kept) => {
+      for (const { url } of await kept.keys()) {
+        const path = url.slice(base.length);
+        if (path.startsWith("assets/") && !ALL.includes(path)) await kept.delete(url);
+      }
+      // Straight away on the first visit, so that the models of the first scan are kept too.
+      await scope.clients.claim();
+    }));
+  });
+  // Somebody has agreed to the new version.
+  scope.addEventListener("message", (event: { data: "take over" | { script: string }; ports: readonly MessagePort[] }) => {
+    if (event.data === "take over") return void scope.skipWaiting();
+    const current = ALL.includes(event.data.script.slice(base.length));
+    if (current) void scope.skipWaiting();
+    event.ports[0]?.postMessage(current);
+  });
+  scope.addEventListener("fetch", (event: { request: Request; respondWith(reply: Promise<Response>): void; waitUntil(work: Promise<unknown>): void }) => {
+    const { request } = event;
+    if (request.method === "POST" && request.url === `${base}share`) {
+      // A photo from another app's share menu. Leave it where the page will look.
+      event.respondWith((async () => {
+        const photo = (await request.formData()).get("photo");
+        if (photo instanceof File) await (await caches.open("chombo-shared")).put("photo", new Response(photo));
+        return Response.redirect(`${base}?do=shared`, 303);
+      })());
+      return;
+    }
+    if (request.method !== "GET" || !request.url.startsWith(base)) return;
+    const path = request.url.slice(base.length);
+    const key = request.mode === "navigate" ? base : request.url;
+    const fetched = async () => {
+      const reply = await fetch(request);
+      if (reply.status === 200) {
+        const copy = reply.clone();
+        event.waitUntil(cache().then(async (kept) => {
+          // An older version of the same model is of no more use.
+          if (path.includes("?v=")) for (const old of await kept.keys()) if (old.url !== key && old.url.split("?")[0] === key.split("?")[0]) await kept.delete(old);
+          await kept.put(key, copy);
+        }).catch(() => { /* No room. It works, just not offline. */ }));
+      }
+      return reply;
+    };
+    const known = () => caches.match(key);
+    if (request.mode === "navigate") {
+      // The page itself fresh if at all possible, so an update shows at once.
+      event.respondWith(fetched().catch(async (error) => { const old = await known(); if (old) return old; throw error; }));
+    } else if (path.startsWith("assets/") || path.includes("?v=")) {
+      // Never changes under the same name.
+      event.respondWith(known().then((old) => old ?? fetched()));
+    } else {
+      // Drawings and sounds: at once, and checked for next time.
+      event.respondWith(known().then((old) => {
+        if (!old) return fetched();
+        event.waitUntil(fetched().catch(() => null));
+        return old;
+      }));
+    }
+  });
+};
+
+const DRAWINGS = ["m", "p", "s"].flatMap((suit) => Array.from({ length: 10 }, (_, rank) => `tiles/${rank}${suit}.svg`))
+  .concat(Array.from({ length: 7 }, (_, i) => `tiles/${i + 1}z.svg`));
+
+/** Keeps the app for use without a signal: the small files on the first visit, the models and win effects once they have been used. */
+export const offline = (): Plugin => ({
+  name: "offline",
+  apply: "build",
+  enforce: "post",
+  generateBundle(_, bundle) {
+    const files = Object.values(bundle).filter(({ fileName }) => fileName.startsWith("assets/"));
+    const size = (file: (typeof files)[number]) => (file.type === "chunk" ? file.code.length : file.source.length);
+    const all = files.map(({ fileName }) => fileName);
+    const small = ["", ...DRAWINGS, ...files.filter((file) => size(file) < 600_000).map(({ fileName }) => fileName)];
+    const source = `(${worker.toString()})(${JSON.stringify(small)}, ${JSON.stringify(all)});\n`;
+    this.emitFile({ type: "asset", fileName: "sw.js", source: `// ${createHash("sha256").update(source).digest("hex").slice(0, 10)}\n${source}` });
+  },
+});

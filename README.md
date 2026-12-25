@@ -21,6 +21,10 @@ No tiles handy? Tap one of the example hands on the start screen.
 
 To keep it handy, use **Add to Home Screen** in your browser's menu.
 
+### Keep it on your phone
+
+Chombo can be installed like an app: open **Menu → Install app**. It then opens full screen, and once it has read its first photo it works without a signal. On Android you can also share a photo to it straight from your gallery, or hold its icon to jump to the camera or the yaku guide.
+
 ## What it does
 
 - **Reads the whole win:** the hand, called sets, dora and ura dora.

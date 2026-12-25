@@ -248,6 +248,8 @@ export const Toggles = ({ label, names, value, unsure = [], onChange }: TogglesP
 );
 
 interface PickProps<T extends string> {
+  /** Outlined, with its label inside, for a choice that changes the whole page. */
+  readonly prominent?: boolean;
   readonly label: string;
   readonly value: T;
   readonly options: readonly (readonly [value: T, label: string])[];
@@ -258,9 +260,14 @@ interface PickProps<T extends string> {
 export const Pick = <T extends string>({ options, onChange, ...props }: PickProps<T>) =>
   <Dropdown {...props} options={useSame(options)} onChange={useSteady(onChange as (next: string) => void)} />;
 
-const Dropdown = memo(({ label, value, options, onChange }: PickProps<string>) => (
+const Dropdown = memo(({ label, value, options, onChange, prominent }: PickProps<string>) => (
   <Select.Root size="3" value={value} onValueChange={onChange}>
-    <Select.Trigger variant="soft" aria-label={label} />
+    {prominent ? (
+      <Select.Trigger variant="surface" aria-label={label} className={s.prominent}>
+        <span className={s.prominentLabel}>{label}</span>
+        {options.find(([id]) => id === value)?.[1]}
+      </Select.Trigger>
+    ) : <Select.Trigger variant="soft" aria-label={label} />}
     <Select.Content position="popper" variant="soft" highContrast>
       {options.map(([id, text]) => <Select.Item key={id} value={id}>{text}</Select.Item>)}
     </Select.Content>

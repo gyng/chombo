@@ -16,7 +16,7 @@ export const hideExamples = () => localStorage.setItem(KEY, "off");
 
 export const Examples = ({ onPick }: { readonly onPick: (picture: Promise<Blob>) => void }) => (
   <section className={s.examples} aria-label="Examples">
-    <Muted>No tiles handy? Try a computer-made example.</Muted>
+    <Muted><span>No tiles handy? Try a computer-made example.</span><span className={s.short}>Try</span></Muted>
     <div>
       {EXAMPLES.map(([name, label]) => (
         <button

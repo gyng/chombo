@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { rankDiscards } from "../score/discard";
 import { scoreHand } from "../score/score";
 import { parseTiles, tileName } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
 import type { MeldType } from "../score/types";
 import type { FoundTile } from "../scan/recognize";
-import { Button, Choice, Menu, Muted, Pick, Row, Stepper, Switch, Title } from "../ui";
+import { Button, Choice, Menu, Muted, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
 import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
 import type { Outcome, RulesetId, Settings } from "../rulesets";
 import { planOutcome, planShow, sampleShow, savedStyle, saveStyle } from "../callout/show";
@@ -40,6 +40,7 @@ import s from "./app.module.css";
 import { keyOf, LooseTile, Picker, spokenName } from "./TileFace";
 import { dealt, pickedUp, stamped, swept, thrown, turned } from "./feel";
 import { warm } from "../scan/reader";
+import { askToInstall, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
 import { meldName, plainName, useLook, windName, yakuName } from "./names";
 import type { Look } from "./names";
 import { Wordmark } from "../ui/Wordmark";
@@ -81,6 +82,7 @@ export function App() {
   const [chosen, setChosen] = useState(savedRuleset);
   const [entered, setDraft] = useState(() => savedDraft(chosen) ?? underRules(EMPTY, chosen));
   const { game, canUndo, start, play, undo, end } = useGame();
+  useAwake(game !== null);
   // The scoreboard only knows riichi.
   const rules = game ? "riichi" : chosen;
   const regional = rules === "riichi" || rules === "american" ? null : rules;
@@ -124,6 +126,9 @@ export function App() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const phoneCamera = useRef<HTMLInputElement>(null);
   const busy = Object.values(photos).some((photo) => photo.state === "reading");
+
+  // A tall photo can push the hand off a small screen, and it is there to be compared.
+  useEffect(() => { if (reviewing) showUp("[data-hand]"); }, [reviewing, reads]);
 
   const [examples, setExamples] = useState(wantsExamples);
   const tryExample = async (picture: Promise<Blob>) => {
@@ -434,6 +439,8 @@ export function App() {
     unlockSound();
     setWon({ show: sampleShow(next, yakuman), tileUrl: yakuman ? "tiles/7z.svg" : "tiles/0p.svg" });
   };
+  const install = useInstall();
+  const [stepsOpen, setStepsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const changeStyle = (next: StyleName) => {
@@ -464,12 +471,20 @@ export function App() {
   );
   const missing = `${left < 0 ? "Remove" : "Add"} ${Math.abs(left)}${left > 0 ? " more" : ""} ${Math.abs(left) === 1 ? "tile" : "tiles"}`;
 
+  const opened = useEffectEvent(() => {
+    const wanted = openedFor();
+    if (wanted === "scan" && canShowCamera() && rules !== "american") setCameraOpen(true);
+    if (wanted === "guide") setGuideOpen(true);
+    if (wanted === "shared") void sharedPhoto().then((photo) => { if (photo) void takePhoto(photo, "hand"); });
+  });
+  useEffect(() => opened(), []);
+
   return (
     <div className={s.page}>
       <header className={s.header}>
         <Wordmark />
         <span className={s.actions}>
-        {!game && <Pick label="Rules" value={rules} options={RULESETS} onChange={changeRules} />}
+        {!game && <Pick prominent label="Rules" value={rules} options={RULESETS} onChange={changeRules} />}
         <Menu
           items={[
             ...(game || rules !== "riichi" ? [] : [
@@ -481,6 +496,7 @@ export function App() {
             ...(game === null && rules !== "taiwan" && rules !== "american"
               ? [{ label: "Example hands", onSelect: () => { if (!blank) clearByHand(); setExamples(true); window.scrollTo({ top: 0 }); } }] : []),
             { label: "Settings", onSelect: () => setSettingsOpen(true) },
+            ...(install.how ? [{ label: "Install app", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
           ]}
         >
           <Button>Menu</Button>
@@ -580,7 +596,7 @@ export function App() {
               ]}
             />
           </div>
-          <Muted className={s.hint}>{adding === "hand" && (askWinner || draft.winning !== null) ? "Tap a tile to swap it, remove it, or make it the winning tile." : regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>
+          <Muted className={s.hint}>{adding === "hand" && (askWinner || draft.winning !== null) ? "Tap a tile to swap it or to choose the winner." : regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>
 
           {/* A full hand only takes indicators, so make way for how it was won. */}
           {!editing && (left > 0 || adding === "dora" || adding === "ura") && <Picker
@@ -636,6 +652,7 @@ export function App() {
             </Row>
             {game ? (
               <>
+                <span data-players />
                 <Row label="Winner">
                   <Choice
                     label="Winner"
@@ -645,7 +662,7 @@ export function App() {
                   />
                 </Row>
                 {draft.win === "ron" && (
-                  <Row label="Discarded by">
+                  <Row label="Discarder">
                     <Choice
                       label="Discarded by"
                       value={from === null ? "" : String(from)}
@@ -731,6 +748,27 @@ export function App() {
 
       {guideOpen && <Suspense><Guide onClose={() => setGuideOpen(false)} /></Suspense>}
 
+      {stepsOpen && (
+        <Sheet title="Install Chombo" onClose={() => setStepsOpen(false)}>
+          <ol className={s.steps}>
+            <li>Tap the Share button in your browser.</li>
+            <li>Choose “Add to Home Screen”.</li>
+            <li>Tap Add.</li>
+          </ol>
+          <Muted>It then opens full screen and works without a signal. Keep it open for a minute the first time, while it fetches what it needs to read photos.</Muted>
+        </Sheet>
+      )}
+
+      {install.update && (
+        <div className={s.notice} role="status">
+          <span>A new version is ready</span>
+          <span className={s.actions}>
+            <Button onClick={putOff}>Later</Button>
+            <Button look="primary" onClick={updateNow}>Update</Button>
+          </span>
+        </div>
+      )}
+
       {settingsOpen && (
         <Suspense>
         <SettingsSheet
@@ -776,6 +814,7 @@ export function App() {
           )}
         </div>
         <span className={s.actions}>
+          {asks && !hidden && crowded === null && !discards && <Button look="primary" onClick={() => showUp("[data-players]")}>Choose</Button>}
           {blank && cleared ? <Button onClick={cleared}>Undo clear</Button> : <Button disabled={blank} onClick={clearByHand}>Clear</Button>}
           {left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>Score</Button>}
           {game === null && !hidden && (outcome?.ok || (result?.ok && left === 0)) && <Button look="primary" onClick={announce}>Show win</Button>}
@@ -796,6 +835,12 @@ export function App() {
   );
 }
 
+/** Scroll as little as it takes to see something. */
+const showUp = (selector: string) => {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelector(selector)?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+};
+
 /** The players, named by the wind they are now, starting with the dealer. */
 const bySeat = (game: Game, _: Look) =>
   [...PLAYERS]
@@ -803,11 +848,11 @@ const bySeat = (game: Game, _: Look) =>
     .map((player) => [String(player), windName(seatWind(game, player))] as const);
 
 const HINTS: Record<Target, string> = {
-  hand: "The last tile you add is the winning tile. Tap a tile in the hand to change it.",
+  hand: "The last tile you add is the winning tile.",
   chi: "Tap the lowest tile of the run.",
   pon: "Tap the tile that was called.",
-  openKan: "Tap the tile. For a kan made from your own four, use Closed.",
-  closedKan: "A closed kan. Tap the tile you hold four of.",
-  dora: "Tap the indicator as it appears on the table, not the dora it points to.",
+  openKan: "Tap the tile. For your own four, use Closed.",
+  closedKan: "Tap the tile you hold four of.",
+  dora: "Tap the indicator, not the dora it points to.",
   ura: "Tap the indicator under the dora indicator.",
 };

@@ -38,7 +38,17 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- The outline of the page, until the script takes over. Same places and sizes, so nothing jumps. -->
+      <style>
+        .shell { box-sizing: border-box; max-width: 1040px; height: 100dvh; margin: 0 auto; padding: 12px 16px; overflow: hidden; }
+        .shell i { display: block; height: 40px; border-radius: 6px; background: rgb(128 128 128 / 0.14); }
+        .shell div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+        .shell > i { width: 172px; margin-left: auto; }
+        @media (max-height: 740px) and (orientation: portrait) { .shell { padding-top: 6px; } .shell div { margin-top: 6px; } }
+      </style>
+      <div class="shell" aria-hidden="true"><i></i><div><i></i><i></i></div></div>
+    </div>
     <noscript>Chombo is a mahjong score calculator that reads a photo of the winning hand. It needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
