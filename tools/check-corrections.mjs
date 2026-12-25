@@ -141,9 +141,55 @@ const checks = {
     expect("no gap: can't score yet", await page.getByRole("button", { name: /^(Score|Show win)$/ }).count(), 0);
     await tileAt(page, 9).click();
     await panel(page).getByRole("button", { name: "Winning tile" }).click();
-    expect("no gap: chosen", (await hand(page))[9], "3 sou, winning tile");
+    expect("no gap: chosen, and put last", [(await hand(page)).at(-1), (await hand(page)).length], ["3 sou, winning tile", 14]);
     await score(page);
     expect("no gap: scored", await points(page) !== "", true);
+  },
+  async "dragged"() {
+    const page = await scan(390, "");
+    const touch = await page.context().newCDPSession(page);
+    const middle = async (at) => { const b = await tileAt(page, at).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const finger = (type, at) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+    const drag = async (from, to, shot) => {
+      const a = await middle(from), b = await middle(to);
+      await finger("touchStart", a);
+      for (let i = 1; i <= 10; i++) { await finger("touchMove", [a[0] + (b[0] - a[0]) * i / 10, a[1] + (b[1] - a[1]) * i / 10]); await page.waitForTimeout(20); }
+      if (shot) { await page.waitForTimeout(250); await page.screenshot({ path: `${out}/dragging.png` }); }
+      await finger("touchEnd");
+      await page.waitForTimeout(350);
+    };
+    await tileAt(page, 7).scrollIntoViewIfNeeded();
+    await drag(1, 4, true);
+    const moved = [HAND[0], ...HAND.slice(2, 5), HAND[1], ...HAND.slice(5)];
+    expect("dragged: along the row", await hand(page), won(moved));
+    expect("dragged: isn't a tap", await panel(page).count(), 0);
+    await drag(10, 13);
+    expect("dragged: to the end wins", (await hand(page)).slice(-2), [HAND[13], `${HAND[10]}, winning tile`]);
+    await drag(12, 13);
+    expect("dragged: and back", (await hand(page)).at(-1), won(HAND).at(-1));
+    expect("dragged: nothing left out of place", await page.locator("[data-hand] > [data-loose]").evaluateAll((all) => all.filter((one) => one.style.transform || one.dataset.lifted !== undefined).length), 0);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${out}/winning.png` });
+    const label = await tileAt(page, 13).evaluate((el) => getComputedStyle(el, "::before").content);
+    expect("dragged: the winner is named", label, '"Winning"');
+    const names = await hand(page), top = await page.evaluate(() => scrollY), from = await middle(10);
+    await finger("touchStart", from);
+    for (let i = 1; i <= 10; i++) { await finger("touchMove", [from[0], from[1] - i * 12]); await page.waitForTimeout(16); }
+    await finger("touchEnd");
+    await page.waitForTimeout(300);
+    expect("dragged: up and down scrolls instead", [await hand(page), await page.evaluate(() => scrollY) > top], [names, true]);
+    // Held still first, it can go to the other row.
+    await page.evaluate(() => document.querySelector("[data-hand]").scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const held = await middle(8), above = await middle(1);
+    await finger("touchStart", held);
+    await page.waitForTimeout(400);
+    for (let i = 1; i <= 8; i++) { await finger("touchMove", [held[0] + (above[0] - held[0]) * i / 8, held[1] + (above[1] - held[1]) * i / 8]); await page.waitForTimeout(20); }
+    await finger("touchEnd");
+    await page.waitForTimeout(350);
+    expect("dragged: up a row after a hold", (await hand(page))[1], names[8]);
+    await score(page);
+    expect("dragged: scored", await points(page), "5,800");
   },
   async "mid-game"() {
     const page = await scan(390, `const w = found[1].quad[0][0] - found[0].quad[0][0]; const gap = found[13].quad[0][0] - found[12].quad[0][0] - w; found[13].quad = found[13].quad.map(([x, y]) => [x - gap, y]); read(found[10], [[27, 1]]);`);

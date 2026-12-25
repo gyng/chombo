@@ -1,6 +1,7 @@
 import { Color, MeshPhysicalMaterial } from "three";
 import { dragons, sparks, tileBurst } from "../actors";
 import type { MakeStyle } from "../stage";
+import font from "../letters/train.json";
 
 const BACKDROP = /* glsl */ `
   uniform float power, lightning;
@@ -67,6 +68,7 @@ export const neon: MakeStyle = ({ tier, calm, face, winds }) => {
   return {
     backdrop: BACKDROP,
     uniforms: { power: { value: calm ? 0.1 : 0.12 + tier * 0.15 }, lightning: { value: tier >= 4 && !calm ? 1 : 0 } },
+    font,
     letters: [front, edge], warm: 0xff1a90, warmth: 0.9, bloom: 0.35 + tier * 0.06, shake: 0.02 + tier * 0.035,
     cast: [
       sparks(40 + tier * 90, new Color(0x4ab8ff), 0),

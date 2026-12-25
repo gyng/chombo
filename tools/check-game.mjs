@@ -50,6 +50,9 @@ const checks = {
     await page.getByRole("button", { name: "Draw", exact: true }).click();
     expect("tenpai buttons", await page.getByRole("button", { name: "Tenpai" }).count(), 4);
     await more("Aborted hand");
+    await page.locator("[data-moment][data-part=end]").waitFor();
+    await page.locator("[data-moment]").getByRole("button", { name: "Done" }).click();
+    await page.locator("[data-moment]").waitFor({ state: "detached" });
     expect("they go with the hand", [await page.getByRole("button", { name: "Tenpai" }).count(), await page.getByRole("button", { name: "Riichi", exact: true }).count()], [0, 4]);
   },
   async "wins by han and fu"() {

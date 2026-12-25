@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { STYLES } from "../callout/show";
-import type { StyleName } from "../callout/show";
+import type { Size, StyleName } from "../callout/show";
 import { VOICES } from "../callout/sound";
 import type { Voice } from "../callout/sound";
 import { Button, Muted, OutLink, Pick, Row, Sheet, Switch } from "../ui";
@@ -27,13 +27,14 @@ interface SettingsProps {
   readonly onStyle: (style: StyleName) => void;
   readonly voice: Voice;
   readonly onVoice: (voice: Voice) => void;
-  readonly onPreview: (yakuman: boolean) => void;
+  readonly onPreview: (size: Size) => void;
+  readonly onGallery: () => void;
   readonly onClose: () => void;
 }
 
 const SAMPLE = parseTiles("3m0p7s1z7z");
 
-export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, voice, onVoice, onPreview, onClose }: SettingsProps) => {
+export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, voice, onVoice, onPreview, onGallery, onClose }: SettingsProps) => {
   "use no memo"; // The names depend on a setting the compiler cannot see.
   const look = useLook();
   const [feel, setFeel] = useState(savedFeel);
@@ -71,9 +72,12 @@ export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, vo
       </Row>
       <Row label="Preview">
         <span className={s.group}>
-          <Button onClick={() => onPreview(false)}>Big win</Button>
-          <Button onClick={() => onPreview(true)}>Yakuman</Button>
+          <Button onClick={() => onPreview("big")}>Big win</Button>
+          <Button onClick={() => onPreview("yakuman")}>Yakuman</Button>
         </span>
+      </Row>
+      <Row label="See them all">
+        <Button onClick={onGallery}>Win gallery</Button>
       </Row>
       <h3 className={s.part}>App</h3>
       <Row label="Tile clicks and buzzes">

@@ -15,7 +15,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { tileShape, tileSkin } from "./actors";
 import type { Actor, View } from "./actors";
 import { COMMON, FLAT } from "./glsl";
-import letterData from "./letters.json";
+import reggae from "./letters/reggae.json";
 import type { Tier } from "./show";
 
 export interface Setting {
@@ -29,11 +29,19 @@ export interface Setting {
   readonly winds: readonly number[] | undefined;
 }
 
+/** Outlines from tools/make_callout_letters.py. */
+export interface Font {
+  readonly unitsPerEm: number;
+  readonly letters: Readonly<Record<string, string>>;
+}
+
 /** What makes one style different from the next. */
 export interface Style {
   /** The body of a fragment shader. See glsl.ts for what it can use. */
   readonly backdrop: string;
   readonly uniforms: Record<string, IUniform>;
+  /** The shapes of the letters, if not the usual ones. */
+  readonly font?: Font;
   /** The front of the letters, then their sides. */
   readonly letters: readonly [Material, Material];
   /** The color and strength of the light the metal picks up from below. */
@@ -92,13 +100,11 @@ function studioFor(warm: number, warmth: number): Scene {
 }
 
 const loader = new SVGLoader();
-const outlines = letterData.letters as Record<string, string>;
 
 /** A word as solid letters, centered, one unit tall. */
-function wordGeometry(word: string): ExtrudeGeometry[] {
-  const em = letterData.unitsPerEm;
+function wordGeometry(word: string, { unitsPerEm: em, letters: outlines }: Font): ExtrudeGeometry[] {
   return [...word].map((letter, index) => {
-    const { paths } = loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${outlines[letter]}"/></svg>`);
+    const { paths } = loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${outlines[letter] ?? ""}"/></svg>`);
     const geometry = new ExtrudeGeometry(paths.flatMap((path) => SVGLoader.createShapes(path)), {
       depth: em * 0.16, bevelEnabled: true, bevelThickness: em * 0.035, bevelSize: em * 0.014, bevelSegments: 4, curveSegments: 5,
     });
@@ -288,7 +294,7 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
     word(letters, heat) {
       if (word) drop(word);
       const group = new Group();
-      for (const shape of wordGeometry(letters)) group.add(new Mesh(shape, [...style.letters]));
+      for (const shape of wordGeometry(letters, style.font ?? reggae)) group.add(new Mesh(shape, [...style.letters]));
       scene.add(group);
       word = { group, since: now(), heat, small: false };
       // The flash and shake come as it lands, not as it leaves.
@@ -324,7 +330,10 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
           }
         });
       }
-      for (const material of style.letters) material.dispose();
+      for (const material of style.letters) {
+        for (const value of Object.values(material)) if (value instanceof Texture) value.dispose();
+        material.dispose();
+      }
       face.dispose();
       room.dispose();
       maker.dispose();

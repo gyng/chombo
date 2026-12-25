@@ -15,7 +15,7 @@ Your photos are read on your phone and never uploaded.
 ## How to use it
 
 1. Tap the camera beside **Score a hand** and line the tiles up with the outlines. Leave a gap before the winning tile. You can also choose a photo, or tap **Score a hand** to enter the tiles yourself.
-2. Compare the tiles with your photo. Any marked **?** are ones it wasn't sure of. Tap a tile to swap it.
+2. Compare the tiles with your photo. Any marked **?** are ones it wasn't sure of. Tap a tile to swap it, or drag it to move it. The gold one at the end is the winning tile.
 3. Tap **Score**, then set riichi, winds and how the hand was won.
 4. Tap **Show win** for the fireworks.
 
@@ -34,7 +34,7 @@ Chombo can be installed like an app: open **More → Install app**. It then open
 - **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks. Enter a win by its tiles, or just its han and fu. There is a timer, and a tally across games.
 - **Suggests a discard** when your hand isn't finished, going for the fastest way to ready.
 - **Has a reference:** every yaku with an example, a points table by han and fu, and how fu add up. It is under **More**.
-- **Celebrates:** six win styles, from Inferno to Bowling alley to the dragon, called out by an anime girl or a yakuza.
+- **Celebrates:** sixteen win styles, from Inferno to Bowling alley to a giant duck, called out by an anime girl or a yakuza.
 - **Has a dragon.** Poke it, stroke it, throw it around, or drag it a tile to eat. Change its look, colors and mood, or give it orders, in **More → Dragon**.
 - **Dresses up:** six tile styles, from classic to neon, in 3D or flat.
 - **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
@@ -82,8 +82,9 @@ MIT, apart from:
 - The tile faces in `public/tiles`: CC0.
 - The flower model, `public/models/flowers.onnx`: CC BY-SA 4.0, because it learned from photos under that license.
   See `vision/CREDITS.md`.
-- The letter shapes in `src/callout/letters.json`: from [Reggae One](https://fonts.google.com/specimen/Reggae+One),
-  SIL Open Font License 1.1.
+- The letter shapes in `src/callout/letters`, all from Google Fonts under the SIL Open Font License 1.1: Reggae One,
+  Train One, Yuji Boku, Yuji Mai, Mochiy Pop One, Potta One, Dela Gothic One, DotGothic16, WDXL Lubrifont JP N,
+  RocknRoll One, Kaisei Tokumin and Yusei Magic.
 - Noto Sans CJK and Geist Pixel in `src/ui/fonts`: SIL Open Font License 1.1.
 - The voices and sounds in `public/sounds`: made with ElevenLabs, and covered by its terms rather than MIT.
 - The tiles photographed in `docs/images`: from

@@ -1,3 +1,5 @@
+import { ENDINGS } from "../callout/moment";
+import type { EndingId } from "../callout/moment";
 import { useSyncExternalStore } from "react";
 import type { RulesetId } from "../rulesets";
 import type { Limit, MeldType, YakuId, YakumanId } from "../score/types";
@@ -135,6 +137,7 @@ export const yakuName = (id: YakuId | YakumanId) => show(YAKU[id], "ja");
 export const romaji = (id: YakuId | YakumanId): string => YAKU[id][2];
 export const limitName = (id: Limit) => show(LIMITS[id], "ja");
 export const doraName = (id: keyof typeof DORA) => show(DORA[id], "ja");
+export const endingName = (id: EndingId) => show(ENDINGS[id], "ja");
 export const meldName = (type: MeldType, rules: RulesetId) =>
   rules === "riichi" ? show(MELDS[type], "ja") : show(CHINESE_MELDS[type], LANGUAGES[rules]);
 

@@ -2,7 +2,7 @@ import { currentLook } from "../app/names";
 import { TILE_COLORS } from "../app/tile-styles";
 import { openDragon, savedDragon } from "../dragon/dragon";
 import look from "../dragon/dragon.module.css";
-import letterData from "./letters.json";
+import letterData from "./letters/reggae.json";
 import s from "./callout.module.css";
 import type { Tier } from "./show";
 import type { Stage } from "./stage";

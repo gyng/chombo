@@ -5,10 +5,12 @@ export type Voice = (typeof VOICES)[number][0];
 
 export type Line =
   | Exclude<YakuId, "tsumo"> | YakumanId | "menzenTsumo" | "ron" | "tsumo" | "dora" | "ura" | "red5"
-  | "mangan" | "haneman" | "baiman" | "sanbaiman" | "yakuman";
+  | "mangan" | "haneman" | "baiman" | "sanbaiman" | "yakuman"
+  | "doubleRon" | "tripleRon" | "ryuukyoku" | "tenpai" | "noten";
 export type Effect =
   | "slam" | "fire" | "lightning" | "sparkle" | "blast"
-  | "roar" | "synth" | "murmur" | "sting" | "rolling" | "strike" | "fanfare" | "jackpot";
+  | "roar" | "synth" | "murmur" | "sting" | "rolling" | "strike" | "fanfare" | "jackpot"
+  | "beam" | "moo" | "quack" | "launch" | "chime" | "applause" | "howl" | "harp" | "sneak" | "vault" | "slap";
 
 const KEY = "chombo.voice";
 export const savedVoice = (): Voice => VOICES.find(([voice]) => voice === localStorage.getItem(KEY))?.[0] ?? "anime";

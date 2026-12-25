@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from "react";
+import { useClosable } from "./useClosable";
+import { Named } from "../app/Named";
+import { endingName, plainName } from "../app/names";
+import { signed } from "../app/players";
+import { formatPoints } from "../app/words";
+import { Button, FullScreen } from "../ui";
+import s from "./callout.module.css";
+import { openDragonStage } from "./dragon";
+import type { Moment } from "./moment";
+import { hush, prepare, say, sound } from "./sound";
+import type { Line, Voice } from "./sound";
+import { openStage } from "./stage";
+import type { Stage } from "./stage";
+import { MAKERS } from "./styles";
+import { river } from "./styles/river";
+import { WonHand } from "./WonHand";
+
+interface MomentScreenProps {
+  readonly moment: Moment;
+  readonly voice: Voice;
+  readonly onClose: () => void;
+}
+
+const wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
+
+function planOf(moment: Moment): { letters: string; line: Line; title: string; steps: number } {
+  if (moment.for === "wins") {
+    const triple = moment.winners.length > 2;
+    return { letters: triple ? "トリロン" : "ダブロン", line: triple ? "tripleRon" : "doubleRon", title: plainName(endingName(triple ? "triple" : "double")), steps: moment.winners.length };
+  }
+  return { letters: "流局", line: "ryuukyoku", title: plainName(endingName(moment.for)), steps: moment.for === "draw" ? 4 : 0 };
+}
+
+/** Two or more winners at once, or none. Tap to skip ahead, and again to close. */
+export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
+  "use no memo"; // The names depend on a setting the compiler cannot see.
+  const canvas = useRef<HTMLCanvasElement>(null), host = useRef<HTMLDivElement>(null);
+  const plan = planOf(moment);
+  /** -1 while the word has the screen to itself. */
+  const [landed, setLanded] = useState(-1);
+  const [done, setDone] = useState(false);
+  const closable = useClosable(done);
+  const [plain, setPlain] = useState(false);
+  const skip = useRef<() => void>(() => {});
+  const shows = moment.for === "wins" ? moment.winners.map(({ show }) => show) : [];
+  // The biggest hand sets the scene.
+  const best = shows.toSorted((a, b) => b.points - a.points)[0];
+  const style = best?.style ?? null;
+
+  useEffect(() => {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const { letters, line, steps } = planOf(moment);
+    let stage: Stage | null = null;
+    try {
+      const options = { tier: best?.tier ?? 1, tileUrl: moment.tileUrl, calm, winds: undefined };
+      stage = style === "dragon" ? openDragonStage(host.current!, options) : openStage(canvas.current!, style ? MAKERS[style] : river, options);
+    } catch (error) {
+      console.warn("No WebGL, so this is shown without effects.", error);
+      setPlain(true);
+    }
+    const wins = moment.for === "wins";
+    let over = false;
+    const finish = () => {
+      if (over) return;
+      over = true;
+      hush();
+      setLanded(steps);
+      setDone(true);
+      stage?.shrink();
+      stage?.end();
+      if (wins) void sound(voice, "blast", 0.6);
+    };
+    skip.current = finish;
+    prepare(voice, wins ? [line] : [line, "tenpai", "noten"], wins ? ["slam", "blast"] : ["slam", "murmur"]);
+    const play = async () => {
+      stage?.word(letters, wins ? 0.9 : 0.4);
+      void sound(voice, "slam", wins ? 0.8 : 0.3);
+      if (!wins) void sound(voice, "murmur", 0.35);
+      await Promise.all([say(voice, line), wait(1.7)]);
+      if (over) return;
+      stage?.shrink();
+      setLanded(0);
+      await wait(0.3);
+      for (let i = 0; i < steps && !over; i++) {
+        setLanded(i + 1);
+        stage?.tap(wins ? 1 : 0.35);
+        void sound(voice, "slam", wins ? 0.7 : 0.25);
+        if (moment.for === "draw") {
+          // Say each word once, rather than four times over.
+          const { ready } = moment.players[i]!, first = moment.players.findIndex((other) => other.ready === ready) === i;
+          if (first) void say(voice, ready ? "tenpai" : "noten");
+          await wait(first ? 0.8 : 0.35);
+        } else await wait(1.1);
+      }
+      finish();
+    };
+    void play();
+    return () => { over = true; hush(); stage?.close(); };
+  }, [moment, voice, style, best]);
+
+  const tap = () => { if (closable) onClose(); else if (!done) skip.current(); };
+  return (
+    <FullScreen title={plan.title} onClose={onClose}>
+      <div className={s.stage} data-moment={moment.for} data-part={done ? "end" : "list"} onClick={tap}>
+        {style === "dragon" ? <div ref={host} className={s.dragon} aria-hidden="true" /> : <canvas ref={canvas} aria-hidden="true" />}
+        {plain && landed < 0 && <p className={s.word}>{plan.letters}</p>}
+        {landed >= 0 && (
+          <div className={s.moment} role="status">
+            <p className={s.momentTitle}><Named name={endingName(moment.for === "wins" ? (moment.winners.length > 2 ? "triple" : "double") : moment.for)} /></p>
+            {moment.for === "wins" && <>
+              <p className={s.from}>from {moment.from}</p>
+              <ol className={s.winners} data-many={moment.winners.length > 2}>
+                {moment.winners.slice(0, landed).map(({ name, show, hand }, i) => (
+                  <li key={i}>
+                    <p className={s.who}><strong>{name}</strong><strong>{formatPoints(show.points)}</strong></p>
+                    {hand && <WonHand hand={hand} still />}
+                    <p className={s.why}>{[...show.beats.map(({ name: yaku }) => plainName(yaku)), ...(show.limit ? [plainName(show.limit.name)] : [])].join(" · ")}</p>
+                  </li>
+                ))}
+              </ol>
+              {done && <p className={s.sum}>{formatPoints(shows.reduce((sum, { points }) => sum + points, 0))}</p>}
+            </>}
+            {moment.for === "draw" && (
+              <ol className={s.hands}>
+                {moment.players.slice(0, landed).map(({ player, name, ready, change }) => (
+                  <li key={player} data-ready={ready}>
+                    <strong>{name}</strong>
+                    <span className={s.stamp}><Named name={endingName(ready ? "ready" : "not")} /></span>
+                    <span className={s.change}>{done && (change ? signed(change) : "±0")}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {moment.for === "abort" && <p className={s.from}>Same dealer, one more honba</p>}
+          </div>
+        )}
+        <div className={s.action}>
+          <Button look="primary" aria-disabled={done && !closable} onClick={(event) => { event.stopPropagation(); tap(); }}>{done ? "Done" : "Skip"}</Button>
+        </div>
+      </div>
+    </FullScreen>
+  );
+};

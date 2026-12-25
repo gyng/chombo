@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useClosable } from "./useClosable";
 import { Named } from "../app/Named";
 import { plainName } from "../app/names";
 import { formatPoints } from "../app/words";
@@ -12,12 +13,16 @@ import type { Voice } from "./sound";
 import { openStage } from "./stage";
 import type { Stage } from "./stage";
 import { MAKERS } from "./styles";
+import { WonHand } from "./WonHand";
+import type { Hand } from "../score/types";
 
 interface CalloutProps {
   readonly show: Show;
   readonly voice: Voice;
   /** The winning tile's picture. */
   readonly tileUrl: string | null;
+  /** Null for a win entered by its worth alone. */
+  readonly hand: Hand | null;
   readonly onClose: () => void;
 }
 
@@ -45,7 +50,12 @@ const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
 
 /** Announce a win: the call, each yaku, then the points. Tap to skip ahead, and again to close. */
-export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
+/** The points land within eight seconds, however many yaku there are. */
+const TALKING = 6.9;
+/** Styles with a punchline. The list waits for it. */
+const STORIES: ReadonlySet<string> = new Set(["heist", "kaiju", "soap"]);
+
+export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) => {
   const canvas = useRef<HTMLCanvasElement>(null), host = useRef<HTMLDivElement>(null);
   const [landed, setLanded] = useState(0);
   const [part, setPart] = useState<"call" | "list" | "end">("call");
@@ -89,6 +99,7 @@ export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
     const play = async () => {
       const mine = ++run;
       const over = () => mine !== run;
+      const began = performance.now();
       stage?.word(show.call.letters, 0.35 + show.tier * 0.05);
       void sound(voice, "slam");
       if (manner.opening) void sound(voice, manner.opening, 0.5);
@@ -102,8 +113,10 @@ export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
         setLanded(i + 1);
         stage?.tap(beat.dora ? 0.9 : 0.5);
         void sound(voice, beat.dora ? "sparkle" : "slam", beat.dora ? 0.5 : 0.25);
-        const length = beat.line ? await say(voice, beat.line) : 0;
-        await wait(Math.max(length + 0.08, 0.6));
+        // When time runs short, the rest rattle in without a word.
+        const left = show.beats.length - i - 1, hurry = (performance.now() - began) / 1000 + 1.1 + left * 0.22 > TALKING;
+        const length = beat.line && !hurry ? await say(voice, beat.line) : 0;
+        await wait(hurry ? 0.2 : Math.max(length + 0.08, 0.6));
       }
       if (over()) return;
       await wait(0.25);
@@ -118,13 +131,15 @@ export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
   }, [show, voice, tileUrl]);
 
   const done = part === "end";
+  const closable = useClosable(done);
+  const tap = () => { if (closable) onClose(); else if (!done) skip.current(); };
   return (
     <FullScreen title={`${show.limit ? plainName(show.limit.name) : "Win"}, ${formatPoints(show.points)} points`} onClose={onClose}>
-      <div className={s.stage} data-tier={show.tier} data-style={show.style} data-part={part} onClick={() => (done ? onClose() : skip.current())}>
+      <div className={s.stage} data-tier={show.tier} data-style={show.style} data-part={part} data-story={STORIES.has(show.style)} onClick={tap}>
         {show.style === "dragon" ? <div ref={host} className={s.dragon} aria-hidden="true" /> : <canvas ref={canvas} aria-hidden="true" />}
         {plain && <p className={s.word}>{done ? show.limit?.letters ?? show.call.letters : show.call.letters}</p>}
         <div className={s.words}>
-          <ol>
+          <ol data-lines={show.beats.length > 7 ? "lots" : show.beats.length > 4 ? "many" : "few"}>
             {show.beats.slice(0, landed).map((beat, index) => (
               <li key={index} data-dora={beat.dora}>
                 <span><Named name={beat.name} /></span>
@@ -140,9 +155,10 @@ export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
             </div>
           )}
         </div>
+        {hand && <WonHand hand={hand} />}
         <div className={s.action}>
           {/* The whole screen can be tapped too. This is for keyboards and screen readers. */}
-          <Button look="primary" onClick={(event) => { event.stopPropagation(); if (done) onClose(); else skip.current(); }}>
+          <Button look="primary" aria-disabled={done && !closable} onClick={(event) => { event.stopPropagation(); tap(); }}>
             {done ? "Done" : "Skip"}
           </Button>
         </div>

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { scoreHand } from "../score/score";
 import { parseTiles } from "../score/tiles";
 import type { Payment } from "../score/types";
-import { correct, handsPlayed, newGame, placeOf, PLAYERS, recordAbort, recordDraw, recordWin, seatWind, toggleRiichi } from "./game";
+import { correct, handsPlayed, newGame, placeOf, PLAYERS, recordAbort, recordDraw, recordWin, recordWins, seatWind, toggleRiichi } from "./game";
 import type { Game, Player } from "./game";
 
 const ron = (discarder: number): Payment => ({ type: "ron", discarder });
@@ -21,6 +21,16 @@ test("a non-dealer win takes the sticks, clears honba and passes the deal", () =
 test("a dealer win keeps the deal and adds a honba", () => {
   const next = recordWin(newGame(1), { winner: 0, discarder: null, payment: { type: "dealerTsumo", each: 2000 } });
   expect(next).toMatchObject({ points: [31000, 23000, 23000, 23000], honba: 1, dealer: 0 });
+});
+
+test("two winners on one discard: the sticks go to whoever is next, and a winning dealer stays", () => {
+  const start: Game = { ...newGame(1), dealer: 1, honba: 1, sticks: 2, points: [24000, 25000, 24000, 25000] };
+  // 3 threw it. 0 comes right after, and 1 is the dealer.
+  const wins = [{ winner: 1, discarder: 3, payment: ron(5800) }, { winner: 0, discarder: 3, payment: ron(2300) }] as const;
+  const next = recordWins(start, wins);
+  expect(next).toMatchObject({ change: [4300, 5800, 0, -8100], points: [28300, 30800, 24000, 16900], dealer: 1, honba: 2, sticks: 0 });
+  expect(recordWins(start, wins.toReversed())).toEqual(next);
+  expect(recordWins(start, [{ winner: 0, discarder: 3, payment: ron(1300) }, { winner: 2, discarder: 3, payment: ron(1000) }])).toMatchObject({ dealer: 2, honba: 0 });
 });
 
 test("a self-draw charges the dealer more", () => {

@@ -20,6 +20,10 @@ export type Asking =
     readonly for: "win"; readonly winner: Player | null;
     /** Who the winning tile came from: the winner, if they drew it. */
     readonly source: Player | null;
+    /** Who has already won on this discard. */
+    readonly earlier: readonly Player[];
+    /** Someone else won on it too. Null until this hand is scored, and left out if nobody else can have. */
+    readonly onMore?: (() => void) | null;
     readonly onWinner: (player: Player) => void; readonly onSource: (player: Player) => void;
     readonly onChange: () => void;
   };
@@ -165,6 +169,10 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
   const best = game.over ? PLAYERS.find((player) => placeOf(game, player) === 0) : null;
   const noteFor = (player: Player): { text: string; strong?: boolean } => {
     if (game.over) return { text: PLACES[placeOf(game, player)]!, strong: true };
+    if (asking.for === "win" && asking.earlier.length > 0) {
+      if (player === asking.winner || asking.earlier.includes(player)) return { text: "Ron", strong: true };
+      return { text: player === asking.source ? "Pays" : "" };
+    }
     if (asking.for === "win" && asking.winner !== null) {
       if (player === asking.winner) return { text: asking.source === null ? "Won" : asking.source === player ? "Tsumo" : "Ron", strong: true };
       return { text: player === asking.source ? "Pays" : asking.source === asking.winner ? "Pays" : "" };
@@ -185,6 +193,9 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
           Tenpai
         </Button>
       );
+    }
+    if (asking.for === "win" && asking.winner === null && (player === asking.source || asking.earlier.includes(player))) {
+      return <Button disabled>{player === asking.source ? "Threw it" : "Won"}</Button>;
     }
     if (asking.for === "win" && asking.winner === null) return <Button onClick={() => asking.onWinner(player)}>Won</Button>;
     if (asking.for === "win" && asking.source === null) {
@@ -262,7 +273,10 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
               : asking.source === asking.winner ? `${names[asking.winner]} by tsumo`
               : `${names[asking.winner]} from ${names[asking.source]}`}
           </p>
-          <Button onClick={asking.onChange}>Change</Button>
+          <span className={s.askButtons}>
+            <Button onClick={asking.onChange}>Change</Button>
+            {asking.onMore !== undefined && <Button disabled={asking.onMore === null} onClick={asking.onMore ?? undefined}>Add winner</Button>}
+          </span>
         </div>
       )}
       {/* Always there, so the table stays put from step to step. */}

@@ -19,7 +19,10 @@ export function tierOf(points: number, yakuman: boolean): Tier {
 /** From cool to silly. The last one picks for you. */
 export const STYLES = [
   ["neon", "Neon city"], ["inferno", "Inferno"], ["dragon", "Dragon"], ["showdown", "Anime showdown"], ["bowling", "Bowling alley"],
-  ["fever", "Pachinko fever"], ["random", "Surprise me"],
+  ["fever", "Pachinko fever"], ["desktop", "Old computer"], ["rocket", "Moon launch"], ["duck", "Giant duck"], ["cows", "Cow abduction"],
+  ["slides", "Slideshow"], ["wolf", "Airbrushed wolves"], ["roses", "Good morning"],
+  ["heist", "Vault heist"], ["kaiju", "Monster attack"], ["soap", "Soap opera"],
+  ["random", "Surprise me"],
 ] as const;
 export type StyleName = (typeof STYLES)[number][0];
 export type PlayedStyle = Exclude<StyleName, "random">;
@@ -50,6 +53,46 @@ export const MANNERS: Record<PlayedStyle, Manner> = {
   fever: {
     opening: null, closing: [["slam", 0, 0.5], ["jackpot", 1, 0.45]], lead: 0,
     cheers: ["", "Nice!", "Big win!", "Super win!", "Jackpot!", "Mega jackpot!", "FEVER!!"],
+  },
+  desktop: {
+    opening: null, closing: [["slam", 0, 0.4], ["chime", 0, 0.6]], lead: 0,
+    cheers: ["Beep.", "You win!", "You win!!", "Overflow!", "Not responding…", "Fatal win!", "Out of memory!!"],
+  },
+  rocket: {
+    opening: "rolling", closing: [["launch", 0, 0.8], ["fanfare", 3, 0.4]], lead: 0.35,
+    cheers: ["Fizzle…", "Liftoff!", "In orbit!", "To the moon!", "Past the moon!", "To Mars!", "Lost in space!!"],
+  },
+  duck: {
+    opening: "murmur", closing: [["quack", 0, 0.9], ["fire", 3, 0.4]], lead: 0.4,
+    cheers: ["Quack?", "Quack!", "Big quack!", "Bigger quack!", "Evacuate!", "Run!!", "All hail the duck!"],
+  },
+  cows: {
+    opening: "beam", closing: [["moo", 0, 0.8], ["beam", 1, 0.5]], lead: 0.2,
+    cheers: ["Moo?", "Moo!", "Mooo!", "Udder chaos!", "Herd it all!", "Moo-ve over!", "Holy cow!!"],
+  },
+  slides: {
+    opening: null, closing: [["applause", 0, 0.7]], lead: 0,
+    cheers: ["Any questions?", "Next slide!", "Great teamwork!", "Synergy!", "Record quarter!", "Slide 47 of 47!", "THE END!!"],
+  },
+  wolf: {
+    opening: "rolling", closing: [["howl", 0, 0.8], ["lightning", 4, 0.4]], lead: 0.2,
+    cheers: ["Not bad, brother", "Born to ron", "Ride or die!", "Lone wolf!", "Full moon!", "Run with the pack!", "Legends never fold!!"],
+  },
+  roses: {
+    opening: "sparkle", closing: [["harp", 0, 0.7]], lead: 0,
+    cheers: ["Good morning!", "Have a nice day!", "Share if you agree!", "Send to 10 friends!", "So blessed!", "Forwarded many times!", "Blessings to all!!"],
+  },
+  heist: {
+    opening: "sneak", closing: [["vault", 0, 0.8]], lead: 0,
+    cheers: ["One coin…", "Easy money!", "Clean getaway!", "They took the lot!", "Perfect crime!", "Bank's empty!", "Crime of the century!!"],
+  },
+  kaiju: {
+    opening: "roar", closing: [["slam", 0, 0.7], ["fanfare", 1, 0.4]], lead: 0,
+    cheers: ["It got bored…", "Go home!", "Kapow!", "City saved!", "Into orbit!", "Monster mash!", "Hero of the tiles!!"],
+  },
+  soap: {
+    opening: "sting", closing: [["slap", 0, 0.8], ["lightning", 4, 0.4]], lead: 0,
+    cheers: ["How rude.", "Slap!", "Betrayal!", "How could you?!", "Double slap!", "I want a divorce!", "To be continued!!"],
   },
 };
 
@@ -127,13 +170,22 @@ export function planOutcome(rules: RulesetId, outcome: Extract<Outcome, { ok: tr
   };
 }
 
-/** A made-up win, to see what a style looks like. */
-export function sampleShow(style: StyleName, yakuman: boolean): Show {
-  const nothing = { dora: 0, ura: 0, red: 0 };
-  return planShow({
-    yaku: yakuman ? [] : [{ id: "riichi", han: 1 }, { id: "tanyao", han: 1 }, { id: "pinfu", han: 1 }],
-    yakuman: yakuman ? [{ id: "daisangen", times: 1 }] : [],
-    dora: yakuman ? nothing : { dora: 2, ura: 0, red: 0 },
-    limit: yakuman ? "yakuman" : "mangan", total: yakuman ? 32000 : 8000,
-  }, "ron", 0, 0, style);
+/** Made-up wins to try a style with, from modest to absurd. */
+export const SIZES = [["small", "2,000"], ["big", "8,000"], ["huge", "16,000"], ["yakuman", "Yakuman"]] as const;
+export type Size = (typeof SIZES)[number][0];
+
+export function sampleShow(style: StyleName, size: Size): Show {
+  const common = [{ id: "riichi", han: 1 }, { id: "tanyao", han: 1 }] as const;
+  const samples: Record<Size, Scored> = {
+    small: { yaku: [{ id: "riichi", han: 1 }, { id: "pinfu", han: 1 }], yakuman: [], dora: { dora: 0, ura: 0, red: 0 }, limit: null, total: 2000 },
+    big: { yaku: [...common, { id: "pinfu", han: 1 }], yakuman: [], dora: { dora: 2, ura: 0, red: 0 }, limit: "mangan", total: 8000 },
+    huge: { yaku: [...common, { id: "pinfu", han: 1 }], yakuman: [], dora: { dora: 2, ura: 2, red: 1 }, limit: "baiman", total: 16000 },
+    yakuman: { yaku: [], yakuman: [{ id: "daisangen", times: 1 }], dora: { dora: 0, ura: 0, red: 0 }, limit: "yakuman", total: 32000 },
+  };
+  return planShow(samples[size], "ron", 0, 0, style);
 }
+
+/** Hands worth what `sampleShow` says, with the winning tile last. */
+export const SAMPLE_HANDS: Record<Size, string> = {
+  small: "123m456m99p345s678s", big: "234m567m33p345s678s", huge: "234m567m33p340s678s", yakuman: "99m234p555z666z777z",
+};

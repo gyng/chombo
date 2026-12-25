@@ -265,6 +265,12 @@
   margin-top: 8px;
 }
 
+.askButtons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
 .hint {
   min-height: 40px;
   margin-top: 8px;

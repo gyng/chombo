@@ -7,6 +7,8 @@
   --tile-mark: #1c1c1c;
   --tile-mark-red: #c01818;
   --tile-chip: #fffdf7;
+  --tile-win: linear-gradient(170deg, #fff6cf 20%, #ffdf86);
+  --tile-win-edge: #e0a92e;
 }
 :root[data-tiles="midnight"] {
   --tile-face: linear-gradient(170deg, #2b2c35 20%, #17181d);
@@ -16,6 +18,8 @@
   --tile-mark: #fff;
   --tile-mark-red: #ff7a7a;
   --tile-chip: #1d1e24;
+  --tile-win: linear-gradient(170deg, #6b4a08 10%, #3a2703);
+  --tile-win-edge: #d9a02c;
 }
 :root[data-tiles="brush"] {
   --tile-face: linear-gradient(170deg, #fff9ea 30%, #f6e9c9);
@@ -39,6 +43,8 @@
   --tile-mark: #ffe14d;
   --tile-mark-red: #ff7a83;
   --tile-chip: #0d0b1a;
+  --tile-win: linear-gradient(170deg, #5b3d00 10%, #2b1c00);
+  --tile-win-edge: #ffb800;
 }
 :root[data-tiles="pixel"] {
   --tile-face: #fffdf6;
@@ -46,4 +52,8 @@
   --tile-side: #e3c4a0;
   --tile-back: #127a48;
   --tile-round: 0px;
+}
+/* A tile in flight may overshoot the edge, which must not make the page wider. */
+#root {
+  overflow-x: clip;
 }

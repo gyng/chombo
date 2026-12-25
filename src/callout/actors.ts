@@ -364,3 +364,12 @@ export function dragons(colors: readonly ColorRepresentation[], ghost = false): 
   object.add(...all.map((one) => one.object));
   return { object, frame: (...now) => all.forEach((one) => one.frame(...now)) };
 }
+
+/** A picture painted on the spot. */
+export function drawn(width: number, height: number, draw: (pen: CanvasRenderingContext2D) => void): Texture {
+  const board = Object.assign(document.createElement("canvas"), { width, height });
+  draw(board.getContext("2d")!);
+  const texture = new CanvasTexture(board);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}

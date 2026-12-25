@@ -4,18 +4,19 @@ import { rankDiscards } from "../score/discard";
 import { scoreHand } from "../score/score";
 import { parseTiles, tileName } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
-import type { MeldType } from "../score/types";
+import type { Hand, MeldType, Score } from "../score/types";
 import type { FoundTile } from "../scan/recognize";
 import { Button, Choice, Menu, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
 import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
 import type { Outcome, RulesetId, Settings } from "../rulesets";
-import { planOutcome, planShow, sampleShow, savedStyle, saveStyle } from "../callout/show";
-import type { Show, StyleName } from "../callout/show";
+import { planOutcome, planShow, SAMPLE_HANDS, sampleShow, savedStyle, saveStyle } from "../callout/show";
+import type { Show, Size, StyleName } from "../callout/show";
 import { savedVoice, saveVoice, say, sound, unlockSound } from "../callout/sound";
 import type { Voice } from "../callout/sound";
+import type { Moment } from "../callout/moment";
 import {
   addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, throwTile, toHand,
-  toSituation, toWin, underRules, winningIndex,
+  chooseWinning, insertTile, moveTile, toSituation, toWin, underRules, winningIndex,
 } from "./draft";
 import type { Draft, Target } from "./draft";
 import type { ScanTarget } from "../scan/scan";
@@ -30,14 +31,14 @@ import { Examples, hideExamples, wantsExamples } from "./Examples";
 import { Crop, Swap } from "./Swap";
 import type { Source } from "./Swap";
 import type { Photo } from "./Photo";
-import { newGame, PLAYERS, recordAbort, recordDraw, recordWin, seatWind } from "../game/game";
+import { newGame, PLAYERS, recordAbort, recordDraw, recordWin, recordWins, drawPayments, turnsAfter, seatWind } from "../game/game";
 import type { Game, Player } from "../game/game";
 import { Scoreboard } from "./Scoreboard";
 import type { Asking } from "./Scoreboard";
 import { Worth } from "./Worth";
 import type { Counted } from "./Worth";
 import { scoreCounted } from "../score/points";
-import { usePast } from "./players";
+import { namesNow, usePast } from "./players";
 import { useGame } from "./useGame";
 import { AmericanForm, RegionalForm } from "./Regional";
 import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
@@ -56,6 +57,7 @@ import type { DragonStyle } from "../dragon/dragon";
 import { Home } from "./Home";
 import type { HomeEntry } from "./Home";
 import { Discards } from "./Discards";
+import { HandRow } from "./HandRow";
 import { WINDS } from "./words";
 import { artOf } from "./tile-styles";
 
@@ -91,6 +93,18 @@ const startsAtHome = () => !/[?&]do=/.test(location.search) && !sessionStorage.g
 /** Whether this step of the browser's history is the table. */
 const atTable = () => (history.state as { table?: boolean } | null)?.table === true;
 
+interface Earlier {
+  readonly winner: Player;
+  readonly from: Player;
+  /** Whether the score has honba and riichi sticks in it. */
+  readonly bonus: boolean;
+  readonly score: Omit<Score, "fuItems" | "reading">;
+  /** Null if only its han and fu were given. */
+  readonly hand: Hand | null;
+  readonly undo: () => void;
+  readonly photos: Photos;
+}
+
 const MODE_KEY = "chombo.mode";
 const BY_KEY = "chombo.by";
 const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animals">;
@@ -101,6 +115,8 @@ const ResultsSheet = lazy(() => import("./Results").then((module) => ({ default:
 const SettingsSheet = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
 const loadScan = () => import("../scan/scan");
 // Three.js is large, and only needed once somebody wins.
+const GallerySheet = lazy(() => import("./Gallery").then((module) => ({ default: module.Gallery })));
+const MomentScreen = lazy(() => import("../callout/MomentScreen").then((module) => ({ default: module.MomentScreen })));
 const Callout = lazy(() => import("../callout/Callout").then((module) => ({ default: module.Callout })));
 
 export function App() {
@@ -157,14 +173,19 @@ export function App() {
   /** A win can be given as han and fu instead of its tiles. */
   const [byWorth, setByWorth] = useState(() => localStorage.getItem(BY_KEY) === "worth");
   const [counted, setCounted] = useState<Counted | null>(null);
+  /** Others who won on the same discard, already scored. */
+  const [earlier, setEarlier] = useState<readonly Earlier[]>([]);
+  const nearest = winner === null || earlier.every((other) => turnsAfter(other.from, winner) < turnsAfter(other.from, other.winner));
   const declared = game !== null && winner !== null && game.riichi[winner];
   // In a game, the scoreboard already knows all of this.
   const withGame = (own: Draft): Draft => game === null ? own : {
     ...own,
     seatWind: winner === null ? own.seatWind : seatWind(game, winner),
     roundWind: game.roundWind,
-    honba: game.honba,
-    riichiSticks: game.sticks,
+    // Only whoever sits soonest after the discarder is paid these.
+    honba: nearest ? game.honba : 0,
+    riichiSticks: nearest ? game.sticks : 0,
+    ...(earlier.length > 0 && { win: "ron" as const }),
     riichi: !declared ? "none" : own.riichi === "double" ? "double" : "single",
   };
   const draft = withGame(entered);
@@ -264,13 +285,13 @@ export function App() {
   const [cleared, setCleared] = useState<{ undo: () => void; photos: Photos } | null>(null);
   // Photos are large, so let go of any that can no longer be shown. An evening has many hands.
   useEffect(() => {
-    const kept = new Set([...Object.values(photos), ...Object.values(cleared?.photos ?? {})].map(({ url }) => url));
+    const kept = new Set([...Object.values(photos), ...Object.values(cleared?.photos ?? {}), ...earlier.flatMap((other) => Object.values(other.photos))].map(({ url }) => url));
     for (const url of pictures.current) {
       if (kept.has(url)) continue;
       URL.revokeObjectURL(url);
       pictures.current.delete(url);
     }
-  }, [photos, cleared]);
+  }, [photos, cleared, earlier]);
   const clear = () => {
     // Also makes a scan still running count for nothing.
     latestScan.current++;
@@ -291,7 +312,8 @@ export function App() {
     setReady([]);
   };
 
-  const clearByHand = () => {
+  /** What is entered now, and how to get it back. */
+  const remember = () => {
     const shown: Photos = Object.fromEntries(Object.entries(photos).filter(([, photo]) => photo.state === "done"));
     const undo = () => {
       dealt();
@@ -305,12 +327,17 @@ export function App() {
       setDraft(entered);
       setWinner(winner);
       setDiscarder(discarder);
+      setCounted(counted);
       setCleared(null);
     };
+    return { undo, photos: shown };
+  };
+  const clearByHand = () => {
+    const kept = remember();
     swept(document.querySelectorAll("[data-loose] [data-tile]"));
     clear();
     if (game) setEnding("win");
-    setCleared({ undo, photos: shown });
+    setCleared(kept);
   };
 
   const changeRules = (id: RulesetId) => {
@@ -337,6 +364,7 @@ export function App() {
   const handOver = (next: Game) => {
     play(next);
     clear();
+    setEarlier([]);
     setEnding(null);
     window.scrollTo({ top: 0 });
   };
@@ -413,8 +441,14 @@ export function App() {
     setReviewing(false);
   };
   const chooseWinner = (index: number) => {
-    set({ winning: index });
+    setDraft((own) => chooseWinning(own, index));
     setAskWinner(false);
+    setEditing(null);
+  };
+  const dropped = (from: number, to: number) => {
+    setDraft((own) => moveTile(own, from, to));
+    // Another tile is last now, which answers the question.
+    if (Math.max(from, to) === entered.concealed.length - 1) setAskWinner(false);
     setEditing(null);
   };
   const throwAway = (index: number) => thrown([...document.querySelectorAll("[data-hand] [data-loose] [data-tile]")].slice(index, index + 1));
@@ -453,7 +487,7 @@ export function App() {
         else if (type === "hand" && !found.bonus && left > 0) {
           const extra = { ...found.guesses[0]!.tile };
           setReads(new Map(reads).set(extra, found));
-          set({ concealed: [...entered.concealed, extra] });
+          setDraft((own) => insertTile(own, extra));
         }
       }}
     />
@@ -493,23 +527,38 @@ export function App() {
     && !(rules === "american" && (draft.jokerless || draft.cardValue !== EMPTY.cardValue))
     && Object.keys(photos).length === 0;
   useEffect(() => sessionStorage.setItem(BUSY_KEY, settled && !blank ? "yes" : ""), [settled, blank]);
-  const from = draft.win === "ron" && discarder !== winner ? discarder : null;
+  const from = earlier[0]?.from ?? (draft.win === "ron" && discarder !== winner ? discarder : null);
   const entering = game !== null && !game.over && ending !== "draw" && (ending === "win" || !blank);
   const unasked = winner === null || (draft.win === "ron" && from === null);
   /** Who won is known, or tiles are already here, so there is something to enter below the scores. */
-  const below = entering && (!unasked || !blank);
+  const below = entering && (!unasked || (!blank && earlier.length === 0));
   const byCount = below && byWorth;
   const asks = !entering || !unasked || (!blank && left > 0 && !byWorth) ? null
-    : winner === null ? "Who won?" : "Choose who threw the winning tile";
+    : winner === null ? (earlier.length > 0 ? "Who else won?" : "Who won?") : "Choose who threw the winning tile";
   // A hand from the middle of a game has no winning tile to ask for.
   const needsWinner = askWinner && left === 0 && wins(draft);
   const hidden = reviewing || needsWinner;
   const worth = byCount ? counted && scoreCounted(counted.han, counted.fu, toSituation(draft)) : result?.ok && left === 0 && !hidden ? result.score : null;
   const canRecord = game !== null && winner !== null && below && !unasked && worth !== null;
+  const thisWin = (): Earlier => ({ winner: winner!, from: from!, bonus: nearest, score: worth!, hand: byCount ? null : hand, ...remember() });
+  const addWinner = () => {
+    setEarlier([...earlier, thisWin()]);
+    clear();
+    // They won on the same tile, under the same dora.
+    setDraft((own) => ({ ...own, dora: entered.dora, ura: entered.ura, lastTile: entered.lastTile, robbedKan: entered.robbedKan }));
+    window.scrollTo({ top: 0 });
+  };
+  /** Go back to the winner before this one. */
+  const dropWinner = () => {
+    earlier.at(-1)!.undo();
+    setEarlier(earlier.slice(0, -1));
+  };
   const asking: Asking =
     ending === "draw" ? { for: "tenpai", ready, onChange: setReady }
     : entering ? {
-      for: "win", winner, source: winner === null ? null : draft.win === "tsumo" ? winner : from,
+      for: "win", winner, source: earlier.length > 0 ? from : winner === null ? null : draft.win === "tsumo" ? winner : from,
+      earlier: earlier.map((other) => other.winner),
+      ...(from !== null && earlier.length < 2 && { onMore: canRecord ? addWinner : null }),
       onWinner: (player) => { setWinner(player); setDiscarder(null); set({ win: "ron" }); },
       onSource: (player) => { set({ win: player === winner ? "tsumo" : "ron" }); setDiscarder(player === winner ? null : player); },
       onChange: () => { setWinner(null); setDiscarder(null); set({ win: "ron" }); },
@@ -518,7 +567,7 @@ export function App() {
 
   const [voice, setVoice] = useState(savedVoice);
   const [style, setStyle] = useState(savedStyle);
-  const [won, setWon] = useState<{ show: Show; tileUrl: string | null } | null>(null);
+  const [won, setWon] = useState<{ show: Show; tileUrl: string | null; hand: Hand | null } | null>(null);
   /** Call from a tap, or the phone will not allow the sound. */
   const announce = () => {
     if (!worth && !outcome?.ok) return;
@@ -528,17 +577,64 @@ export function App() {
       show: worth ? planShow(worth, draft.win, draft.honba, draft.riichiSticks, style)
         : planOutcome(rules, outcome as Extract<Outcome, { ok: true }>, draft.win === "tsumo", style),
       tileUrl: tile ? artOf(look.tiles, tileName(tile)) : null,
+      hand: byCount ? null : hand,
     });
   };
+  const [moment, setMoment] = useState<Moment | null>(null);
+  const show = (next: Moment) => { unlockSound(); setMoment(next); };
+  const tileArt = (tile: string) => artOf(look.tiles, tile);
+  const record = () => {
+    if (!game || !worth || winner === null) return;
+    if (earlier.length === 0) {
+      announce();
+      return handOver(recordWin(game, { winner, discarder: from, payment: worth.payment }));
+    }
+    const all = [...earlier, thisWin()].toSorted((a, b) => turnsAfter(a.from, a.winner) - turnsAfter(b.from, b.winner))
+      .map((one, i) => (i > 0 && one.bonus ? { ...one, bonus: false, score: withoutBonus(one.score, game) } : one));
+    const tile = all.find((one) => one.hand)?.hand?.winningTile;
+    // A surprise is the same surprise for everyone.
+    const shows = all.map(({ score, bonus }) => planShow(score, "ron", bonus ? game.honba : 0, bonus ? game.sticks : 0, style));
+    const people = namesNow();
+    show({
+      for: "wins", from: people[from!]!, tileUrl: tile ? tileArt(tileName(tile)) : null,
+      winners: all.map((one, i) => ({ name: people[one.winner]!, show: shows[i]!, hand: one.hand })),
+    });
+    handOver(recordWins(game, all.map((one) => ({ winner: one.winner, discarder: one.from, payment: one.score.payment }))));
+  };
+  const recordNobody = () => {
+    if (!game) return;
+    const tenpai = PLAYERS.filter((player) => game.riichi[player] || ready.includes(player));
+    const next = recordDraw(game, tenpai), people = namesNow(), paid = drawPayments(tenpai);
+    show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: people[player]!, ready: tenpai.includes(player), change: paid[player] })) });
+    handOver(next);
+  };
   /** Show off a style with a made-up win. */
-  const preview = (next: StyleName, yakuman = false) => {
+  const preview = (next: StyleName, size: Size) => {
     unlockSound();
-    setWon({ show: sampleShow(next, yakuman), tileUrl: artOf(look.tiles, yakuman ? "7z" : "0p") });
+    const concealed = parseTiles(SAMPLE_HANDS[size]), winningTile = concealed.at(-1)!;
+    setWon({ show: sampleShow(next, size), tileUrl: artOf(look.tiles, tileName(winningTile)), hand: { concealed, melds: [], winningTile } });
+  };
+  /** The same for the other endings, with made-up players. */
+  const previewEnding = (ending: "double" | "draw") => {
+    if (ending === "draw") {
+      const change = drawPayments([0, 2]);
+      return show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: namesNow()[player]!, ready: change[player] > 0, change: change[player] })) });
+    }
+    const winning = (hand: string): Hand => { const concealed = parseTiles(hand); return { concealed, melds: [], winningTile: concealed.at(-1)! }; };
+    const first = sampleShow(style, "huge");
+    show({
+      for: "wins", from: namesNow()[3]!, tileUrl: tileArt("8s"),
+      winners: [
+        { name: namesNow()[0]!, show: first, hand: winning(SAMPLE_HANDS.huge) },
+        { name: namesNow()[1]!, show: sampleShow(first.style, "big"), hand: winning(SAMPLE_HANDS.big) },
+      ],
+    });
   };
   const install = useInstall();
   const [stepsOpen, setStepsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const changeStyle = (next: StyleName) => {
     saveStyle(next);
     setStyle(next);
@@ -604,10 +700,11 @@ export function App() {
         more={[
           ...(riichiOnly ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
           { label: "Dragon", onSelect: () => setTaming(true) },
+          { label: "Win gallery", onSelect: () => setGalleryOpen(true) },
           { label: "Settings", onSelect: () => setSettingsOpen(true) },
         ]}
         dragon={dragon} onDragon={changeDragon} voice={voice} taming={taming} onTaming={setTaming}
-        covered={cameraOpen || guideOpen || won !== null || results !== null}
+        covered={cameraOpen || guideOpen || galleryOpen || won !== null || results !== null}
       />
     ) : (
     <div className={s.page} data-playing={game !== null && (!below || byCount)}>
@@ -638,13 +735,13 @@ export function App() {
       <main className={s.whole}>
       {game && (
         <Scoreboard
-          game={game} hands={hands} big={!below} asking={asking} covered={won !== null}
+          game={game} hands={hands} big={!below} asking={asking} covered={won !== null || moment !== null}
           canUndo={canUndo}
           onPlay={play}
           onRiichi={() => { unlockSound(); void sound(voice, "slam"); void say(voice, "riichi"); }}
-          onAbort={() => handOver(recordAbort(game))}
-          onUndo={() => { undo(); setEnding(null); setReady([]); }}
-          onEnd={() => { end(); clear(); setEnding(null); }}
+          onAbort={() => { show({ for: "abort", tileUrl: tileArt("1z") }); handOver(recordAbort(game)); }}
+          onUndo={() => { undo(); setEnding(null); setReady([]); setEarlier([]); }}
+          onEnd={() => { end(); clear(); setEarlier([]); setEnding(null); }}
           onSave={saveGame} onPast={showPast}
         />
       )}
@@ -697,12 +794,12 @@ export function App() {
               <Muted>Read as</Muted>
             </div>
           )}
-          <div className={s.hand} data-hand>
+          <HandRow onMove={dropped}>
             {draft.concealed.map((tile, index) => tileButton(tile, !askWinner && left === 0 && index === winningIndex(draft)))}
             {Array.from({ length: Math.max(0, left) }, (_, index) => (
               <span key={`gap ${draft.concealed.length + index}`} className={s.gap} />
             ))}
-          </div>
+          </HandRow>
 
           {swapFor(draft.concealed)}
           {draft.melds.map((meld, index) => (
@@ -736,7 +833,7 @@ export function App() {
               ]}
             />
           </div>
-          <Muted className={s.hint}>{adding === "hand" && (askWinner || draft.winning !== null) ? "Tap a tile to swap it or to choose the winner." : regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>
+          {adding !== "hand" && <Muted className={s.hint}>{regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>}
 
           {/* A full hand only takes indicators, so make way for how it was won. */}
           {!editing && (left > 0 || adding === "dora" || adding === "ura") && <Picker
@@ -865,11 +962,11 @@ export function App() {
               </>
               : ending === "draw" ? <>
                 <Button onClick={() => { setEnding(null); setReady([]); }}>Cancel</Button>
-                <Button look="primary" onClick={() => handOver(recordDraw(game, PLAYERS.filter((player) => game.riichi[player] || ready.includes(player))))}>Record draw</Button>
+                <Button look="primary" onClick={recordNobody}>Record draw</Button>
               </>
               : ending === "win" ? <>
                 {cleared && <Button onClick={cleared.undo}>Undo clear</Button>}
-                <Button onClick={() => { setEnding(null); setWinner(null); setDiscarder(null); setCounted(null); setCleared(null); }}>Cancel</Button>
+                <Button onClick={() => { if (earlier.length > 0) return dropWinner(); setEnding(null); setWinner(null); setDiscarder(null); setCounted(null); setCleared(null); }}>Cancel</Button>
               </>
               : <>
                 <Button onClick={() => setEnding("draw")}>Draw</Button>
@@ -915,10 +1012,7 @@ export function App() {
           {canRecord && (
             <Button
               look="primary"
-              onClick={() => {
-                announce();
-                handOver(recordWin(game, { winner, discarder: from, payment: worth.payment }));
-              }}
+              onClick={record}
             >
               Record
             </Button>
@@ -973,12 +1067,19 @@ export function App() {
           rules={game ? null : rules} onRules={changeRules} onTame={() => { setSettingsOpen(false); if (!atHome) goHome(); setTaming(true); }}
           onInstall={install.how ? () => { if (install.how === "ask") askToInstall(); else { setSettingsOpen(false); setStepsOpen(true); } } : null}
           style={style} onStyle={changeStyle} voice={voice} onVoice={changeVoice}
-          onPreview={(yakuman) => { setSettingsOpen(false); preview(style, yakuman); }}
+          onPreview={(size) => { setSettingsOpen(false); preview(style, size); }}
+          onGallery={() => { setSettingsOpen(false); setGalleryOpen(true); }}
           onClose={() => setSettingsOpen(false)}
         />
         </Suspense>
       )}
 
+      {galleryOpen && (
+        <Suspense>
+          <GallerySheet style={style} onStyle={changeStyle} onPlay={preview} onEnding={previewEnding} onClose={() => setGalleryOpen(false)} />
+        </Suspense>
+      )}
+      {moment && <Suspense><MomentScreen moment={moment} voice={voice} onClose={() => setMoment(null)} /></Suspense>}
       {won && (
         <Suspense>
           <Callout {...won} voice={voice} onClose={() => setWon(null)} />
@@ -988,14 +1089,19 @@ export function App() {
   );
 }
 
+/** What a win is worth to someone who does not get the honba and riichi sticks after all. */
+const withoutBonus = (score: Earlier["score"], { honba, sticks }: Game): Earlier["score"] => ({
+  ...score, total: score.total - honba * 300 - sticks * 1000,
+  payment: score.payment.type === "ron" ? { type: "ron", discarder: score.payment.discarder - honba * 300 } : score.payment,
+});
+
 /** Scroll as little as it takes to see something. */
 const showUp = (selector: string) => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.querySelector(selector)?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
 };
 
-const HINTS: Record<Target, string> = {
-  hand: "The last tile you add is the winning tile.",
+const HINTS: Record<Exclude<Target, "hand">, string> = {
   chi: "Tap the lowest tile of the run.",
   pon: "Tap the tile that was called.",
   openKan: "Tap the tile. For your own four, use Closed.",

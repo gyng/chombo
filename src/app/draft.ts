@@ -12,7 +12,7 @@ export interface Draft {
   /** Sets in a full hand, besides the pair. */
   readonly sets: 4 | 5;
   readonly concealed: readonly Tile[];
-  /** Position in `concealed`, or null for the tile added last. */
+  /** The winning tile is always last in `concealed`. Its position once chosen, so that tiles added later go before it, or null for whichever is added last. */
   readonly winning: number | null;
   readonly melds: readonly Meld[];
   readonly dora: readonly Tile[];
@@ -69,6 +69,24 @@ const keep = ({ concealed, melds, winning }: Draft) => ({ concealed, melds, winn
 export const handSize = (draft: Draft): number => draft.sets * 3 + 2 - draft.melds.length * 3;
 export const winningIndex = (draft: Draft): number => draft.winning ?? draft.concealed.length - 1;
 
+/** Put a tile somewhere else in the hand. In a full hand, whatever ends up last is the winning tile. */
+export function moveTile(draft: Draft, from: number, to: number): Draft {
+  const concealed = draft.concealed.filter((_, i) => i !== from);
+  concealed.splice(to, 0, draft.concealed[from]!);
+  const chosen = draft.winning !== null || concealed.length === handSize(draft);
+  return { ...draft, concealed, winning: chosen ? concealed.length - 1 : null };
+}
+/** Say which tile won, which puts it last. */
+export const chooseWinning = (draft: Draft, index: number): Draft =>
+  ({ ...moveTile(draft, index, draft.concealed.length - 1), winning: draft.concealed.length - 1 });
+/** Add this very tile to the hand: last, or before a winning tile that was already chosen. */
+export function insertTile(draft: Draft, tile: Tile): Draft {
+  if (draft.winning === null) return { ...draft, concealed: [...draft.concealed, tile] };
+  const concealed = [...draft.concealed];
+  concealed.splice(draft.winning, 0, tile);
+  return { ...draft, concealed, winning: draft.winning + 1 };
+}
+
 /** The tiles that tapping `tile` would add for this target. Each is its own object, so one can be corrected alone. */
 const tilesFor = (tile: Tile, target: Target): Tile[] => sameTiles(tile, target).map((one) => ({ ...one }));
 function sameTiles(tile: Tile, target: Target): Tile[] {
@@ -101,7 +119,7 @@ export function canAdd(draft: Draft, tile: Tile, target: Target): boolean {
 
 export function addTile(draft: Draft, tile: Tile, target: Target): Draft {
   if (!canAdd(draft, tile, target)) return draft;
-  if (target === "hand") return { ...draft, concealed: [...draft.concealed, { ...tile }] };
+  if (target === "hand") return insertTile(draft, { ...tile });
   if (isMeldType(target)) {
     return { ...draft, melds: [...draft.melds, { type: target, tiles: tilesFor(tile, target) }] };
   }
@@ -109,7 +127,8 @@ export function addTile(draft: Draft, tile: Tile, target: Target): Draft {
 }
 
 export function removeConcealed(draft: Draft, index: number): Draft {
-  const { winning } = draft;
+  // Taking a wrong tile out of a full hand doesn't change which one won.
+  const winning = draft.winning ?? (draft.concealed.length >= handSize(draft) ? draft.concealed.length - 1 : null);
   return {
     ...draft,
     concealed: draft.concealed.filter((_, i) => i !== index),
@@ -211,6 +230,7 @@ export function savedDraft(id: RulesetId): Draft | null {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { id: RulesetId; draft: Draft } | null;
     // An older version may have saved something else.
     if (saved?.id !== id || Object.keys(EMPTY).some((key) => !(key in saved.draft))) return null;
-    return saved.draft;
+    // It may also have had the winning tile somewhere else.
+    return saved.draft.winning === null ? saved.draft : chooseWinning(saved.draft, saved.draft.winning);
   } catch { return null; }
 }

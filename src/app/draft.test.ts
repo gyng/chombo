@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { scoreHand } from "../score/score";
-import { parseTile, parseTiles } from "../score/tiles";
-import { addTile, canAdd, EMPTY, possible, removeConcealed, toHand, toSituation } from "./draft";
+import { parseTile, parseTiles, tileName } from "../score/tiles";
+import { addTile, canAdd, chooseWinning, moveTile, EMPTY, possible, removeConcealed, toHand, toSituation } from "./draft";
 import type { Draft } from "./draft";
 
 const withHand = (text: string, rest: Partial<Draft> = {}): Draft => ({
@@ -17,6 +17,27 @@ test("the last tile added wins unless another is chosen", () => {
 test("removing a tile keeps the chosen winning tile", () => {
   expect(removeConcealed(withHand("123m", { winning: 2 }), 0).winning).toBe(1);
   expect(removeConcealed(withHand("123m", { winning: 1 }), 1).winning).toBe(null);
+});
+
+test("the winning tile is always last", () => {
+  const names = (draft: Draft) => draft.concealed.map(tileName).join(" ");
+  const full = withHand("123m456p789s11z222z");
+  const chosen = chooseWinning(full, 0);
+  expect(names(chosen)).toBe("2m 3m 4p 5p 6p 7s 8s 9s 1z 1z 2z 2z 2z 1m");
+  expect(toHand(chosen)?.winningTile).toEqual(parseTile("1m"));
+  // Fixing another tile leaves it the winner.
+  for (const start of [full, chosen]) {
+    const fixed = addTile(removeConcealed(start, 4), parseTile("9p"), "hand");
+    expect(toHand(fixed)?.winningTile).toEqual(toHand(start)?.winningTile);
+    expect(fixed.winning).toBe(13);
+  }
+  // Dragging one away from the end, or to it, makes another the winner.
+  expect(toHand(moveTile(chosen, 13, 0))?.winningTile).toEqual(parseTile("2z"));
+  expect(toHand(moveTile(chosen, 2, 13))?.winningTile).toEqual(parseTile("4p"));
+  expect(toHand(moveTile(chosen, 2, 5))?.winningTile).toEqual(parseTile("1m"));
+  // While typing, it is still whichever comes last.
+  const typing = moveTile(withHand("123m456p789s11z22z"), 0, 3);
+  expect(toHand(addTile(typing, parseTile("2z"), "hand"))?.winningTile).toEqual(parseTile("2z"));
 });
 
 test("a fifth copy, a second red five and an overfull hand are refused", () => {

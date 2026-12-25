@@ -234,9 +234,40 @@
     transition: none;
   }
 }
+/* The winning tile: gold, and named underneath. */
 .tileButton[data-wins="true"] {
-  outline: 2px solid var(--fg);
+  --tile-face: var(--tile-win);
+  --tile-edge: var(--tile-win-edge);
+  --tile-side: var(--tile-win-edge);
+  --tile-chip: transparent;
+  position: relative;
+  outline: 2px solid #d18a00;
   outline-offset: 2px;
+}
+.tileButton[data-wins="true"]::before {
+  content: "Winning";
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 14px;
+  transform: translateX(-50%);
+}
+/* Sideways drags a tile; up and down still scrolls. */
+[data-hand] .tileButton {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-dragging] .tileButton:not([data-lifted]) {
+  transition: transform 180ms ease-out;
+}
+.tileButton[data-lifted] {
+  position: relative;
+  z-index: 6;
+  cursor: grabbing;
 }
 
 .photoButtons {
@@ -317,6 +348,10 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 11px 6px;
   padding-bottom: 5px;
+}
+/* Room for the winning tile's name. */
+.hand[data-hand] {
+  padding-bottom: 24px;
 }
 .gap {
   aspect-ratio: 3 / 4;

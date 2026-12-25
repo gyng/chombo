@@ -87,7 +87,11 @@ export interface Win {
   readonly payment: Payment;
 }
 
-export function recordWin(game: Game, { winner, discarder, payment }: Win): Game {
+/** How long after the discarder it would have been someone's turn. */
+export const turnsAfter = (discarder: Player, player: Player): number => (player - discarder + 4) % 4;
+
+/** What one win pays, without the riichi sticks. */
+function changeFor(game: Game, { winner, discarder, payment }: Win): PerPlayer<number> {
   const owes = (player: Player): number => {
     if (player === winner) return 0;
     if (payment.type === "ron") return player === discarder ? payment.discarder : 0;
@@ -95,19 +99,31 @@ export function recordWin(game: Game, { winner, discarder, payment }: Win): Game
     return player === game.dealer ? payment.dealer : payment.others;
   };
   const owed = PLAYERS.reduce<number>((sum, player) => sum + owes(player), 0);
-  const change = forEach((p) => (p === winner ? owed + game.sticks * STICK : 0 - owes(p)));
-  const stays = winner === game.dealer;
+  return forEach((p) => (p === winner ? owed : 0 - owes(p)));
+}
+
+export const recordWin = (game: Game, win: Win): Game => recordWins(game, [win]);
+
+/**
+ * Several can win on the same discard. Whoever's turn would have come soonest gets the riichi sticks,
+ * and theirs is the only payment that should include honba.
+ */
+export function recordWins(game: Game, wins: readonly Win[]): Game {
+  const paid = wins.map((win) => changeFor(game, win));
+  const { winner: first } = wins.toSorted((a, b) => (a.discarder === null || b.discarder === null ? 0 : turnsAfter(a.discarder, a.winner) - turnsAfter(b.discarder, b.winner)))[0]!;
+  const change = forEach((p) => paid.reduce((sum, each) => sum + each[p], p === first ? game.sticks * STICK : 0));
+  const stays = wins.some(({ winner }) => winner === game.dealer);
   return settle(game, change, { stays, honba: stays ? game.honba + 1 : 0, sticks: 0 });
 }
 
 /** The wall ran out. Those one tile from winning share 3,000 from the rest. */
-export function recordDraw(game: Game, ready: readonly Player[]): Game {
+export function drawPayments(ready: readonly Player[]): PerPlayer<number> {
   const count = ready.length;
   const shared = count > 0 && count < 4;
-  const change = forEach((p) =>
-    !shared ? 0 : ready.includes(p) ? 3000 / count : -3000 / (4 - count),
-  );
-  return settle(game, change, { stays: ready.includes(game.dealer), honba: game.honba + 1, sticks: game.sticks });
+  return forEach((p) => (!shared ? 0 : ready.includes(p) ? 3000 / count : -3000 / (4 - count)));
+}
+export function recordDraw(game: Game, ready: readonly Player[]): Game {
+  return settle(game, drawPayments(ready), { stays: ready.includes(game.dealer), honba: game.honba + 1, sticks: game.sticks });
 }
 
 /** The hand was called off, such as for four riichi or nine different ones, nines and honors. */

@@ -10,6 +10,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 
 - **Scan it, choose a photo or tap in the tiles.** The camera shows where to put the hand, dora and called sets, and takes the photo by itself once everything is in place.
 - **Check it at a glance.** Your photo's tiles sit above the tiles as they were read. Any it wasn't sure of are marked **?**, and a tap swaps them.
+- **Drag tiles into order.** The last one is the winning tile, in gold with its name underneath. Drag another there and that one wins instead.
 - **Learn why.** Assistant mode gives just the answer. Scholar mode explains every yaku and where the fu came from.
 - **Not a win yet?** Chombo suggests what to throw to get ready fastest.
 - **No tiles handy?** Try one of the four example hands.
@@ -19,6 +20,8 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Keep score for four players.** Points, dealer, honba and riichi sticks look after themselves, and a mistake can be undone.
 - **Already know it's 3 han 40 fu?** Enter just that, without the tiles.
 - **Put anything right.** Tap the points to change them and see the gaps, or tap the middle to change honba, riichi sticks, the round or the dealer.
+- **Two or three winners on one discard?** Tap **Add winner** after scoring the first. Honba goes to whoever sits soonest after the discarder, as do the riichi sticks.
+- **Draws get their moment too:** who was tenpai, and how the points moved.
 - **Always know the winds.** Every seat shows its wind tile, and the dealer has a red marker.
 - **Play to the clock.** Add a timer, start and pause it with a tap, and it rings when time's up.
 - **Keep a tally across games.** Save each result, or type in old ones, with points or just who came first to fourth. Totals add up by name.
@@ -33,7 +36,10 @@ The first public version. Point your phone at a winning mahjong hand and see who
 
 ### Win loudly
 
-- **Bigger hands get wilder effects,** in six styles from Inferno to Bowling alley, called out by an anime girl or a yakuza.
+- **Bigger hands get wilder effects,** called out by an anime girl or a yakuza, with your winning hand on show.
+- **Sixteen styles.** Cool ones like Inferno and Neon city, daft ones like Bowling alley, Giant duck and Cow abduction, and a few your uncle would forward: Slideshow, Airbrushed wolves and Good morning.
+- **Three tell a tiny story,** and the ending depends on the size of the win: Vault heist, Monster attack and Soap opera.
+- **Try them all** in the win gallery, under **More**, at any size of win.
 - **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and eats any that drift past its mouth. Poke it, or drag it a tile. Choose its look, colors and mood under More → Dragon. It takes a moment to wake up, but the menu works right away.
 
 ### Take it to the table
@@ -45,6 +51,6 @@ The first public version. Point your phone at a winning mahjong hand and see who
 
 - **Check the tiles before you score.** It read 96% of tiles correctly in test photos, but has had little use at real tables. Flowers are often mixed up and animals are unreliable, so check those most.
 - **Singapore and Taiwan rules vary from table to table.** Try a hand you already know first.
-- **Keeping score is for four-player riichi only.** It can't yet handle two winners on one discard, or extra rounds when nobody reaches 30,000.
+- **Keeping score is for four-player riichi only.** It can't yet play extra rounds when nobody reaches 30,000.
 
 Something wrong? [Tell us](https://github.com/gyng/chombo/issues), with the photo if you're happy for it to be public.

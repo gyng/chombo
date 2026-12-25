@@ -6,6 +6,7 @@ import type { Texture } from "three";
 import { dragons, sparks, tileBurst, tileShape, tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
+import font from "../letters/pop.json";
 
 const BACKDROP = /* glsl */ `
   uniform float power, gold;
@@ -165,6 +166,7 @@ export const bowling: MakeStyle = ({ tier, calm, face, winds }) => {
   return {
     backdrop: BACKDROP,
     uniforms: { power: { value: calm ? 0 : tier / 6 }, gold: { value: tier === 6 ? 1 : 0 } },
+    font,
     letters: [front, edge], warm: 0xff6a20, warmth: 0.6, bloom: 0.2 + tier * 0.05, shake: 0.04 + tier * 0.05, hidesTile: true,
     cast: [
       lane(face, tier),
