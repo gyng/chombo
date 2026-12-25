@@ -13,7 +13,7 @@ import { openDragonStage } from "./dragon";
 import type { Moment, Shown } from "./moment";
 import { hush, prepare, say, sound } from "../sound/sound";
 import type { Line, Voice } from "../sound/sound";
-import { FALL } from "./lettering";
+import { hitAt } from "./lettering";
 import { openStage } from "./stage";
 import type { Stage } from "./stage";
 import { MAKERS } from "./styles";
@@ -93,10 +93,15 @@ export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
       if (wins) void sound(voice, "blast", 0.6);
     };
     skip.current = finish;
-    prepare(voice, wins ? [line] : [line, "tenpai", "noten"], wins ? ["slam", "bang", "blast"] : ["slam", "murmur"]);
+    prepare(voice, wins ? [line] : [line, "tenpai", "noten"], wins ? ["slam", "bang", "brush", "blast"] : ["slam", "brush", "murmur"]);
     const play = async () => {
-      stage?.word(letters, wins ? 0.9 : 0.4, 0.16);
-      for (let i = 0; i < letters.length; i++) void sound(voice, wins ? "bang" : "slam", wins ? 0.6 : 0.3, i * 0.16 + FALL);
+      await Promise.race([stage?.ready, wait(2.5)]);
+      if (over) return;
+      stage?.word(letters, wins ? 0.9 : 0.4, 0.3);
+      for (let i = 0; i < letters.length; i++) {
+        void sound(voice, "brush", wins ? 0.5 : 0.3, i * 0.3);
+        void sound(voice, wins ? "bang" : "slam", wins ? 0.6 : 0.3, hitAt(i, 0.3));
+      }
       if (!wins) void sound(voice, "murmur", 0.35);
       await Promise.all([say(voice, line), wait(1.7)]);
       if (over) return;

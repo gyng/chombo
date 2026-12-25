@@ -93,7 +93,12 @@ def painted(job):
     scale = EM / SIZE
     # Hairs left on their own would be thin blades once the letters are solid.
     kept = brush.cv2.morphologyEx(solid, brush.cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-    return outlined(kept, lambda x, y: (round((x - PAD) * scale), round(880 - (y - PAD) * scale)))
+    # Where the brush goes, so the app can write the letter: x, y and width, again and again.
+    ways = []
+    for points in strokes:
+        few = [points[round(i)] for i in np.linspace(0, len(points) - 1, min(len(points), 9))]
+        ways.append(" ".join(f"{round((x + (0.5 - y) * lean) * EM)} {round(880 - (y - x * rise) * EM)} {round(wide * EM)}" for x, y, wide in few))
+    return outlined(kept, lambda x, y: (round((x - PAD) * scale), round(880 - (y - PAD) * scale))), ways
 
 
 def outlined(ink, place):
@@ -133,10 +138,10 @@ def swept():
 
 if __name__ == "__main__":
     jobs = [(letter, Path(sys.argv[1]), power) for power, letters in enumerate(POWERS) for letter in dict.fromkeys(letters)]
-    powers = [{} for _ in POWERS]
+    powers, strokes = [{} for _ in POWERS], [{} for _ in POWERS]
     with ProcessPoolExecutor(6) as pool:
-        for (letter, _, power), outline in zip(jobs, pool.map(painted, jobs)):
-            powers[power][letter] = outline
+        for (letter, _, power), (outline, ways) in zip(jobs, pool.map(painted, jobs)):
+            powers[power][letter], strokes[power][letter] = outline, ways
     path = Path(__file__).parent.parent / "src/callout/letters.json"
-    path.write_text(json.dumps({"unitsPerEm": EM, "swash": swept(), "powers": powers}, ensure_ascii=False, indent=0) + "\n", encoding="utf-8", newline="\n")
+    path.write_text(json.dumps({"unitsPerEm": EM, "swash": swept(), "powers": powers, "strokes": strokes}, ensure_ascii=False, indent=0) + "\n", encoding="utf-8", newline="\n")
     print(sum(map(len, powers)), "letters,", path.stat().st_size // 1024, "KB")

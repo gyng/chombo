@@ -1,7 +1,7 @@
 import { currentLook } from "../look/names";
 import { TILE_COLORS } from "../look/tile-styles";
 import {
-  ACESFilmicToneMapping, BackSide, CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, Mesh, MeshBasicMaterial,
+  ACESFilmicToneMapping, BackSide, BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, Mesh, MeshBasicMaterial,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, Sprite, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace,
   Texture, Vector2, WebGLRenderer, WebGLRenderTarget,
 } from "three";
@@ -14,7 +14,8 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { tileShape, tileSkin } from "./actors";
 import type { Actor, View } from "./actors";
 import { COMMON, FLAT } from "./glsl";
-import { FALL, outlinesOf, powerOf, solidOf, sweep } from "./lettering";
+import { hitAt, lettersOf, powerOf, solidOf, sweep, writingOf } from "./lettering";
+import { ROOM, writer } from "./strokes";
 import type { Tier } from "./show";
 
 export interface Setting {
@@ -116,6 +117,12 @@ function faceTexture(url: string | null): CanvasTexture {
 
 interface Word {
   readonly group: Group;
+  readonly letters: readonly {
+    readonly solid: Mesh;
+    /** Written on first, stroke by stroke. */
+    readonly sheet: Mesh<PlaneGeometry, MeshBasicMaterial>;
+    readonly write: (share: number) => void;
+  }[];
   readonly since: number;
   readonly heat: number;
   readonly small: boolean;
@@ -124,7 +131,9 @@ interface Word {
 }
 
 export interface Stage {
-  /** Slam a word in, one letter every `gap` seconds. `heat` says how much of the full look to use, 0 to 1. */
+  /** Settles once the graphics are warmed up, so nothing is missed at the start. */
+  readonly ready: Promise<unknown>;
+  /** Write a word and slam it in, one letter every `gap` seconds. `heat` says how much of the full look to use, 0 to 1. */
   readonly word: (letters: string, heat: number, gap: number) => void;
   /** Tuck the word away at the top, to make room for the list. */
   readonly shrink: () => void;
@@ -218,7 +227,12 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
   let kick = 0, flash = 0, waveAt = -9, waveSize = 1, before = 0, endedAt = Infinity;
   const drop = (gone: Word) => {
     scene.remove(gone.group);
-    gone.group.traverse((part) => part instanceof Mesh && part.geometry.dispose());
+    for (const { solid, sheet } of gone.letters) {
+      solid.geometry.dispose();
+      sheet.geometry.dispose();
+      sheet.material.map?.dispose();
+      sheet.material.dispose();
+    }
   };
 
   const frame = () => {
@@ -238,7 +252,7 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
 
     if (word) {
       const age = time - word.since;
-      const letters = word.group.children.length;
+      const letters = word.letters.length;
       // Upright, four letters go two by two, or they would be small.
       const across = letters > 3 && !wide ? Math.ceil(letters / 2) : letters, rows = Math.ceil(letters / across);
       // Sideways, everything has to share half the height.
@@ -250,24 +264,31 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
       const { group } = word;
       group.scale.setScalar(age > 0.3 ? group.scale.x + (scale - group.scale.x) * follow : scale);
       group.position.y += (at - group.position.y) * (age > 0.3 ? follow : 1);
-      // Each letter falls from in front of the screen. The bigger the win, the further.
-      group.children.forEach((letter, index) => {
-        const since = age - index * word!.gap, up = 1 - ease(since / 0.22);
+      // Each letter is written, then falls on that from in front of the screen. The bigger the win, the further.
+      const { gap } = word, writing = writingOf(gap);
+      word.letters.forEach(({ solid: letter, sheet, write }, index) => {
+        const since = age - index * gap - writing, up = 1 - ease(since / 0.22);
         letter.visible = since >= 0;
-        const row = Math.floor(index / across);
-        letter.position.set((index % across) + 0.5 - across / 2, ((rows - 1) / 2 - row) * 0.98, calm ? 0 : up * 1.5);
+        const x = (index % across) + 0.5 - across / 2, y = ((rows - 1) / 2 - Math.floor(index / across)) * 0.98;
+        sheet.visible = !calm && since > -writing && since < 0.15;
+        if (sheet.visible) {
+          sheet.position.set(x, y, 0);
+          if (since < 0.05) {
+            write(1 + since / writing);
+            sheet.material.map!.needsUpdate = true;
+          }
+        }
+        letter.position.set(x, y, calm ? 0 : up * 1.5);
         letter.scale.setScalar(calm ? 1 : 1 + up * (1.6 + tier * 0.25));
-        if (!style.reels) letter.rotation.z = calm ? 0 : up * (index % 2 ? 0.4 : -0.4);
+        // Tumbles like the reels of a slot machine, or comes down askew.
+        if (style.reels) letter.rotation.x = calm ? 0 : (1 - ease(since / 0.6)) * 12;
+        else letter.rotation.z = calm ? 0 : up * (index % 2 ? 0.4 : -0.4);
       });
       group.rotation.set(-0.12 + Math.sin(time * 0.9) * 0.04, Math.sin(time * 0.7) * 0.16, 0);
-      if (style.reels) {
-        // One letter stops after another.
-        group.children.forEach((letter, index) => { letter.rotation.x = (1 - ease(age / (0.7 + index * 0.35))) * 18; });
-      }
     }
     ink.visible = word !== null && !word.small;
     if (word && ink.visible) {
-      const letters = word.group.children.length, two = letters > 3 && camera.aspect <= 1;
+      const letters = word.letters.length, two = letters > 3 && camera.aspect <= 1;
       const out = ease((time - word.since) / 0.2), size = word.group.scale.x, wide = ((two ? Math.ceil(letters / 2) : letters) + 0.7) * size;
       ink.scale.set(wide * (calm ? 1 : out), size * (two ? 2.1 : 1.15), 1);
       ink.position.set((ink.scale.x - wide) / 2, word.group.position.y, -0.35);
@@ -292,27 +313,55 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
     impact.uniforms["amount"]!.value = calm ? 0 : Math.min(0.12, kick * style.shake * 0.4);
     composer.render();
   };
-  renderer.setAnimationLoop(frame);
+  // Draw one of everything out of sight, or the first letter would be over before it could be seen.
+  const trial = new Group();
+  trial.add(new Mesh(new PlaneGeometry(0.01, 0.01), new MeshBasicMaterial({ map: face, transparent: true, depthWrite: false })));
+  const slab = new BoxGeometry(0.01, 0.01, 0.01);
+  slab.clearGroups();
+  slab.addGroup(0, 18, 0);
+  slab.addGroup(18, 18, 1);
+  trial.add(new Mesh(slab, [...style.letters]));
+  trial.position.set(0, 0, -3);
+  scene.add(trial);
+  let warm = () => {};
+  const ready = new Promise<void>((done) => { warm = done; });
+  let frames = 0;
+  renderer.setAnimationLoop(() => {
+    frame();
+    if (++frames !== 3) return;
+    scene.remove(trial);
+    for (const part of trial.children) if (part instanceof Mesh) part.geometry.dispose();
+    warm();
+  });
 
   return {
+    ready,
     word(letters, heat, gap) {
       if (word) {
         named = true;
         drop(word);
       }
       const group = new Group();
-      for (const outline of outlinesOf(letters, powerOf(tier))) group.add(new Mesh(solidOf(outline), [...style.letters]));
+      const each = lettersOf(letters, powerOf(tier)).map(({ outline, strokes }) => {
+        const solid = new Mesh(solidOf(outline), [...style.letters]), page = Object.assign(document.createElement("canvas"), { width: 288, height: 288 });
+        const map = new CanvasTexture(page);
+        map.colorSpace = SRGBColorSpace;
+        const sheet = new Mesh(new PlaneGeometry(1 + ROOM * 2, 1 + ROOM * 2), new MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+        solid.visible = sheet.visible = false;
+        group.add(sheet, solid);
+        return { solid, sheet, write: writer(page, outline, strokes, "#ffc766", true) };
+      });
       scene.add(group);
-      const mine = word = { group, since: now(), heat, small: false, gap };
+      const mine = word = { group, letters: each, since: now(), heat, small: false, gap };
       // The flash and shake come as each letter lands, the last one hardest.
-      group.children.forEach((_, index) => setTimeout(() => {
+      each.forEach((_, index) => setTimeout(() => {
         if (word?.group !== mine.group) return;
-        const last = index === group.children.length - 1 ? 1 : 0.6;
+        const last = index === each.length - 1 ? 1 : 0.6;
         kick = (1 + heat) * (0.7 + tier * 0.14) * last;
         flash = heat * (tier >= 6 ? 0.6 : tier >= 2 ? 0.4 : 0.12) * (last === 1 ? 1 : 0.3);
         waveAt = now();
         waveSize = (0.6 + heat) * last;
-      }, (index * gap + FALL) * 1000));
+      }, hitAt(index, gap) * 1000));
     },
     shrink() {
       if (word) word = { ...word, small: true };

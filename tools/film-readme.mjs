@@ -40,11 +40,11 @@ async function film(name, link, ready, act, { fps = 14, colors = 112, saved = {}
 }
 
 /** A style from the gallery, from the opening until everything has landed. */
-const win = (name, title, before = 0, long = 5200) => () => film(`win-${name}`, "?do=wins", async (page) => {
+const win = (name, title, before = 700, long = 8200) => () => film(`win-${name}`, "?do=wins", async (page) => {
   await page.getByRole("button", { name: `Play ${title}` }).click();
   await page.locator("[data-tier]").waitFor();
   await wait(before);
-}, () => wait(long));
+}, () => wait(long), { fps: 12, colors: 96 });
 
 const clips = {
   bowling: win("bowling", "Bowling alley"),

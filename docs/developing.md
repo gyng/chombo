@@ -19,6 +19,8 @@ node tools/check-feel.mjs  # tiles in motion, layout that holds still, reduced m
 node tools/measure.mjs  # layout shift, download size and slow moments on a slowed-down phone
 node tools/compare.mjs old/dist dist  # the same work in two builds, turn by turn
 node tools/check-game.mjs   # moving between hands and between rules; needs Chrome
+python tools/make_callout_letters.py folder  # paints the win screens' words; the folder holds KanjiVG's SVG of each letter
+python tools/make_call_letters.py  # paints the calls of the game, and the sweep of ink behind all of them; run it first
 python tools/make_fonts.py  # run after adding Japanese or Chinese text; a unit test fails if you forget
 node tools/check-themes.mjs  # every theme, how easy it is to read, and quick changes; needs Chrome
 node tools/check-links.mjs  # links to screens and shared hands, see links.md; needs Chrome

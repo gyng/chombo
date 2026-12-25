@@ -53,7 +53,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 ### Win loudly
 
 - **Bigger hands get wilder effects,** called out by an anime girl or a yakuza, with your winning hand on show.
-- **A yakuman is spelled out.** Its name comes down one brush-painted character at a time, each with a drum and cymbals, then 役満 lands on a gong. The bigger the win, the heavier the brush and the harder it hits.
+- **A yakuman is spelled out.** A brush writes its name stroke by stroke, and each finished character slams down with a drum and cymbals. Then 役満 lands on a gong. The bigger the win, the heavier the brush and the harder it hits.
 - **Sixteen styles.** Cool ones like Inferno and Neon city, daft ones like Bowling alley, Giant duck and Cow abduction, and a few your uncle would forward: Slideshow, Airbrushed wolves and Good morning.
 - **Three tell a tiny story,** and the ending depends on the size of the win: Vault heist, Monster attack and Soap opera.
 - **Playing somewhere quiet?** One tap on the speaker button silences everything, even halfway through a win.

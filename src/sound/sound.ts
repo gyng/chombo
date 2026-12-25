@@ -9,7 +9,7 @@ export type Line =
   | "mangan" | "haneman" | "baiman" | "sanbaiman" | "yakuman"
   | "chi" | "pon" | "kan" | "doubleRon" | "tripleRon" | "ryuukyoku" | "tenpai" | "noten";
 export type Effect =
-  | "slam" | "bang" | "gong" | "fire" | "lightning" | "sparkle" | "blast"
+  | "slam" | "bang" | "gong" | "brush" | "fire" | "lightning" | "sparkle" | "blast"
   | "roar" | "synth" | "murmur" | "sting" | "rolling" | "strike" | "fanfare" | "jackpot"
   | "beam" | "moo" | "quack" | "launch" | "chime" | "applause" | "howl" | "harp" | "sneak" | "vault" | "slap";
 

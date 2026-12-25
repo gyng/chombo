@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { outlinesOf, solidOf } from "./lettering";
+import { lettersOf, solidOf } from "./lettering";
 import type { YakumanId } from "../score/types";
 import { expect, test } from "vitest";
 import { YAKU } from "../look/words";
@@ -21,9 +21,9 @@ test("every voice has every line, and every word has its letters", () => {
     if (voice !== "off") expect(lines.filter((line) => !existsSync(`public/sounds/${voice}/${line}.mp3`))).toEqual([]);
   }
   const effects = Object.values(MANNERS).flatMap(({ opening, closing }) => [...(opening ? [opening] : []), ...closing.map(([effect]) => effect)]);
-  for (const effect of [...effects, "sparkle", "roar", "bang", "gong"]) expect(existsSync(`public/sounds/${effect}.mp3`)).toBe(true);
+  for (const effect of [...effects, "sparkle", "roar", "bang", "gong", "brush"]) expect(existsSync(`public/sounds/${effect}.mp3`)).toBe(true);
   const words = ["ロン", "ツモ", "胡", "自摸", "満貫", "跳満", "倍満", "三倍満", "役満", "ダブロン", "トリロン", "流局"];
-  for (const word of words) for (let power = 0; power <= 5; power++) expect(outlinesOf(word, power).filter((outline) => !outline.startsWith("M")), word).toEqual([]);
+  for (const word of words) for (let power = 0; power <= 5; power++) expect(lettersOf(word, power).filter(({ outline, strokes }) => !outline.startsWith("M") || strokes.length === 0), word).toEqual([]);
 });
 
 test("the sample hands are worth what they say", () => {
@@ -52,7 +52,7 @@ test("a yakuman has its name spelled out, in letters that are all there", () => 
   expect(names.map(({ line }) => line)).toEqual(ids);
   for (const { letters } of names) {
     expect(letters.length).toBeGreaterThan(1);
-    for (const outline of outlinesOf(letters, 5)) expect(solidOf(outline).getAttribute("position").count).toBeGreaterThan(100);
+    for (const { outline } of lettersOf(letters, 5)) expect(solidOf(outline).getAttribute("position").count).toBeGreaterThan(100);
   }
   expect(sampleShow("inferno", "huge").names).toEqual([]);
 });
