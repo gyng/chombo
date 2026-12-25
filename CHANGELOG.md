@@ -1,0 +1,46 @@
+# What's new in Chombo
+
+The newest is at the top. The app updates itself, so you always have the latest. If it asks, tap **Update**.
+
+## 2026-12-25: Hello, Chombo
+
+The first public version. Point your phone at a winning mahjong hand and see who pays what, free and with no account.
+
+### Score a hand
+
+- **Scan it, choose a photo or tap in the tiles.** The camera shows where to put the hand, dora and called sets, and takes the photo by itself once everything is in place.
+- **Check it at a glance.** Your photo's tiles sit above the tiles as they were read. Any it wasn't sure of are marked **?**, and a tap swaps them.
+- **Learn why.** Assistant mode gives just the answer. Scholar mode explains every yaku and where the fu came from.
+- **Not a win yet?** Chombo suggests what to throw to get ready fastest.
+- **No tiles handy?** Try one of the four example hands.
+
+### Run a whole game
+
+- **Keep score for four players.** Points, dealer, honba and riichi sticks look after themselves, and a mistake can be undone.
+- **Already know it's 3 han 40 fu?** Enter just that, without the tiles.
+- **See where you stand.** Tap somebody's points for the gap to everyone else, or list every hand so far.
+- **Photograph the whole table** after a hand to replay it, discard by discard.
+
+### Play by your rules
+
+- **Six rulesets:** riichi, Hong Kong, Singapore, Taiwan, Chinese official and American. For American hands, you enter the value from your card.
+- **A riichi reference:** every yaku with its romaji and an example, points by han and fu, and how fu add up.
+- **Your choice of names:** Japanese or Chinese, English, romanized, or native and English together.
+
+### Win loudly
+
+- **Bigger hands get wilder effects,** in six styles from Inferno to Bowling alley, called out by an anime girl or a yakuza.
+- **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and likes to be poked.
+
+### Take it to the table
+
+- **Install it like an app.** After its first scan, it also works without a signal.
+- **Your photos stay on your phone.** The tiles are read there, and nothing is uploaded.
+
+### Good to know
+
+- **Check the tiles before you score.** It read 96% of tiles correctly in test photos, but has had little use at real tables. Flowers are often mixed up and animals are unreliable, so check those most.
+- **Singapore and Taiwan rules vary from table to table.** Try a hand you already know first.
+- **Keeping score is for four-player riichi only.** It can't yet handle two winners on one discard, or extra rounds when nobody reaches 30,000.
+
+Something wrong? [Tell us](https://github.com/gyng/chombo/issues), with the photo if you're happy for it to be public.

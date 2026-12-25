@@ -51,6 +51,8 @@ Riichi (Tenhou rules), Hong Kong, Singapore, Taiwan, Chinese official and Americ
 - The scoreboard, reference, discard suggestions and whole-table photo are for riichi only.
 - Not covered: liability payments (pao), nagashi mangan, renhou and three-player games.
 
+See [what’s new](CHANGELOG.md) for the latest changes.
+
 ## How well does it read tiles?
 
 It named 177 of 184 tiles (96%) correctly in public photos of real sets it was not trained on, and marked every miss as unsure.
@@ -83,6 +85,6 @@ MIT, apart from:
   SIL Open Font License 1.1.
 - Noto Sans CJK and Geist Pixel in `src/ui/fonts`: SIL Open Font License 1.1.
 - The voices and sounds in `public/sounds`: made with ElevenLabs, and covered by its terms rather than MIT.
-- The tiles photographed in `docs/images` and `public/preview.jpg`: from
+- The tiles photographed in `docs/images`: from
   [Mahjong eg JP A](https://commons.wikimedia.org/wiki/File:Mahjong_eg_JP_A.jpg) by Cangjie6, CC BY-SA 4.0,
   cut out and laid on a plain background. Those pictures are CC BY-SA 4.0 too.

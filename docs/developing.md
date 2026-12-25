@@ -26,6 +26,8 @@ node tools/shoot-readme.mjs # the README pictures, link preview and icons; needs
 node tools/check-app.mjs    # headless browser checks of the last build; needs Chrome and the pictures in data/
 ```
 
+Players read `CHANGELOG.md`. [How to write it, and make a release](release-notes.md).
+
 Phones only allow the live camera on a secure page. `npm run phone` signs its own, so the phone
 shows a warning to accept once. On a plain http page, scanning uses the phone's normal camera instead.
 

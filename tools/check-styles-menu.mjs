@@ -23,6 +23,12 @@ try {
     await page.getByRole("menuitem", { name: "Settings" }).click();
     await page.getByRole("dialog", { name: "Settings" }).waitFor();
   };
+  await settings();
+  check("a link to the release notes", await page.getByRole("link", { name: "What’s new" }).getAttribute("href"), "https://github.com/gyng/chombo/blob/main/CHANGELOG.md");
+  await page.getByRole("link", { name: "What’s new" }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "runs/screens/whats-new.png" });
+  await page.getByRole("button", { name: "Done" }).click();
   const fancy = async () => { await settings(); await page.getByRole("button", { name: "Change" }).click(); };
   const choose = async (label, option) => {
     await page.getByRole("combobox", { name: label }).click();

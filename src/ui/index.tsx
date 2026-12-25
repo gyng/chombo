@@ -1,5 +1,5 @@
 import {
-  Button as ThemeButton, Dialog as ThemeDialog, DropdownMenu, Heading, IconButton, SegmentedControl, Select, Slider as ThemeSlider,
+  Button as ThemeButton, Dialog as ThemeDialog, DropdownMenu, Heading, Link as ThemeLink, IconButton, SegmentedControl, Select, Slider as ThemeSlider,
   Switch as ThemeSwitch, Table, Text, Theme,
 } from "@radix-ui/themes";
 import { Dialog } from "radix-ui";
@@ -49,6 +49,11 @@ export const Title = ({ children, side }: { readonly children: ReactNode; readon
     <Heading as="h2" size="3" weight="medium">{children}</Heading>
     {side}
   </div>
+);
+
+/** A small link that leaves the app. */
+export const OutLink = ({ href, children }: { readonly href: string; readonly children: ReactNode }) => (
+  <ThemeLink href={href} target="_blank" rel="noreferrer" size="2" color="gray" underline="always">{children}</ThemeLink>
 );
 
 export const Muted = ({ children, ...props }: Omit<ComponentProps<"p">, "color">) => (

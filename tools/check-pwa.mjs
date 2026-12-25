@@ -153,6 +153,8 @@ const checks = {
     updating.worker = (source) => source.replaceAll(`"${script}"`, `"assets/index-next.js"`).replace(/kept\.addAll\(SMALL/, "kept.addAll(SMALL.filter((path) => !path.includes('index-next'))");
     await look();
     await page.getByText("A new version is ready").waitFor();
+    expect("it links to what is new", await page.getByRole("link", { name: "What’s new" }).count(), 1);
+    await page.screenshot({ path: "runs/screens/whats-new-notice.png" });
     await page.waitForTimeout(400);
     await page.screenshot({ path: "runs/screens/pwa-update.png" });
     await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Update" }).tap()]);

@@ -1,6 +1,9 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { warm } from "../scan/reader";
 
+/** The release notes. */
+export const NOTES = "https://github.com/gyng/chombo/blob/main/CHANGELOG.md";
+
 /** Chrome's own event, not in the standard types. */
 interface InstallPrompt extends Event {
   prompt(): Promise<unknown>;

@@ -3,7 +3,8 @@ import { STYLES } from "../callout/show";
 import type { StyleName } from "../callout/show";
 import { VOICES } from "../callout/sound";
 import type { Voice } from "../callout/sound";
-import { Button, Muted, Pick, Row, Sheet, Switch } from "../ui";
+import { Button, Muted, OutLink, Pick, Row, Sheet, Switch } from "../ui";
+import { NOTES } from "./install";
 import { parseTiles } from "../score/tiles";
 import { COLORS, ENERGIES, LOOKS } from "../dragon/dragon";
 import type { DragonStyle } from "../dragon/dragon";
@@ -87,6 +88,7 @@ export const Settings = ({ rules, onRules, dragon, onDragon, style, onStyle, voi
       <Row label="Dragon, title and wins">
         <Button onClick={() => setFancy(true)}>Change</Button>
       </Row>
+      <p className={s.outside}><OutLink href={NOTES}>What’s new</OutLink></p>
     </Sheet>
   );
 };

@@ -6,7 +6,7 @@ import { parseTiles, tileName } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
 import type { MeldType } from "../score/types";
 import type { FoundTile } from "../scan/recognize";
-import { Button, Choice, Menu, Muted, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
+import { Button, Choice, Menu, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
 import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
 import type { Outcome, RulesetId, Settings } from "../rulesets";
 import { planOutcome, planShow, sampleShow, savedStyle, saveStyle } from "../callout/show";
@@ -46,7 +46,7 @@ import board from "./board.module.css";
 import { keyOf, LooseTile, Picker, spokenName } from "./TileFace";
 import { dealt, pickedUp, stamped, swept, thrown, turned } from "./feel";
 import { warm } from "../scan/reader";
-import { askToInstall, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
+import { askToInstall, NOTES, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
 import { meldName, plainName, useLook, windName, yakuName } from "./names";
 import type { Look } from "./names";
 import { Wordmark } from "../ui/Wordmark";
@@ -940,7 +940,10 @@ export function App() {
 
       {install.update && (
         <div className={s.notice} role="status">
-          <span>A new version is ready</span>
+          <span>
+            <span>A new version is ready</span>
+            <span className={s.outside}><OutLink href={NOTES}>What’s new</OutLink></span>
+          </span>
           <span className={s.actions}>
             <Button onClick={putOff}>Later</Button>
             <Button look="primary" onClick={updateNow}>Update</Button>
