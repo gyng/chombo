@@ -11,6 +11,7 @@ const serve = (port) => new Promise((ready) => {
   const site = { url: `http://localhost:${port}/`, worker: (source) => source };
   createServer(async (request, reply) => {
     const path = new URL(request.url, site.url).pathname.slice(1) || "index.html";
+    if (path === "index.html" && site.stuck) return;
     const body = await readFile(join("dist", path)).catch(() => null);
     reply.writeHead(body ? 200 : 404, { "content-type": TYPES[extname(path)] ?? "application/octet-stream", "cache-control": "no-cache" });
     reply.end(path === "sw.js" && body ? site.worker(String(body)) : body);
@@ -37,7 +38,7 @@ const menu = async (page, name) => {
   await page.getByRole("button", { name: "Menu" }).tap();
   await page.getByRole("menuitem", { name }).tap();
 };
-const [plain, updating] = await Promise.all([serve(4421), serve(4422)]);
+const [plain, updating, weak] = await Promise.all([serve(4421), serve(4422), serve(4423)]);
 
 const checks = {
   async installable() {
@@ -97,6 +98,39 @@ const checks = {
     await menu(page, "New game, East only");
     await page.getByText("East 1").waitFor();
     expect("the screen stays on in a game", await page.evaluate(() => window.locks), 1);
+  },
+  async weakSignal() {
+    const page = await open(weak.url);
+    await ruled(page);
+    // Opened by itself, this must not be kept as the app.
+    await page.goto(`${weak.url}examples/simple.jpg`);
+    weak.stuck = true;
+    const began = Date.now();
+    await page.goto(weak.url);
+    await page.getByRole("button", { name: "Scan hand" }).waitFor();
+    expect("opens though the network never answers", Date.now() - began < 10000, true);
+  },
+  async photosLetGo() {
+    const page = await open(plain.url, {}, () => {
+      window.held = new Set();
+      const make = URL.createObjectURL, drop = URL.revokeObjectURL;
+      URL.createObjectURL = (what) => { const url = make.call(URL, what); window.held.add(url); return url; };
+      URL.revokeObjectURL = (url) => { window.held.delete(url); drop.call(URL, url); };
+    });
+    for (let hand = 0; hand < 3; hand++) {
+      await page.getByRole("button", { name: "Simple" }).tap();
+      await page.getByRole("button", { name: "Score", exact: true }).tap();
+      await page.getByRole("button", { name: "Clear", exact: true }).tap();
+      await page.getByRole("button", { name: "Undo clear" }).waitFor();
+    }
+    await page.waitForTimeout(500);
+    expect("only the photo that can come back is held", await page.evaluate(() => window.held.size), 1);
+    await page.getByRole("button", { name: "Undo clear" }).tap();
+    await page.waitForTimeout(500);
+    expect("it comes back whole", await page.evaluate(async () => {
+      const urls = [...window.held];
+      return [urls.length, (await (await fetch(urls[0])).blob()).size > 1000];
+    }), [1, true]);
   },
   async updates() {
     const page = await open(updating.url);

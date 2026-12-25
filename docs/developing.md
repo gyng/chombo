@@ -68,3 +68,7 @@ Flowers and animals are read by a second model, only downloaded under rules that
 ## Installed app
 
 `tools/offline.ts` writes the service worker at build time. Small files are kept on the first visit; the models, sounds and win effects once they have been used. An installed app fetches the riichi models by itself. A new version waits until somebody taps Update, unless the open page is already that version. `src/app/install.ts` has the page's side of it. Check with `tools/check-pwa.mjs` and `tools/check-offline.mjs`.
+
+## Looking for trouble
+
+`tools/check-monkey.mjs` taps at random under every ruleset, watching for errors, and audits the main screens for accessibility. Give it a number to repeat a run. `tools/shoot-tour.mjs` photographs every main screen.

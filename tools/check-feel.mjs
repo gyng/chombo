@@ -65,11 +65,17 @@ const checks = [
     const page = await open({ height: 664 });
     await page.getByRole("button", { name: "Called set" }).tap();
     await page.getByRole("button", { name: "Score", exact: true }).waitFor();
-    await page.locator("[data-hand] button").nth(3).tap();
-    await page.waitForTimeout(900);
-    const [likely, bar, tile] = await Promise.all([page.getByRole("group", { name: "Likely tiles" }), page.locator("footer"), page.locator("[data-hand] button").nth(3)].map((e) => e.boundingBox()));
-    expect("swap: likely tiles are clear of the bottom bar", likely.y + likely.height <= bar.y, true);
-    expect("swap: with the tapped tile still in view", tile.y >= 0, true);
+    await page.waitForTimeout(600);
+    for (const from of [0, 120, 240]) {
+      await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), from);
+      // Directly, as from the top it is partly under the bottom bar.
+      await page.locator("[data-hand] button").nth(3).evaluate((tile) => tile.click());
+      await page.waitForTimeout(900);
+      const [likely, bar, tile] = await Promise.all([page.getByRole("group", { name: "Likely tiles" }), page.locator("footer"), page.locator("[data-hand] button").nth(3)].map((e) => e.boundingBox()));
+      expect(`swap from ${from}: likely tiles are clear of the bottom bar`, likely.y + likely.height <= bar.y, true);
+      expect(`swap from ${from}: with the tapped tile still in view`, tile.y >= 0, true);
+      await page.locator("[data-hand] button").nth(3).click();
+    }
   },
   async () => {
     const page = await open({ reducedMotion: "reduce" });

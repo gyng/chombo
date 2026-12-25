@@ -53,6 +53,8 @@ const PICKER = ["1234056789m", "1234056789p", "1234056789s", "1234567z"].map(par
 /** Browsers only allow this on a secure page. Without it, the phone's own camera is used. */
 const canShowCamera = () => navigator.mediaDevices?.getUserMedia !== undefined;
 
+type Photos = Partial<Record<ScanTarget, Photo>>;
+
 const FLAGS = ["ippatsu", "lastTile", "afterKan", "robbedKan", "firstTurn"] as const;
 
 // Names depend on a setting. Taking it here, though unused, is how React Compiler knows to look them up again.
@@ -109,7 +111,7 @@ export function App() {
     localStorage.getItem(MODE_KEY) === "scholar" ? "scholar" : "assistant",
   );
 
-  const [photos, setPhotos] = useState<Partial<Record<ScanTarget, Photo>>>({});
+  const [photos, setPhotos] = useState<Photos>({});
   // What the photos offered for each tile. Typed tiles are not in it.
   const [reads, setReads] = useState<ReadonlyMap<Tile, FoundTile>>(new Map());
   /** Tiles from a photo that somebody has looked at. */
@@ -122,13 +124,16 @@ export function App() {
   /** A scan is not scored until somebody has looked it over. */
   const [reviewing, setReviewing] = useState(false);
   const latestScan = useRef(0);
+  /** Addresses of every photo still in memory. */
+  const pictures = useRef(new Set<string>());
   const [replayed, setReplayed] = useState<{ replay: Replay; seatWind: Wind } | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const phoneCamera = useRef<HTMLInputElement>(null);
   const busy = Object.values(photos).some((photo) => photo.state === "reading");
 
   // A tall photo can push the hand off a small screen, and it is there to be compared.
-  useEffect(() => { if (reviewing) showUp("[data-hand]"); }, [reviewing, reads]);
+  const scanned = photos.hand;
+  useEffect(() => { if (reviewing) showUp("[data-hand]"); }, [reviewing, scanned]);
 
   const [examples, setExamples] = useState(wantsExamples);
   const tryExample = async (picture: Promise<Blob>) => {
@@ -154,7 +159,7 @@ export function App() {
     const id = ++latestScan.current;
     const show = (photo: Photo) => setPhotos((current) => ({ ...current, [into]: photo }));
     const url = URL.createObjectURL(file);
-    if (photos[into]) URL.revokeObjectURL(photos[into].url);
+    pictures.current.add(url);
     const table = shot?.layout === "table";
     show({ url, state: "reading", table });
     const read = async () => {
@@ -193,7 +198,16 @@ export function App() {
   };
 
   /** What Clear wiped, until something new is entered. */
-  const [cleared, setCleared] = useState<(() => void) | null>(null);
+  const [cleared, setCleared] = useState<{ undo: () => void; photos: Photos } | null>(null);
+  // Photos are large, so let go of any that can no longer be shown. An evening has many hands.
+  useEffect(() => {
+    const kept = new Set([...Object.values(photos), ...Object.values(cleared?.photos ?? {})].map(({ url }) => url));
+    for (const url of pictures.current) {
+      if (kept.has(url)) continue;
+      URL.revokeObjectURL(url);
+      pictures.current.delete(url);
+    }
+  }, [photos, cleared]);
   const clear = () => {
     // Also makes a scan still running count for nothing.
     latestScan.current++;
@@ -213,9 +227,10 @@ export function App() {
   };
 
   const clearByHand = () => {
-    const restore = () => {
+    const shown: Photos = Object.fromEntries(Object.entries(photos).filter(([, photo]) => photo.state === "done"));
+    const undo = () => {
       dealt();
-      setPhotos(Object.fromEntries(Object.entries(photos).filter(([, photo]) => photo.state === "done")));
+      setPhotos(shown);
       setReplayed(replayed);
       setReads(reads);
       setChecked(checked);
@@ -229,7 +244,7 @@ export function App() {
     };
     swept(document.querySelectorAll("[data-loose] [data-tile]"));
     clear();
-    setCleared(() => restore);
+    setCleared({ undo, photos: shown });
   };
 
   const changeRules = (id: RulesetId) => {
@@ -475,7 +490,7 @@ export function App() {
     const wanted = openedFor();
     if (wanted === "scan" && canShowCamera() && rules !== "american") setCameraOpen(true);
     if (wanted === "guide") setGuideOpen(true);
-    if (wanted === "shared") void sharedPhoto().then((photo) => { if (photo) void takePhoto(photo, "hand"); });
+    if (wanted === "shared" && rules !== "american") void sharedPhoto().then((photo) => { if (photo) void takePhoto(photo, "hand"); });
   });
   useEffect(() => opened(), []);
 
@@ -815,7 +830,7 @@ export function App() {
         </div>
         <span className={s.actions}>
           {asks && !hidden && crowded === null && !discards && <Button look="primary" onClick={() => showUp("[data-players]")}>Choose</Button>}
-          {blank && cleared ? <Button onClick={cleared}>Undo clear</Button> : <Button disabled={blank} onClick={clearByHand}>Clear</Button>}
+          {blank && cleared ? <Button onClick={cleared.undo}>Undo clear</Button> : <Button disabled={blank} onClick={clearByHand}>Clear</Button>}
           {left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>Score</Button>}
           {game === null && !hidden && (outcome?.ok || (result?.ok && left === 0)) && <Button look="primary" onClick={announce}>Show win</Button>}
           {canRecord && (

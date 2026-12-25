@@ -5,19 +5,22 @@ import type { Plugin } from "vite";
 const worker = (SMALL: readonly string[], ALL: readonly string[]) => {
   const scope = self as unknown as {
     skipWaiting(): Promise<void>;
-    clients: { claim(): Promise<void> };
+    clients: { claim(): Promise<void>; matchAll(which: object): Promise<readonly unknown[]> };
     addEventListener(name: string, listener: (event: never) => void): void;
     registration: { scope: string };
   };
   const base = scope.registration.scope;
   const cache = () => caches.open("chombo");
   scope.addEventListener("install", (event: { waitUntil(work: Promise<unknown>): void }) => {
-    event.waitUntil(cache().then((kept) => kept.addAll(SMALL.map((path) => base + path))));
+    event.waitUntil(cache().then((kept) => kept.addAll(SMALL.map((path) =>
+      // The browser may still hold an old page, which would ask for files that are gone.
+      new Request(base + path, { cache: path.startsWith("assets/") ? "default" : "no-cache" })))));
   });
-  // Only once every page of the last version is closed, as they may still want its files.
   scope.addEventListener("activate", (event: { waitUntil(work: Promise<unknown>): void }) => {
     event.waitUntil(cache().then(async (kept) => {
-      for (const { url } of await kept.keys()) {
+      // Another page may be open on the last version and still want its files. They go next time.
+      const open = await scope.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (open.length < 2) for (const { url } of await kept.keys()) {
         const path = url.slice(base.length);
         if (path.startsWith("assets/") && !ALL.includes(path)) await kept.delete(url);
       }
@@ -45,7 +48,9 @@ const worker = (SMALL: readonly string[], ALL: readonly string[]) => {
     }
     if (request.method !== "GET" || !request.url.startsWith(base)) return;
     const path = request.url.slice(base.length);
-    const key = request.mode === "navigate" ? base : request.url;
+    // A shortcut opens the page too, but a picture opened by itself is not the page.
+    const isPage = request.mode === "navigate" && (path === "" || path.startsWith("?") || path.startsWith("index.html"));
+    const key = isPage ? base : request.url;
     const fetched = async () => {
       const reply = await fetch(request);
       if (reply.status === 200) {
@@ -59,9 +64,13 @@ const worker = (SMALL: readonly string[], ALL: readonly string[]) => {
       return reply;
     };
     const known = () => caches.match(key);
-    if (request.mode === "navigate") {
-      // The page itself fresh if at all possible, so an update shows at once.
-      event.respondWith(fetched().catch(async (error) => { const old = await known(); if (old) return old; throw error; }));
+    if (isPage) {
+      // Fresh if at all possible, so an update shows at once. But nobody should wait for a signal that is barely there.
+      const fresh = fetched();
+      event.waitUntil(fresh.catch(() => null));
+      const late = new Promise<undefined>((give) => setTimeout(give, 2500));
+      event.respondWith(Promise.race([fresh.catch(() => undefined), late]).then(async (reply) =>
+        (reply?.ok ? reply : undefined) ?? (await known()) ?? fresh));
     } else if (path.startsWith("assets/") || path.includes("?v=")) {
       // Never changes under the same name.
       event.respondWith(known().then((old) => old ?? fetched()));

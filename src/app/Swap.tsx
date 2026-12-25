@@ -69,7 +69,12 @@ export const Swap = ({ tile, guesses, doubt, picker, onPick, actions }: SwapProp
   // It may open behind the bottom bar.
   useLayoutEffect(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    panel.current!.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+    const row = document.querySelector("[data-loose][aria-expanded=true]") ?? panel.current!;
+    const free = document.querySelector("footer")!.getBoundingClientRect().top - 12;
+    const above = row.getBoundingClientRect().top - 12;
+    // As much of the panel as fits, but never so far that the tapped tile leaves the top.
+    const by = above < 0 ? above : Math.min(above, Math.max(0, panel.current!.getBoundingClientRect().bottom - free));
+    scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
   }, [tile]);
   return (
     <div ref={panel} className={s.swap} role="group" aria-label={`Swap ${spokenName(tile)}`}>
