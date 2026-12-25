@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import type { Draft } from "../hand/draft";
 import { inOrder, meldsIn } from "./arrange";
 import { centerOf } from "./geometry";
@@ -80,12 +81,12 @@ export function countTiles(quads: readonly Quad[], width: number, height: number
   const sets = (full - own) / 3;
   const complete = own >= 2 && Number.isInteger(sets) && sets >= 0 && tiles.called >= sets * 3 && tiles.called <= sets * 4;
   const message =
-    own + tiles.called === 0 ? "Line the tiles up with the outlines. Leave empty any you don’t need."
-    : own > full ? `${own} tiles in the hand. It should be ${full} at most.`
-    : !complete ? `${own} in the hand${tiles.called > 0 ? `, ${tiles.called} in called sets` : ""}. Not a full hand yet.`
-    : tiles.winning !== 1 ? "Full hand. Put the winning tile on its own under Win."
-    : deal.dora && tiles.dora === 0 ? "Full hand. Add the dora indicator, or take the photo."
-    : "Full hand. Hold still.";
+    own + tiles.called === 0 ? t("Line the tiles up with the outlines. Leave empty any you don’t need.")
+    : own > full ? t("{own} tiles in the hand. It should be {full} at most.", { own, full })
+    : !complete ? tiles.called > 0 ? t("{own} in the hand, {called} in called sets. Not a full hand yet.", { own, called: tiles.called }) : t("{own} in the hand. Not a full hand yet.", { own })
+    : tiles.winning !== 1 ? t("Full hand. Put the winning tile on its own under Win.")
+    : deal.dora && tiles.dora === 0 ? t("Full hand. Add the dora indicator, or take the photo.")
+    : t("Full hand. Hold still.");
   return { tiles, complete: complete && tiles.winning === 1, message };
 }
 
@@ -125,12 +126,12 @@ export function readGuided(found: readonly FoundTile[], width: number, height: n
   const short = full - melds.length * 3 - concealed.length;
   const strays = inZone("flowers").length;
   const message =
-    concealed.length + melds.length === 0 ? "No hand found in the outlines. Try again, or tap the tiles in."
+    concealed.length + melds.length === 0 ? t("No hand found in the outlines. Try again, or tap the tiles in.")
     : unread > 0 ? "A called set could not be read. Add it below, or try again."
-    : strays > 0 ? `${strays === 1 ? "One tile" : `${strays} tiles`} among the flowers could not be read. Tap what you hold below.`
-    : short > 0 ? `The hand is ${short} ${short === 1 ? "tile" : "tiles"} short. Add below, or try again.`
-    : short < 0 ? `The hand has ${-short} too many. Fix it below, or try again.`
-    : winning.length === 1 ? "Check the hand, then set how it was won."
-    : "Check the hand and choose the winning tile.";
+    : strays > 0 ? t("{count} tiles among the flowers could not be read. Tap what you hold below.", { count: strays, one: "One tile among the flowers could not be read. Tap what you hold below." })
+    : short > 0 ? t("The hand is {count} tiles short. Add below, or try again.", { count: short, one: "The hand is 1 tile short. Add below, or try again." })
+    : short < 0 ? t("The hand has {count} too many. Fix it below, or try again.", { count: -short })
+    : winning.length === 1 ? t("Check the hand, then set how it was won.")
+    : t("Check the hand and choose the winning tile.");
   return { change, message, winnerClear: winning.length === 1 };
 }

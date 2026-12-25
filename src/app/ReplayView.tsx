@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useState } from "react";
 import type { Replay, Seat } from "../replay/replay";
 import type { Wind } from "../score/tiles";
@@ -19,22 +20,24 @@ export const ReplayView = ({ replay: { moves, orders, win, discarder }, seatWind
   const seatOf = (wind: number) => ((wind - seatWind + 4) % 4) as Seat;
   const last = moves[step - 1];
   const told = !last
-    ? "Start of the hand"
-    : `${windOf(last.seat)} discards ${last.tile ? spokenName(last.tile) : "a tile"}${last.riichi ? " and declares riichi" : ""}${
-        last.calledBy === undefined ? "" : `, called by ${windOf(last.calledBy)}`}`;
-  const ending = win === "tsumo" ? `${windOf(0)} wins by tsumo` : `${windOf(0)} wins from ${windOf(discarder!)}`;
+    ? t("Start of the hand")
+    : [
+      t(last.riichi ? "{who} discards {tile} and declares riichi" : "{who} discards {tile}", { who: windOf(last.seat), tile: last.tile ? spokenName(last.tile) : t("a tile") }),
+      ...(last.calledBy === undefined ? [] : [t("called by {who}", { who: windOf(last.calledBy) })]),
+    ].join(", ");
+  const ending = win === "tsumo" ? t("{who} wins by tsumo", { who: windOf(0) }) : t("{who} wins from {from}", { who: windOf(0), from: windOf(discarder!) });
   return (
-    <section aria-label="Replay">
-      <Title>Replay</Title>
+    <section aria-label={t("Replay")}>
+      <Title>{t("Replay")}</Title>
       <div className={s.scrub}>
-        <IconAction icon="left" aria-label="Previous discard" disabled={step === 0} onClick={() => setStep(step - 1)} />
-        <Slider label="Discard" text={told} max={moves.length} value={step} onChange={setStep} />
+        <IconAction icon="left" aria-label={t("Previous discard")} disabled={step === 0} onClick={() => setStep(step - 1)} />
+        <Slider label={t("Discard")} text={told} max={moves.length} value={step} onChange={setStep} />
         <IconAction
-          icon="right" aria-label="Next discard" disabled={step === moves.length} onClick={() => setStep(step + 1)}
+          icon="right" aria-label={t("Next discard")} disabled={step === moves.length} onClick={() => setStep(step + 1)}
         />
       </div>
       <p>{told}</p>
-      <Muted>{step === moves.length ? ending : `${step} of ${moves.length}`}</Muted>
+      <Muted>{step === moves.length ? ending : t("{step} of {all}", { step, all: moves.length })}</Muted>
       <div className={s.ponds}>
         {[0, 1, 2, 3].map((wind) => (
           <div key={wind}>
@@ -53,7 +56,7 @@ export const ReplayView = ({ replay: { moves, orders, win, discarder }, seatWind
       </div>
       {orders > 1 && (
         <Muted>
-          The calls could have come at different points, so this is one possible order. Each player’s own discards are exact.
+          {t("The calls could have come at different points, so this is one possible order. Each player’s own discards are exact.")}
         </Muted>
       )}
     </section>

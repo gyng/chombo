@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useState } from "react";
 import { Button, Muted, Row } from "../ui";
 import s from "./board.module.css";
@@ -33,7 +34,7 @@ export const Points = ({ names, points, chosen, onChoose, onChange, onRename, no
         {names.map((name, player) => (
           <li key={player} data-chosen={player === chosen}>
             {onRename
-              ? <input className={s.name} value={name} maxLength={16} aria-label={`Name of player ${player + 1}`} onChange={(event) => onRename(player, event.target.value)} />
+              ? <input className={s.name} value={name} maxLength={16} aria-label={t("Name of player {number}", { number: player + 1 })} onChange={(event) => onRename(player, event.target.value)} />
               : <span className={s.name}>{name}</span>}
             <Button look={player === chosen ? "primary" : "plain"} aria-pressed={player === chosen} onClick={() => { setTyped(null); onChoose(player); }}>
               {formatPoints(points[player]!)}
@@ -42,19 +43,19 @@ export const Points = ({ names, points, chosen, onChoose, onChange, onRename, no
           </li>
         ))}
       </ol>
-      <div className={s.steps} role="group" aria-label="Change points">
+      <div className={s.steps} role="group" aria-label={t("Change points")}>
         {STEPS.map((step) => (
           <Button key={step} onClick={() => { setTyped(null); set(points[chosen]! + step); }}>
             {step < 0 ? "−" : "+"}{formatPoints(Math.abs(step))}
           </Button>
         ))}
       </div>
-      <Row label={`${names[chosen]} has`}>
+      <Row label={t("{who} has", { who: names[chosen]! })}>
         <span className={s.type}>
           {/* A phone's number keys have no minus. */}
-          <Button aria-label="Above or below zero" onClick={() => { setTyped(null); set(0 - points[chosen]!); }}>±</Button>
+          <Button aria-label={t("Above or below zero")} onClick={() => { setTyped(null); set(0 - points[chosen]!); }}>±</Button>
           <input
-            aria-label="Points" inputMode="numeric" enterKeyHint="done" value={typed ?? formatPoints(points[chosen]!)}
+            aria-label={t("Points")} inputMode="numeric" enterKeyHint="done" value={typed ?? formatPoints(points[chosen]!)}
             onFocus={(event) => event.target.select()}
             onChange={(event) => {
               const text = event.target.value, digits = text.replace(/\D/g, "").slice(0, 7);
@@ -67,7 +68,7 @@ export const Points = ({ names, points, chosen, onChoose, onChange, onRename, no
         </span>
       </Row>
       <p className={s.total} data-off={off !== 0} role="status">
-        Adds up to {formatPoints(total)}{off !== 0 && `, ${formatPoints(Math.abs(off))} too ${off > 0 ? "many" : "few"}`}
+        {off === 0 ? t("Adds up to {total}", { total: formatPoints(total) }) : off > 0 ? t("Adds up to {total}, {off} too many", { total: formatPoints(total), off: formatPoints(off) }) : t("Adds up to {total}, {off} too few", { total: formatPoints(total), off: formatPoints(-off) })}
       </p>
     </>
   );

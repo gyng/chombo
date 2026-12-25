@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { speakers, unlockSound } from "../sound/sound";
 import { Button, Choice, Icon, Row, Sheet, Stepper } from "../ui";
@@ -71,10 +72,10 @@ export const Clock = () => {
   return (
     <Button
       className={s.clock} data-late={left <= 300_000} data-up={left === 0} look={left === 0 ? "primary" : "plain"}
-      aria-label={left === 0 ? "Time’s up. Reset the timer" : `${ends === null ? "Start" : "Pause"} the timer, ${clock(left)} left`}
+      aria-label={left === 0 ? t("Time’s up. Reset the timer") : t(ends === null ? "Start the timer, {left} left" : "Pause the timer, {left} left", { left: clock(left) })}
       onClick={() => startOrStop(now)}
     >
-      {left === 0 ? "Time’s up" : <><Icon name={ends === null ? "play" : "pause"} />{clock(left)}</>}
+      {left === 0 ? t("Time’s up") : <><Icon name={ends === null ? "play" : "pause"} />{clock(left)}</>}
     </Button>
   );
 };
@@ -91,16 +92,16 @@ export const TimerSheet = ({ onClose }: { readonly onClose: () => void }) => {
   if (!now) return null;
   const setMinutes = (minutes: number) => timer.set(full(minutes));
   return (
-    <Sheet title="Timer" onClose={onClose}>
+    <Sheet title={t("Timer")} onClose={onClose}>
       <Choice
-        label="Length in minutes" fill value={LENGTHS.includes(String(now.minutes)) ? String(now.minutes) : ""}
-        options={LENGTHS.map((length) => [length, `${length} min`] as const)} onChange={(length) => setMinutes(Number(length))}
+        label={t("Length in minutes")} fill value={LENGTHS.includes(String(now.minutes)) ? String(now.minutes) : ""}
+        options={LENGTHS.map((length) => [length, t("{minutes} min", { minutes: length })] as const)} onChange={(length) => setMinutes(Number(length))}
       />
-      <Row label="Minutes"><Stepper label="minutes" from={1} to={300} value={now.minutes} onChange={setMinutes} /></Row>
-      <Row label="Time left"><Clock /></Row>
+      <Row label={t("Minutes")}><Stepper label={t("minutes")} from={1} to={300} value={now.minutes} onChange={setMinutes} /></Row>
+      <Row label={t("Time left")}><Clock /></Row>
       <div className={s.pair}>
-        <Button onClick={() => { timer.set(null); onClose(); }}>Turn off</Button>
-        <Button onClick={() => setMinutes(now.minutes)}>Reset</Button>
+        <Button onClick={() => { timer.set(null); onClose(); }}>{t("Turn off")}</Button>
+        <Button onClick={() => setMinutes(now.minutes)}>{t("Reset")}</Button>
       </div>
     </Sheet>
   );

@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import type { Point, Quad } from "./geometry";
 import type { Area, FoundTile } from "./recognize";
 import type { Ask } from "./worker";
@@ -22,7 +23,7 @@ function start(): Worker {
   started.onerror = (event) => {
     // It never started, or died. Let the next photo try afresh.
     worker = null;
-    for (const { fail } of waiting.values()) fail(new Error(event.message || "The reader stopped."));
+    for (const { fail } of waiting.values()) fail(new Error(event.message || t("The reader stopped.")));
     waiting.clear();
   };
   return started;

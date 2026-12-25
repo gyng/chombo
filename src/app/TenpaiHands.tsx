@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { Picker } from "./Picker";
 import { useRef, useState } from "react";
 import type { Player } from "../game/game";
@@ -40,29 +41,29 @@ export const TenpaiHandsSheet = ({ players, hands, rows, read, onChange, onClose
     if (found) set(found.slice(0, FULL));
   };
   return (
-    <Sheet title="Tenpai hands" onClose={onClose}>
+    <Sheet title={t("Tenpai hands")} onClose={onClose}>
       {players.length > 1 && (
         <Choice
-          label="Player" fill value={String(chosen)} options={players.map(({ player, name }) => [String(player), name] as const)}
+          label={t("Player")} fill value={String(chosen)} options={players.map(({ player, name }) => [String(player), name] as const)}
           onChange={(player) => { setChosen(Number(player) as Player); setPhoto(null); }}
         />
       )}
       <div className={s.shown} data-shown>
-        {tiles.map((tile) => <LooseTile key={keyOf(tile)} tile={tile} note="remove" onClick={() => set(tiles.filter((other) => other !== tile))} />)}
+        {tiles.map((tile) => <LooseTile key={keyOf(tile)} tile={tile} note={t("remove")} onClick={() => set(tiles.filter((other) => other !== tile))} />)}
       </div>
       <div className={s.waits} role="status">
-        {photo === "reading" ? <Muted>Reading the photo…</Muted>
-          : photo === "failed" ? <Muted>No hand found in that photo. Try again, or tap in the tiles.</Muted>
-          : waits === null ? <Muted>Add their tiles, leaving out called sets.</Muted>
-          : waits.length === 0 ? <Muted>These tiles are not tenpai, so they won’t be shown.</Muted>
-          : <><span>Waiting on</span>{waits.map((kind) => <span key={kind} role="img" aria-label={spokenName({ kind, red: false })}><TileFace tile={{ kind, red: false }} /></span>)}</>}
+        {photo === "reading" ? <Muted>{t("Reading the photo…")}</Muted>
+          : photo === "failed" ? <Muted>{t("No hand found in that photo. Try again, or tap in the tiles.")}</Muted>
+          : waits === null ? <Muted>{t("Add their tiles, leaving out called sets.")}</Muted>
+          : waits.length === 0 ? <Muted>{t("These tiles are not tenpai, so they won’t be shown.")}</Muted>
+          : <><span>{t("Waiting on")}</span>{waits.map((kind) => <span key={kind} role="img" aria-label={spokenName({ kind, red: false })}><TileFace tile={{ kind, red: false }} /></span>)}</>}
       </div>
       <Picker rows={rows} full={blocked.map(tileName).join(" ")} onPick={(tile, from) => { pickedUp(from); set([...tiles, { ...tile }]); }} />
       <div className={s.shownActions}>
-        <Button disabled={photo === "reading"} onClick={() => input.current!.click()}>Scan their hand</Button>
+        <Button disabled={photo === "reading"} onClick={() => input.current!.click()}>{t("Scan their hand")}</Button>
       </div>
       <input
-        ref={input} type="file" accept="image/*" capture="environment" hidden aria-label="Photo of the hand"
+        ref={input} type="file" accept="image/*" capture="environment" hidden aria-label={t("Photo of the hand")}
         onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void scan(file); }}
       />
     </Sheet>

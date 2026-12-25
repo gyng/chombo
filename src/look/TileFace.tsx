@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useLayoutEffect, useRef } from "react";
 import type { ComponentProps } from "react";
 import { rankOf, suitOf, tileName } from "../score/tiles";
@@ -8,12 +9,13 @@ import { artOf } from "./tile-styles";
 import { WINDS } from "./words";
 import s from "./tiles.module.css";
 
-const HONORS = [...WINDS, "White", "Green", "Red"];
+const HONORS = [...WINDS, t("White"), t("Green"), t("Red")];
 
+const suited = (kind: number) => t(["{rank} man", "{rank} pin", "{rank} sou"][suitOf(kind)]!, { rank: rankOf(kind) });
 export const spokenName = ({ kind, red }: Tile): string =>
   suitOf(kind) === 3
     ? HONORS[kind - 27]!
-    : `${red ? "Red " : ""}${rankOf(kind)} ${["man", "pin", "sou"][suitOf(kind)]}`;
+    : red ? t("Red {tile}", { tile: suited(kind) }) : suited(kind);
 
 /** Dragons get a second letter, because White and West start the same. */
 const MARKS = ["E", "S", "W", "N", "Wh", "Gr", "Rd"];

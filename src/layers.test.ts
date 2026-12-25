@@ -2,18 +2,19 @@ import { expect, it } from "vitest";
 
 /** What each folder may use. The rules of play know nothing of screens, and nothing below the app knows of the app. */
 const MAY_USE: Record<string, readonly string[]> = {
+  i18n: [],
   score: [],
   rulesets: ["score"],
   game: ["score"],
   replay: ["score"],
   hand: ["score", "rulesets"],
-  scan: ["score", "replay", "hand"],
-  ui: [],
-  sound: ["score", "ui"],
-  look: ["score", "rulesets", "sound", "ui"],
-  dragon: ["look"],
-  callout: ["score", "rulesets", "game", "ui", "sound", "look", "dragon"],
-  app: ["score", "rulesets", "game", "replay", "hand", "scan", "ui", "sound", "look", "dragon", "callout"],
+  scan: ["i18n", "score", "replay", "hand"],
+  ui: ["i18n"],
+  sound: ["i18n", "score", "ui"],
+  look: ["i18n", "score", "rulesets", "sound", "ui"],
+  dragon: ["i18n", "look"],
+  callout: ["i18n", "score", "rulesets", "game", "ui", "sound", "look", "dragon"],
+  app: ["i18n", "score", "rulesets", "game", "replay", "hand", "scan", "ui", "sound", "look", "dragon", "callout"],
 };
 
 const sources = import.meta.glob<string>(["./*/**/*.{ts,tsx,js}", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });

@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useRef } from "react";
 import type { RefObject } from "react";
 import type { Level } from "../scan/arrange";
@@ -66,8 +67,8 @@ export const PhotoButton = ({
 };
 
 const message = (photo: Photo): string => {
-  if (photo.state === "reading") return "Reading tiles…";
-  if (photo.state !== "done") return "The photo could not be read. Try again, or tap the tiles in.";
+  if (photo.state === "reading") return t("Reading tiles…");
+  if (photo.state !== "done") return t("The photo could not be read. Try again, or tap the tiles in.");
   return photo.message;
 };
 
@@ -111,7 +112,7 @@ export const PhotoView = ({ photo, outcomeOf, onTap, room = false }: PhotoViewPr
     {/* Narrower on a low screen, so the hand below it stays in view. */}
     <div style={{ aspectRatio: frame, maxWidth: `${40 * frame}dvh` }} data-reading={photo.state === "reading"}>
     {photo.state === "done" && view ? (
-        <svg viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label="Your photo">
+        <svg viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label={t("Your photo")}>
           <image href={photo.url} width={photo.width} height={photo.height} />
           {photo.found.map((found, index) => (
             <polygon
@@ -122,11 +123,11 @@ export const PhotoView = ({ photo, outcomeOf, onTap, room = false }: PhotoViewPr
             />
           ))}
         </svg>
-    ) : photo.url && <img src={photo.url} alt="Your photo" />}
+    ) : photo.url && <img src={photo.url} alt={t("Your photo")} />}
     </div>
     <Muted role="status">
       {message(photo)}
-      {outcomes.includes("unused") && ` Dimmed tiles were left out.${room ? " Tap one to add it." : ""}`}
+      {outcomes.includes("unused") && ` ${t("Dimmed tiles were left out.")}${room ? ` ${t("Tap one to add it.")}` : ""}`}
     </Muted>
   </div>
   );

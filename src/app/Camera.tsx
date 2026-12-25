@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { areaOf, countTiles, zonesFor } from "../scan/guide";
@@ -12,7 +13,7 @@ import s from "./app.module.css";
 import { windName } from "../look/names";
 
 const LABELS = {
-  dora: "Dora", ura: "Ura dora", hand: "Hand", winning: "Win", called: "Called sets", discards: "Discards", flowers: "Flowers",
+  dora: t("Dora"), ura: t("Ura dora"), hand: t("Hand"), winning: t("Win"), called: t("Called sets"), discards: t("Discards"), flowers: t("Flowers"),
 };
 
 /** What the outlines were for, and with a whole table, where the winner sat. */
@@ -72,13 +73,13 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
         if (video.current) video.current.srcObject = opened;
         track.current = opened.getVideoTracks()[0] ?? null;
         // The phone can take the camera away, for a call or when it locks. Closing it here does not count.
-        track.current?.addEventListener("ended", () => setProblem("The camera stopped."));
+        track.current?.addEventListener("ended", () => setProblem(t("The camera stopped.")));
         const can = track.current?.getCapabilities?.() as { torch?: boolean } | undefined;
         if (can?.torch) setLight(false);
       })
       .catch((error: unknown) => {
         const refused = error instanceof DOMException && error.name === "NotAllowedError";
-        setProblem(refused ? "The browser is not allowed to use the camera." : "The camera could not be opened.");
+        setProblem(refused ? t("The browser is not allowed to use the camera.") : t("The camera could not be opened."));
       });
     return () => {
       closed = true;
@@ -102,7 +103,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
     canvas.getContext("2d")!.drawImage(video.current!, 0, 0);
     canvas.toBlob((photo) => {
       if (photo) onPhoto(photo, { layout, seatWind });
-      else setProblem("The photo could not be saved.");
+      else setProblem(t("The photo could not be saved."));
     }, "image/jpeg", 0.95);
   };
 
@@ -157,7 +158,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
   // Labels as tall as the hand outline allows, whatever the shape of the others.
   const text = zones.find((zone) => zone.name === "hand")?.height ?? 0;
   return (
-    <FullScreen title="Scan hand" onClose={onClose}>
+    <FullScreen title={t("Scan hand")} onClose={onClose}>
       <div className={s.camera}>
       <div className={s.viewfinder}>
         <video ref={video} autoPlay playsInline muted onLoadedMetadata={measure} onResize={measure} />
@@ -183,7 +184,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
         {problem && (
           <div className={s.problem} role="alert">
             <p>{problem}</p>
-            <Button look="primary" onClick={onFallBack}>Use phone camera</Button>
+            <Button look="primary" onClick={onFallBack}>{t("Use phone camera")}</Button>
           </div>
         )}
       </div>
@@ -192,15 +193,15 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
           {/* A whole table is read as a riichi game. */}
           {deal.dora && (
             <Choice
-              label="Photo of"
+              label={t("Photo of")}
               value={layout}
               onChange={setLayout}
-              options={[["hand", "Hand"], ["table", "Whole table"]]}
+              options={[["hand", t("Hand")], ["table", t("Whole table")]]}
             />
           )}
           {layout === "table" && (
             <Choice
-              label="Winner’s seat"
+              label={t("Winner’s seat")}
               value={String(seatWind)}
               onChange={(wind) => setSeatWind(Number(wind) as Wind)}
               options={[0, 1, 2, 3].map((wind) => [String(wind), windName(wind)] as const)}
@@ -208,15 +209,15 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
           )}
           <Muted className={s.guide} role="status">
             {layout === "table"
-              ? "Pick the winner’s seat. Stand behind them, with the dora in the middle and sets to each player’s right."
-              : (auto ? count?.message : count?.message.replace(" Hold still.", " Take the photo.")) ?? "Line the tiles up with the outlines. Leave empty any you don’t need."}
+              ? t("Pick the winner’s seat. Stand behind them, with the dora in the middle and sets to each player’s right.")
+              : (auto ? count?.message : count?.message.replace(t(" Hold still."), t(" Take the photo."))) ?? t("Line the tiles up with the outlines. Leave empty any you don’t need.")}
           </Muted>
         </div>
       )}
       <div className={s.shutter}>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={onClose}>{t("Cancel")}</Button>
         <button
-          type="button" aria-label="Take photo" disabled={size === null} data-holding={holding}
+          type="button" aria-label={t("Take photo")} disabled={size === null} data-holding={holding}
           style={{ "--hold": `${HOLD}ms` } as CSSProperties} onClick={capture}
         />
         <span className={s.cameraExtras}>
@@ -228,7 +229,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
                   .then(() => setLight(!light), () => setLight(null));
               }}
             >
-              Light
+              {t("Light")}
             </Button>
           )}
           {layout === "hand" && !problem && (
@@ -236,7 +237,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
               look={auto ? "primary" : "plain"} aria-pressed={auto}
               onClick={() => { localStorage.setItem(AUTO_KEY, auto ? "off" : "on"); setAuto(!auto); }}
             >
-              Auto
+              {t("Auto")}
             </Button>
           )}
         </span>

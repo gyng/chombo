@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useEffect } from "react";
 import { clack } from "../look/feel";
 import { TileFace, spokenName } from "../look/TileFace";
@@ -21,7 +22,7 @@ export const WonHand = ({ hand, still }: { readonly hand: Hand; /** Part of a li
   return (
     <div
       className={s.hand} data-inline={still} role="img"
-      aria-label={`${rest.map(spokenName).join(", ")}, won on ${spokenName(winningTile)}${melds.map(({ tiles }) => `, called ${tiles.map(spokenName).join(" ")}`).join("")}`}
+      aria-label={[t("{tiles}, won on {tile}", { tiles: rest.map(spokenName).join(", "), tile: spokenName(winningTile) }), ...melds.map(({ tiles }) => t("called {tiles}", { tiles: tiles.map(spokenName).join(" ") }))].join(", ")}
     >
       {groups.map((tiles, group) => (
         <span key={group} className={s.set} data-wins={tiles === null} style={{ flexGrow: tiles?.length ?? 1 }}>

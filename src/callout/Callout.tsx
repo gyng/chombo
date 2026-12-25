@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { Mute } from "../sound/Mute";
 import { useEffect, useRef, useState } from "react";
 import { useClosable } from "./useClosable";
@@ -135,7 +136,7 @@ export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) =
   const closable = useClosable(done);
   const tap = () => { if (closable) onClose(); else if (!done) skip.current(); };
   return (
-    <FullScreen title={`${show.limit ? plainName(show.limit.name) : "Win"}, ${formatPoints(show.points)} points`} onClose={onClose}>
+    <FullScreen title={t("{what}, {points} points", { what: show.limit ? plainName(show.limit.name) : t("Win"), points: formatPoints(show.points) })} onClose={onClose}>
       <div className={s.stage} data-tier={show.tier} data-style={show.style} data-part={part} data-story={STORIES.has(show.style)} style={{ "--tier": show.tier }} onClick={tap}>
         {show.style === "dragon" ? <div ref={host} className={s.dragon} aria-hidden="true" /> : <canvas ref={canvas} aria-hidden="true" />}
         {plain && <p className={s.word}>{done ? show.limit?.letters ?? show.call.letters : show.call.letters}</p>}
@@ -161,7 +162,7 @@ export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) =
         <div className={s.action}>
           {/* The whole screen can be tapped too. This is for keyboards and screen readers. */}
           <Button look="primary" aria-disabled={done && !closable} onClick={(event) => { event.stopPropagation(); tap(); }}>
-            {done ? "Done" : "Skip"}
+            {done ? t("Done") : t("Skip")}
           </Button>
         </div>
       </div>

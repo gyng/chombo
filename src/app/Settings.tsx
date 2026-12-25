@@ -1,3 +1,4 @@
+import { changeLanguage, language, languageName, LANGUAGES, t } from "../i18n/i18n";
 import { useState } from "react";
 import { STYLES } from "../callout/show";
 import type { Size, StyleName } from "../callout/show";
@@ -6,16 +7,15 @@ import type { Voice } from "../sound/sound";
 import { Button, Muted, OutLink, Pick, Row, Sheet, Switch } from "../ui";
 import { NOTES } from "./install";
 import { parseTiles } from "../score/tiles";
-import { RULESETS } from "../rulesets";
 import type { RulesetId } from "../rulesets";
-import { changeLook, doraName, NAMES, TITLES, useLook, yakuName, amount } from "../look/names";
+import { RULESET_NAMES, changeLook, doraName, NAMES, TITLES, useLook, yakuName, amount } from "../look/names";
 import { TILE_STYLES } from "../look/tile-styles";
 import { savedFeel, saveFeel } from "../look/feel";
 import { Named } from "../look/Named";
 import { TileFace } from "../look/TileFace";
 import { useTheme } from "./Themes";
 import { themeName } from "../ui/themes";
-import t from "./themes.module.css";
+import th from "./themes.module.css";
 import s from "./app.module.css";
 
 interface SettingsProps {
@@ -44,61 +44,66 @@ export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, vo
   const theme = useTheme();
   const [feel, setFeel] = useState(savedFeel);
   return (
-    <Sheet title="Settings" onClose={onClose}>
-      <Row label="Theme">
-        <Button onClick={onThemes}><i className={t.swatch} />{themeName(theme)}</Button>
+    <Sheet title={t("Settings")} onClose={onClose}>
+      <Row label={t("Theme")}>
+        <Button onClick={onThemes}><i className={th.swatch} />{themeName(theme)}</Button>
       </Row>
-      <h3 className={s.part}>Scoring</h3>
+      <h3 className={s.part}>{t("Scoring")}</h3>
       {rules && (
-        <Row label="Rules">
-          <Pick label="Rules" value={rules} options={RULESETS} onChange={onRules} />
+        <Row label={t("Rules")}>
+          <Pick label={t("Rules")} value={rules} options={RULESET_NAMES} onChange={onRules} />
         </Row>
       )}
-      <Row label="Names">
-        <Pick label="Names" value={look.names} options={NAMES} onChange={(names) => changeLook({ names })} />
+      {LANGUAGES.length > 1 && (
+        <Row label={t("Language")}>
+          <Pick label={t("Language")} value={language} options={LANGUAGES.map((id) => [id, languageName(id)] as const)} onChange={(id) => void changeLanguage(id)} />
+        </Row>
+      )}
+      <Row label={t("Names")}>
+        <Pick label={t("Names")} value={look.names} options={NAMES} onChange={(names) => changeLook({ names })} />
       </Row>
       <Muted><Named name={yakuName("tanyao")} /> · <Named name={doraName("dora")} /> {amount(2, "han")}</Muted>
-      <h3 className={s.part}>Tiles</h3>
-      <div className={s.sample} role="group" aria-label="Example">
+      <h3 className={s.part}>{t("Tiles")}</h3>
+      <div className={s.sample} role="group" aria-label={t("Example")}>
         <span className={s.group} data-real>{SAMPLE.map((tile, index) => <TileFace key={index} tile={tile} />)}</span>
       </div>
-      <Row label="Tile style">
-        <Pick label="Tile style" value={look.tiles} options={TILE_STYLES} onChange={(tiles) => changeLook({ tiles })} />
+      <Row label={t("Tile style")}>
+        <Pick label={t("Tile style")} value={look.tiles} options={TILE_STYLES} onChange={(tiles) => changeLook({ tiles })} />
       </Row>
-      <Row label="3D tiles">
-        <Switch label="3D tiles" checked={look.solid} onChange={(solid) => changeLook({ solid })} />
+      <Row label={t("3D tiles")}>
+        <Switch label={t("3D tiles")} checked={look.solid} onChange={(solid) => changeLook({ solid })} />
       </Row>
-      <Row label="Numbers on tiles">
-        <Switch label="Numbers on tiles" checked={look.marks} onChange={(marks) => changeLook({ marks })} />
+      <Row label={t("Numbers on tiles")}>
+        <Switch label={t("Numbers on tiles")} checked={look.marks} onChange={(marks) => changeLook({ marks })} />
       </Row>
-      <h3 className={s.part}>Wins</h3>
-      <Row label="Win style">
-        <Pick label="Win style" value={style} options={STYLES} onChange={onStyle} />
+      <h3 className={s.part}>{t("Wins")}</h3>
+      <Row label={t("Win style")}>
+        <Pick label={t("Win style")} value={style} options={STYLES} onChange={onStyle} />
       </Row>
-      <Row label="Win voice">
-        <Pick label="Win voice" value={voice} options={VOICES} onChange={onVoice} />
+      <Row label={t("Win voice")}>
+        <Pick label={t("Win voice")} value={voice} options={VOICES} onChange={onVoice} />
       </Row>
-      <Row label="Preview">
+      <Row label={t("Preview")}>
         <span className={s.group}>
-          <Button onClick={() => onPreview("big")}>Big win</Button>
-          <Button onClick={() => onPreview("yakuman")}>Yakuman</Button>
+          <Button onClick={() => onPreview("big")}>{t("Big win")}</Button>
+          <Button onClick={() => onPreview("yakuman")}>{t("Yakuman")}</Button>
         </span>
       </Row>
-      <Row label="See them all">
-        <Button onClick={onGallery}>Win gallery</Button>
+      <Row label={t("See them all")}>
+        <Button onClick={onGallery}>{t("Win gallery")}</Button>
       </Row>
-      <h3 className={s.part}>App</h3>
-      <Row label="Tile clicks and buzzes">
-        <Switch label="Tile clicks and buzzes" checked={feel} onChange={(on) => { saveFeel(on); setFeel(on); }} />
+      <h3 className={s.part}>{t("App")}</h3>
+      <Row label={t("Tile clicks and buzzes")}>
+        <Switch label={t("Tile clicks and buzzes")} checked={feel} onChange={(on) => { saveFeel(on); setFeel(on); }} />
       </Row>
-      <Row label="Title pixels">
-        <Pick label="Title pixels" value={look.title} options={TITLES} onChange={(title) => changeLook({ title })} />
+      <Row label={t("Title pixels")}>
+        <Pick label={t("Title pixels")} value={look.title} options={TITLES} onChange={(title) => changeLook({ title })} />
       </Row>
-      <Row label="Dragon">
-        <Button onClick={onTame}>Look, colors and mood</Button>
+      <Row label={t("Dragon")}>
+        <Button onClick={onTame}>{t("Look, colors and mood")}</Button>
       </Row>
-      {onInstall && <Row label="Keep it on this phone"><Button onClick={onInstall}>Install app</Button></Row>}
-      <p className={s.outside}><OutLink href={NOTES}>What’s new</OutLink></p>
+      {onInstall && <Row label={t("Keep it on this phone")}><Button onClick={onInstall}>{t("Install app")}</Button></Row>}
+      <p className={s.outside}><OutLink href={NOTES}>{t("What’s new")}</OutLink></p>
     </Sheet>
   );
 };

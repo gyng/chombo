@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FROM, TO = ROOT / "data/noto", ROOT / "src/ui/fonts"
 ENGLISH = {chr(c) for c in [*range(0x20, 0x7F), *range(0xA0, 0x180)]} | set("‘’“”–—…•×−→←↑↓")
 
-text = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src").rglob("*") if p.suffix in (".ts", ".tsx", ".txt") and p.parent != TO)
+text = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src").rglob("*") if p.suffix in (".ts", ".tsx", ".txt", ".json") and p.parent != TO)
 used = {c for c in text if ord(c) > 0x7F}
 sections = dict(re.findall(r"^\[(\w+)\]\n(.*?)(?=^\[|\Z)", (ROOT / "src/look/regional-names.txt").read_text(encoding="utf-8"), re.S | re.M))
 chinese = lambda *names: {c for name in names for c in sections[name] if ord(c) > 0x2E7F}

@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import type { InferenceSession } from "onnxruntime-web";
 import type { Tile } from "../score/tiles";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
@@ -39,7 +40,7 @@ function bonusOf(at: number, confidence: number): Bonus {
     if (index < count) return { type, index, confidence };
     index -= count;
   }
-  throw new Error(`No tile ${at}`);
+  throw new Error(t("No tile {at}", { at }));
 }
 
 const rank = (likely: readonly number[]) =>

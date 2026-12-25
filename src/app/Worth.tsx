@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useEffect, useRef } from "react";
 import { basePoints, canBe } from "../score/points";
 import { TENHOU } from "../score/types";
@@ -34,10 +35,10 @@ export const Worth = ({ counted, win, onChange }: WorthProps) => {
     if (asksFu) next.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
   }, [asksFu]);
   return (
-    <section aria-label="Worth" className={s.worth}>
-      <Title>Han</Title>
-      <Muted>Count everything: riichi, dora and ura dora too.</Muted>
-      <div className={s.values} data-of="han" role="group" aria-label="Han">
+    <section aria-label={t("Worth")} className={s.worth}>
+      <Title>{t("Han")}</Title>
+      <Muted>{t("Count everything: riichi, dora and ura dora too.")}</Muted>
+      <div className={s.values} data-of="han" role="group" aria-label={t("Han")}>
         {HAN.map(([value, label]) => {
           const limit = value >= 5 ? basePoints(value, 30, TENHOU).limit : null;
           const fu = counted?.fu ?? null;
@@ -53,7 +54,7 @@ export const Worth = ({ counted, win, onChange }: WorthProps) => {
       </div>
       {asksFu && (
         <>
-          <Title>Fu</Title>
+          <Title>{t("Fu")}</Title>
           <div ref={next} className={s.values} data-of="fu" role="group" aria-label="Fu">
             {FU.map((fu) => (
               <Button

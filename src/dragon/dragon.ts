@@ -1,14 +1,15 @@
+import { t } from "../i18n/i18n";
 import type { TileStyle } from "../look/tile-styles";
-export const LOOKS = [["sprite", "Pixel art"], ["real", "Realistic"], ["vector", "Vector tube"], ["cockpit", "Black glass"], ["crt", "CRT"]] as const;
-export const COLORS = [["jade", "Jade"], ["crimson", "Crimson"], ["gold", "Gold"], ["neon", "Neon"], ["ocean", "Ocean"]] as const;
+export const LOOKS = [["sprite", t("Pixel art")], ["real", t("Realistic")], ["vector", t("Vector tube")], ["cockpit", t("Black glass")], ["crt", "CRT"]] as const;
+export const COLORS = [["jade", t("Jade")], ["crimson", t("Crimson")], ["gold", t("Gold")], ["neon", t("Neon")], ["ocean", t("Ocean")]] as const;
 /** The main button beside it. */
 export const ACCENTS: Record<(typeof COLORS)[number][0], readonly [color: string, text: string]> = {
   jade: ["#ffb03a", "#1c0f00"], crimson: ["#d81f35", "#fff"], gold: ["#f3b632", "#201400"], neon: ["#ff4fd4", "#22001a"], ocean: ["#36b3ff", "#001a2b"],
 };
-export const ENERGIES = [["still", "Still"], ["calm", "Calm"], ["lively", "Lively"], ["wild", "Wild"]] as const;
+export const ENERGIES = [["still", t("Still")], ["calm", t("Calm")], ["lively", t("Lively")], ["wild", t("Wild")]] as const;
 /** Things it can be told to do. */
 export const MOVES = [
-  ["fire", "Breathe fire"], ["snack", "Catch a tile"], ["scatter", "Scatter tiles"], ["loop", "Loop the loop"], ["whirl", "Whirl"], ["nap", "Nap"], ["grow", "New dragon"],
+  ["fire", t("Breathe fire")], ["snack", t("Catch a tile")], ["scatter", t("Scatter tiles")], ["loop", t("Loop the loop")], ["whirl", t("Whirl")], ["nap", t("Nap")], ["grow", t("New dragon")],
 ] as const;
 export type Move = (typeof MOVES)[number][0] | "pulse" | "strike";
 

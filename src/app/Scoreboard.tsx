@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { canRiichi, correct, PLAYERS, placeOf, seatWind, toggleRiichi } from "../game/game";
 import type { Game, Player, PlayedHand } from "../game/game";
@@ -66,7 +67,7 @@ const FixPoints = ({ game, names, player, onPlay, onClose }: FixProps & { readon
   const [chosen, setChosen] = useState<number>(player);
   return (
     <Sheet
-      title="Points"
+      title={t("Points")}
       onClose={() => {
         if (points.some((value, i) => value !== game.points[i])) onPlay(correct(game, { points: points as unknown as Game["points"] }));
         onClose();
@@ -75,7 +76,7 @@ const FixPoints = ({ game, names, player, onPlay, onClose }: FixProps & { readon
       <Points
         names={names} points={points} chosen={chosen} onChoose={setChosen} onChange={setPoints}
         expected={100_000 - game.sticks * 1000}
-        noteFor={(other) => (other === chosen ? "Gap" : signed(points[other]! - points[chosen]!) || "Level")}
+        noteFor={(other) => (other === chosen ? t("Gap") : signed(points[other]! - points[chosen]!) || t("Level"))}
       />
     </Sheet>
   );
@@ -88,22 +89,22 @@ const FixHand = ({ game, names, onPlay, onClose }: FixProps) => {
   const set = (change: Partial<typeof right>) => setRight({ ...right, ...change });
   return (
     <Sheet
-      title="This hand"
+      title={t("This hand")}
       onClose={() => {
         if (Object.entries(right).some(([key, value]) => game[key as keyof typeof right] !== value)) onPlay(correct(game, right));
         onClose();
       }}
     >
-      <Row label="Honba"><Stepper label="honba" value={right.honba} onChange={(honba) => set({ honba })} /></Row>
-      <Row label="Riichi sticks"><Stepper label="riichi sticks" value={right.sticks} onChange={(sticks) => set({ sticks })} /></Row>
-      <Row label="Round">
+      <Row label={t("Honba")}><Stepper label={t("honba")} value={right.honba} onChange={(honba) => set({ honba })} /></Row>
+      <Row label={t("Riichi sticks")}><Stepper label={t("riichi sticks")} value={right.sticks} onChange={(sticks) => set({ sticks })} /></Row>
+      <Row label={t("Round")}>
         <Choice
-          label="Round" fill value={String(right.roundWind)} options={PLAYERS.map((wind) => [String(wind), windName(wind)] as const)}
+          label={t("Round")} fill value={String(right.roundWind)} options={PLAYERS.map((wind) => [String(wind), windName(wind)] as const)}
           onChange={(wind) => set({ roundWind: Number(wind) as Game["roundWind"] })}
         />
       </Row>
-      <Row label="Dealer">
-        <span className={s.dealers} role="group" aria-label="Dealer">
+      <Row label={t("Dealer")}>
+        <span className={s.dealers} role="group" aria-label={t("Dealer")}>
           {PLAYERS.map((player) => (
             <Button key={player} look={right.dealer === player ? "primary" : "plain"} aria-pressed={right.dealer === player} onClick={() => set({ dealer: player })}>{names[player]}</Button>
           ))}
@@ -170,12 +171,12 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
   const noteFor = (player: Player): { text: string; strong?: boolean } => {
     if (game.over) return { text: PLACES[placeOf(game, player)]!, strong: true };
     if (asking.for === "win" && asking.earlier.length > 0) {
-      if (player === asking.winner || asking.earlier.includes(player)) return { text: "Ron", strong: true };
-      return { text: player === asking.source ? "Pays" : "" };
+      if (player === asking.winner || asking.earlier.includes(player)) return { text: t("Ron"), strong: true };
+      return { text: player === asking.source ? t("Pays") : "" };
     }
     if (asking.for === "win" && asking.winner !== null) {
-      if (player === asking.winner) return { text: asking.source === null ? "Won" : asking.source === player ? "Tsumo" : "Ron", strong: true };
-      return { text: player === asking.source ? "Pays" : asking.source === asking.winner ? "Pays" : "" };
+      if (player === asking.winner) return { text: asking.source === null ? t("Won") : asking.source === player ? t("Tsumo") : t("Ron"), strong: true };
+      return { text: player === asking.source ? t("Pays") : asking.source === asking.winner ? t("Pays") : "" };
     }
     // The stick lies here instead.
     const change = asking.for === "win" || game.riichi[player] ? 0 : game.change?.[player] ?? 0;
@@ -190,16 +191,16 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
           look={ready ? "primary" : "plain"} aria-pressed={ready} disabled={declared}
           onClick={() => asking.onChange(asking.ready.includes(player) ? asking.ready.filter((p) => p !== player) : [...asking.ready, player])}
         >
-          Tenpai
+          {t("Tenpai")}
         </Button>
       );
     }
     if (asking.for === "win" && asking.winner === null && (player === asking.source || asking.earlier.includes(player))) {
-      return <Button disabled>{player === asking.source ? "Threw it" : "Won"}</Button>;
+      return <Button disabled>{player === asking.source ? t("Threw it") : t("Won")}</Button>;
     }
-    if (asking.for === "win" && asking.winner === null) return <Button onClick={() => asking.onWinner(player)}>Won</Button>;
+    if (asking.for === "win" && asking.winner === null) return <Button onClick={() => asking.onWinner(player)}>{t("Won")}</Button>;
     if (asking.for === "win" && asking.source === null) {
-      return <Button look={player === asking.winner ? "primary" : "plain"} onClick={() => asking.onSource(player)}>{player === asking.winner ? "Drew it" : "Threw it"}</Button>;
+      return <Button look={player === asking.winner ? "primary" : "plain"} onClick={() => asking.onSource(player)}>{player === asking.winner ? t("Drew it") : t("Threw it")}</Button>;
     }
     return (
       <Button
@@ -209,14 +210,14 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
           onPlay(toggleRiichi(game, player));
         }}
       >
-        Riichi
+        {t("Riichi")}
       </Button>
     );
   };
   const hand = `${windName(game.roundWind)} ${game.dealer + 1}`;
 
   return (
-    <section ref={board} aria-label="Game" className={s.board} data-big={big}>
+    <section ref={board} aria-label={t("Game")} className={s.board} data-big={big}>
       <div className={s.seats} data-players>
         <ol>
           {PLAYERS.map((player) => {
@@ -226,11 +227,11 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
                 key={player} className={s.seat} data-player={player} data-dealer={seatWind(game, player) === 0}
                 data-won={best === player}
               >
-                {seatWind(game, player) === 0 && <span className={s.dealer}>Dealer</span>}
+                {seatWind(game, player) === 0 && <span className={s.dealer}>{t("Dealer")}</span>}
                 <p className={s.wind}><WindTile wind={seatWind(game, player)} />{windName(seatWind(game, player))}</p>
                 <input
                   value={names[player]}
-                  aria-label={`Name of player ${player + 1}`}
+                  aria-label={t("Name of player {number}", { number: player + 1 })}
                   maxLength={16}
                   onChange={(event) => rename(player, event.target.value)}
                 />
@@ -245,24 +246,24 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
         </ol>
         <button type="button" className={s.centre} data-middle aria-haspopup="dialog" disabled={game.over} onClick={() => setOpen("hand")}>
           {!game.over && <WindTile wind={game.roundWind} />}
-          <strong><span key={hand}>{game.over ? "Game over" : hand}</span></strong>
-          {!game.over && <span>{game.honba} honba</span>}
-          {!game.over && <span className={s.pot}><span className={s.stick} aria-hidden="true" />{game.sticks} {game.sticks === 1 ? "stick" : "sticks"}</span>}
+          <strong><span key={hand}>{game.over ? t("Game over") : hand}</span></strong>
+          {!game.over && <span>{t("{honba} honba", { honba: game.honba })}</span>}
+          {!game.over && <span className={s.pot}><span className={s.stick} aria-hidden="true" />{t("{count} sticks", { count: game.sticks, one: "{count} stick" })}</span>}
         </button>
         {big && <Clock />}
         <span className={s.options}>
           <Menu
             items={[
-              { label: "Undo", disabled: !canUndo, onSelect: onUndo },
-              { label: "Hands so far", disabled: hands.length === 0, onSelect: () => setOpen("hands") },
-              { label: "Timer", onSelect: () => setOpen("timer") },
-              ...(game.over ? [] : [{ label: "Aborted hand", onSelect: onAbort }]),
-              { label: "Save result", disabled: hands.length === 0, onSelect: onSave },
-              { label: "Past games", onSelect: onPast },
+              { label: t("Undo"), disabled: !canUndo, onSelect: onUndo },
+              { label: t("Hands so far"), disabled: hands.length === 0, onSelect: () => setOpen("hands") },
+              { label: t("Timer"), onSelect: () => setOpen("timer") },
+              ...(game.over ? [] : [{ label: t("Aborted hand"), onSelect: onAbort }]),
+              { label: t("Save result"), disabled: hands.length === 0, onSelect: onSave },
+              { label: t("Past games"), onSelect: onPast },
               { label: "End game", onSelect: onEnd },
             ]}
           >
-            <IconAction icon="more" aria-label="Game options" />
+            <IconAction icon="more" aria-label={t("Game options")} />
           </Menu>
         </span>
       </div>
@@ -270,30 +271,30 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
         <div className={s.ask}>
           <p>
             {asking.source === null ? names[asking.winner]
-              : asking.source === asking.winner ? `${names[asking.winner]} by tsumo`
-              : `${names[asking.winner]} from ${names[asking.source]}`}
+              : asking.source === asking.winner ? t("{who} by tsumo", { who: names[asking.winner]! })
+              : t("{who} from {from}", { who: names[asking.winner]!, from: names[asking.source]! })}
           </p>
           <span className={s.askButtons}>
-            <Button onClick={asking.onChange}>Change</Button>
-            {asking.onMore !== undefined && <Button disabled={asking.onMore === null} onClick={asking.onMore ?? undefined}>Add winner</Button>}
+            <Button onClick={asking.onChange}>{t("Change")}</Button>
+            {asking.onMore !== undefined && <Button disabled={asking.onMore === null} onClick={asking.onMore ?? undefined}>{t("Add winner")}</Button>}
           </span>
         </div>
       )}
       {/* Always there, so the table stays put from step to step. */}
       {big && (
         <div className={s.hint}>
-          {asking.for === "riichi" && hands.length === 0 && <Muted>Tap a name, the points or the middle to change them.</Muted>}
+          {asking.for === "riichi" && hands.length === 0 && <Muted>{t("Tap a name, the points or the middle to change them.")}</Muted>}
         </div>
       )}
       {open === "timer" && <TimerSheet onClose={close} />}
       {open === "hand" && <FixHand game={latest} names={names} onPlay={onPlay} onClose={close} />}
       {typeof open === "number" && <FixPoints game={latest} names={names} player={open} onPlay={onPlay} onClose={close} />}
       {open === "hands" && (
-        <Sheet title="Hands so far" onClose={close}>
+        <Sheet title={t("Hands so far")} onClose={close}>
           <Grid
-            label="Hands so far" columns={["", ...names]}
+            label={t("Hands so far")} columns={["", ...names]}
             rows={hands.map(({ roundWind, dealer, honba, change, corrected }) => [
-              corrected ? "Changed" : `${windName(roundWind)} ${dealer + 1}${honba ? `, ${honba} honba` : ""}`, ...change.map((value) => (value === 0 ? "–" : signed(value))),
+              corrected ? t("Changed") : `${windName(roundWind)} ${dealer + 1}${honba ? t(", {honba} honba", { honba }) : ""}`, ...change.map((value) => (value === 0 ? "–" : signed(value))),
             ])}
           />
         </Sheet>

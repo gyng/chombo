@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useLayoutEffect, useRef } from "react";
 import type { Level } from "../scan/arrange";
 import type { FoundTile } from "../scan/recognize";
@@ -39,9 +40,9 @@ export const Crop = ({ url, width, height, level, found: { quad } }: Source) => 
 };
 
 const reason = ({ why, tile, to }: Doubt): string =>
-  why === "tooMany" ? `There are more than four ${spokenName({ ...tile, red: false })}, so one is misread.`
-  : why === "misread" ? `As ${spokenName(to!)}, the hand would be complete.`
-  : "Hard to read. Tap what it is.";
+  why === "tooMany" ? t("There are more than four {tile}, so one is misread.", { tile: spokenName({ ...tile, red: false }) })
+  : why === "misread" ? t("As {tile}, the hand would be complete.", { tile: spokenName(to!) })
+  : t("Hard to read. Tap what it is.");
 
 interface SwapProps {
   readonly tile: Tile;
@@ -77,15 +78,15 @@ export const Swap = ({ tile, guesses, doubt, picker, onPick, actions }: SwapProp
     scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
   }, [tile]);
   return (
-    <div ref={panel} className={s.swap} role="group" aria-label={`Swap ${spokenName(tile)}`}>
-      <Muted>{doubt ? reason(doubt) : `Swap ${spokenName(tile)} for`}</Muted>
-      {likely.length > 0 && <div className={s.offered} role="group" aria-label="Likely tiles">{likely.map(choice)}</div>}
+    <div ref={panel} className={s.swap} role="group" aria-label={t("Swap {tile}", { tile: spokenName(tile) })}>
+      <Muted>{doubt ? reason(doubt) : t("Swap {tile} for", { tile: spokenName(tile) })}</Muted>
+      {likely.length > 0 && <div className={s.offered} role="group" aria-label={t("Likely tiles")}>{likely.map(choice)}</div>}
       {actions.length > 0 && (
         <div className={s.tileActions}>
           {actions.map(({ label, primary, onSelect }) => <Button key={label} look={primary ? "primary" : "plain"} onClick={onSelect}>{label}</Button>)}
         </div>
       )}
-      <div className={s.picker} role="group" aria-label="All tiles">{picker.map((tiles, row) => <div key={row}>{tiles.map(choice)}</div>)}</div>
+      <div className={s.picker} role="group" aria-label={t("All tiles")}>{picker.map((tiles, row) => <div key={row}>{tiles.map(choice)}</div>)}</div>
     </div>
   );
 };

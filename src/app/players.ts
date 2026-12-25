@@ -1,10 +1,11 @@
+import { t } from "../i18n/i18n";
 import { useSyncExternalStore } from "react";
 import { isPastGame } from "../game/results";
 import type { PastGame } from "../game/results";
 import { stored } from "./stored";
 
 const names = stored("chombo.names", (saved): readonly string[] =>
-  Array.isArray(saved) && saved.length === 4 ? saved.map(String) : ["Player 1", "Player 2", "Player 3", "Player 4"]);
+  Array.isArray(saved) && saved.length === 4 ? saved.map(String) : [t("Player 1"), t("Player 2"), t("Player 3"), t("Player 4")]);
 /** The four people at the table. */
 export const useNames = () => useSyncExternalStore(names.watch, names.get);
 export const namesNow = names.get;

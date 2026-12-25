@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import type { Tile } from "../score/tiles";
 import { Muted, Title } from "../ui";
 import s from "./app.module.css";
@@ -16,11 +17,11 @@ const Tiles = ({ tiles }: { readonly tiles: readonly Tile[] }) => (
 const Example = ({ example }: { readonly example: NonNullable<Entry["example"]> }) => {
   const { concealed, winningTile, melds } = handOf(example);
   const said = [
-    concealed.slice(0, -1).map(spokenName).join(", "), `won on ${spokenName(winningTile)}`,
-    ...melds.map(({ tiles }) => `set of ${tiles.map(spokenName).join(", ")}`),
+    concealed.slice(0, -1).map(spokenName).join(", "), t("won on {winningTile}", { winningTile: spokenName(winningTile) }),
+    ...melds.map(({ tiles }) => t("set of {tiles}", { tiles: tiles.map(spokenName).join(", ") })),
   ].join("; ");
   return (
-    <div className={s.example} role="img" aria-label={`Example: ${said}`}>
+    <div className={s.example} role="img" aria-label={t("Example: {said}", { said })}>
       <Tiles tiles={concealed.slice(0, -1)} />
       <Tiles tiles={[winningTile]} />
       {melds.map(({ tiles }, index) => <Tiles key={index} tiles={tiles} />)}
@@ -30,8 +31,8 @@ const Example = ({ example }: { readonly example: NonNullable<Entry["example"]> 
 
 function worth({ closed, open }: Entry): string {
   if (closed === undefined) return plainName(limitName("yakuman"));
-  if (open === null) return `${amount(closed, "han")}, closed only`;
-  return open === closed ? amount(closed, "han") : `${amount(closed, "han")}, open ${open}`;
+  if (open === null) return t("{amount}, closed only", { amount: amount(closed, "han") });
+  return open === closed ? amount(closed, "han") : t("{amount}, open {open}", { amount: amount(closed, "han"), open: open! });
 }
 
 /** Every riichi yaku with an example, cheapest first. */
@@ -40,7 +41,7 @@ export const Guide = () => {
   useLook();
   return (
     <>
-      <Muted>Each example ends with the winning tile, then any called sets. “Closed only” means it is lost once you call a tile.</Muted>
+      <Muted>{t("Each example ends with the winning tile, then any called sets. “Closed only” means it is lost once you call a tile.")}</Muted>
       {RIICHI_GUIDE.map(([heading, entries]) => (
         <section key={heading} aria-label={heading}>
           <Title>{heading}</Title>

@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { Cards, Sheet } from "../ui";
@@ -26,12 +27,12 @@ const Both = ({ id, day, night }: { readonly id: string; readonly day: Colors; r
 const cardOf = ({ id, name, colors, night }: ThemeOption) =>
   [id, name, night ? <Both key={id} id={id} day={colors} night={night} /> : <Page key={id} id={id} colors={colors} />] as const;
 
-const SYSTEM = cardOf({ id: "system", name: "System", colors: BASIC.light.colors, night: BASIC.dark.colors });
+const SYSTEM = cardOf({ id: "system", name: t("System"), colors: BASIC.light.colors, night: BASIC.dark.colors });
 
 export const Themes = ({ onClose }: { readonly onClose: () => void }) => (
-  <Sheet title="Themes" onClose={onClose}>
+  <Sheet title={t("Themes")} onClose={onClose}>
     <Cards
-      label="Theme"
+      label={t("Theme")}
       value={useTheme()}
       onChange={(id) => {
         // Where the card that was just picked is, whether by finger or by key.
@@ -40,7 +41,7 @@ export const Themes = ({ onClose }: { readonly onClose: () => void }) => (
         changeTheme(id, box && box.left + box.width / 2, box && box.top + box.height / 2);
       }}
       groups={[
-        ["Basic", [SYSTEM, cardOf(BASIC.light), cardOf(BASIC.dark)]],
+        [t("Basic"), [SYSTEM, cardOf(BASIC.light), cardOf(BASIC.dark)]],
         ...THEME_GROUPS.map(([group, themes]) => [group, themes.map(cardOf)] as const),
       ]}
     />

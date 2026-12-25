@@ -12,6 +12,8 @@ const store = typeof localStorage === "undefined" ? null : localStorage;
 
 /** Those with a file, and English. */
 export const LANGUAGES: readonly string[] = ["en", ...Object.keys(files).map((path) => path.slice(2, -5))];
+/** In its own language, as somebody looking for it would know it. */
+export const languageName = (id: string) => new Intl.DisplayNames([id], { type: "language" }).of(id) ?? id;
 /** Lets the checks find text that nobody could translate. */
 const PSEUDO = "pseudo";
 
@@ -46,7 +48,7 @@ export function fill(message: Message, values: Values, locale: string): string {
 
 /** Only for writing texts into. Values with a plural are called `count`, and `one` is the English for exactly one. */
 export function t(english: string, values: Values & { readonly one?: string } = {}): string {
-  if (language === PSEUDO) return `⟦${fill(english, values, "en")}⟧`;
+  if (language === PSEUDO) return `«${fill(english, values, "en")}»`;
   const message = catalog[english];
   if (message) return fill(message, values, language);
   return fill(values.one !== undefined && values["count"] === 1 ? values.one : english, values, "en");

@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { Mute } from "../sound/Mute";
 import { useEffect, useRef, useState } from "react";
 import { useClosable } from "./useClosable";
@@ -38,7 +39,7 @@ function planOf(moment: Moment): { letters: string; line: Line; title: string; s
 const HIDDEN = Array.from({ length: 13 }, (_, i) => i);
 /** What is on the table in front of a player after a draw: a hand turned over, or one that stays a secret. */
 const Rack = ({ ready, shown }: { readonly ready: boolean; readonly shown: Shown | undefined }) => shown ? (
-  <span className={s.rack} role="img" aria-label={`${shown.tiles.map(spokenName).join(", ")}, waiting on ${shown.waits.map(spokenName).join(", ")}`}>
+  <span className={s.rack} role="img" aria-label={t("{tiles}, waiting on {waits}", { tiles: shown.tiles.map(spokenName).join(", "), waits: shown.waits.map(spokenName).join(", ") })}>
     <span className={s.set} style={{ flexGrow: shown.tiles.length }}>{shown.tiles.map((tile, i) => <Turning key={i} tile={tile} how="open" at={i} />)}</span>
     <span className={s.set} data-wins="true" style={{ flexGrow: Math.min(3, shown.waits.length) }}>
       {shown.waits.slice(0, 3).map((tile, i) => <span key={i} className={s.one} data-real style={{ "--at": shown.tiles.length + i * 3 }}><TileFace tile={tile} /></span>)}
@@ -132,7 +133,7 @@ export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
           <div className={s.moment} role="status">
             <p className={s.momentTitle}><Named name={endingName(moment.for === "wins" ? (moment.winners.length > 2 ? "triple" : "double") : moment.for)} /></p>
             {moment.for === "wins" && <>
-              <p className={s.from}>from {moment.from}</p>
+              <p className={s.from}>{t("from {who}", { who: moment.from })}</p>
               <ol className={s.winners} data-many={moment.winners.length > 2}>
                 {moment.winners.slice(0, landed).map(({ name, show, hand }, i) => (
                   <li key={i}>
@@ -156,12 +157,12 @@ export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
                 ))}
               </ol>
             )}
-            {moment.for === "abort" && <p className={s.from}>Same dealer, one more honba</p>}
+            {moment.for === "abort" && <p className={s.from}>{t("Same dealer, one more honba")}</p>}
           </div>
         )}
         <Mute className={s.mute} />
         <div className={s.action}>
-          <Button look="primary" aria-disabled={done && !closable} onClick={(event) => { event.stopPropagation(); tap(); }}>{done ? "Done" : "Skip"}</Button>
+          <Button look="primary" aria-disabled={done && !closable} onClick={(event) => { event.stopPropagation(); tap(); }}>{done ? t("Done") : t("Skip")}</Button>
         </div>
       </div>
     </FullScreen>

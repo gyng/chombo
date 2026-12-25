@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { flushSync } from "react-dom";
 
 /** What a theme is made of. tokens.css mixes every other shade from these. */
@@ -19,22 +20,22 @@ export interface ThemeOption {
   readonly radius?: "large" | "full";
 }
 const theme = (id: string, name: string, dark: boolean, paper: string, ink: string, key: string, onKey: string): ThemeOption =>
-  ({ id, name, dark, colors: { paper, ink, key, onKey } });
+  ({ id, name: t(name), dark, colors: { paper, ink, key, onKey } });
 
 /** Radix's own grays, so these two only need colors for their little pictures. */
 const LIGHT = theme("light", "Light", false, "#ffffff", "#202020", "#202020", "#ffffff");
 const DARK = theme("dark", "Dark", true, "#111111", "#eeeeee", "#eeeeee", "#111111");
 
-const both = (id: string, name: string, radius: "large" | "full", colors: Colors, night: Colors): ThemeOption => ({ id, name, radius, colors, night });
+const both = (id: string, name: string, radius: "large" | "full", colors: Colors, night: Colors): ThemeOption => ({ id, name: t(name), radius, colors, night });
 
 export const THEME_GROUPS: readonly (readonly [name: string, themes: readonly ThemeOption[]])[] = [
-  ["Phone", [
+  [t("Phone"), [
     both("ios", "iPhone", "large",
       { paper: "#f2f2f7", ink: "#111113", key: "#0062cc", onKey: "#ffffff" }, { paper: "#000000", ink: "#f5f5f7", key: "#0a6fe0", onKey: "#ffffff" }),
     both("android", "Android", "full",
       { paper: "#fef7ff", ink: "#1d1b20", key: "#6750a4", onKey: "#ffffff" }, { paper: "#141218", ink: "#e6e0e9", key: "#d0bcff", onKey: "#381e72" }),
   ]],
-  ["Colors", [
+  [t("Colors"), [
     theme("paper", "Paper", false, "#f6efe0", "#3a2d1c", "#8a4b20", "#ffffff"),
     theme("sky", "Sky", false, "#edf5fb", "#12303f", "#0b6aa8", "#ffffff"),
     theme("mint", "Mint", false, "#ebf6ef", "#14352a", "#1b7350", "#ffffff"),
@@ -42,7 +43,7 @@ export const THEME_GROUPS: readonly (readonly [name: string, themes: readonly Th
     theme("plum", "Plum", true, "#1f1526", "#f0e3f5", "#dba3f0", "#1f1030"),
     theme("coffee", "Coffee", true, "#1f1714", "#f0e4da", "#e0a878", "#20140c"),
   ]],
-  ["Fun", [
+  [t("Fun"), [
     theme("felt", "Green felt", true, "#0c4430", "#f9f4e0", "#ffcf5c", "#2b1d00"),
     theme("gate", "Red gate", true, "#6e1212", "#ffefe0", "#ffd27a", "#3a0a05"),
     theme("sakura", "Sakura", false, "#ffeaf1", "#571f38", "#b92d64", "#ffffff"),
@@ -70,7 +71,7 @@ const watching = new Set<() => void>();
 
 /** "system", or the id of a theme. */
 export const chosenTheme = () => chosen;
-export const themeName = (id: string) => ALL.find((option) => option.id === id)?.name ?? "System";
+export const themeName = (id: string) => ALL.find((option) => option.id === id)?.name ?? t("System");
 export const isDark = () => ALL.find(({ id }) => id === chosen)?.dark ?? phone.matches;
 export const radius = () => ALL.find(({ id }) => id === chosen)?.radius ?? "medium";
 

@@ -1,4 +1,6 @@
+import { language, t } from "../i18n/i18n";
 import { useSyncExternalStore } from "react";
+import { RULESETS } from "../rulesets";
 import type { RulesetId } from "../rulesets";
 import type { Limit, MeldType, YakuId, YakumanId } from "../score/types";
 import { keepArt, TILE_STYLES } from "./tile-styles";
@@ -6,12 +8,12 @@ import type { TileStyle } from "./tile-styles";
 import regional from "./regional-names.txt?raw";
 
 export const NAMES = [
-  ["both", "Native and English"], ["english", "English"], ["roman", "Transliterated"], ["native", "Native"],
+  ["both", t("Native and English")], ["english", t("English")], ["roman", t("Transliterated")], ["native", t("Native")],
 ] as const;
 export type Names = (typeof NAMES)[number][0];
 
 /** The shapes the title's pixels can take, with what the font calls them. */
-export const TITLES = [["square", "Square"], ["circle", "Circle"], ["grid", "Grid"], ["triangle", "Triangle"], ["line", "Line"], ["mixed", "Mixed"]] as const;
+export const TITLES = [["square", t("Square")], ["circle", t("Circle")], ["grid", t("Grid")], ["triangle", t("Triangle")], ["line", t("Line")], ["mixed", t("Mixed")]] as const;
 export type Title = (typeof TITLES)[number][0];
 
 /** How names and tiles are shown. Kept outside React, because the win callout is planned outside it too. */
@@ -65,7 +67,7 @@ function show([english, native, roman]: Entry, lang: string): Name {
   return {
     lang,
     native: names === "native" || names === "both" ? native : null,
-    text: names === "native" ? null : names === "roman" ? roman : english,
+    text: names === "native" ? null : names === "roman" ? roman : t(english),
   };
 }
 
@@ -138,6 +140,9 @@ const CHINESE_MELDS: Record<MeldType, Entry> = {
   chi: ["Chow", "吃", "Chi"], pon: ["Pong", "碰", "Peng"], openKan: ["Kong", "槓", "Gang"], closedKan: ["Closed kong", "暗槓", "An gang"],
 };
 
+/** For choosing between. */
+export const RULESET_NAMES = RULESETS.map(([id, name]) => [id, t(name)] as const);
+
 export const yakuName = (id: YakuId | YakumanId) => show(YAKU[id], "ja");
 export const romaji = (id: YakuId | YakumanId): string => YAKU[id][2];
 export const limitName = (id: Limit) => show(LIMITS[id], "ja");
@@ -167,7 +172,7 @@ const REGIONAL = new Map<string, Entry>();
 export function lineName(rules: RulesetId, line: string): Name {
   const [, english = line, times = ""] = /^(.*?)( ×\d+)?$/.exec(line) ?? [];
   const entry = REGIONAL.get(`${rules}/${english}`);
-  if (!entry) return { native: null, text: line, lang: "en" };
+  if (!entry) return { native: null, text: t(english) + times, lang: language };
   const name = show(entry, LANGUAGES[rules]);
   return name.text === null ? { ...name, native: name.native + times } : { ...name, text: name.text + times };
 }
@@ -181,11 +186,12 @@ export function amount(value: number, unit: string, rules: RulesetId = "riichi")
   const words = rules === "american" ? undefined : UNITS[unit];
   if (words && look.names === "native") return `${value}${words[0]}`;
   if (words && look.names === "roman") return `${value} ${words[1]}`;
-  return `${value} ${value === 1 && unit === "points" ? "point" : unit}`;
+  if (unit === "points") return t("{count} points", { count: value, one: "{count} point" });
+  return `${value} ${t(unit)}`;
 }
 
 /** East to North. Short enough for buttons, so never two languages at once. */
 export const windName = (wind: number): string =>
-  look.names === "native" ? "東南西北"[wind]! : ["East", "South", "West", "North"][wind]!;
+  look.names === "native" ? "東南西北"[wind]! : t(["East", "South", "West", "North"][wind]!);
 
 export const plainName = ({ native, text }: Name): string => [native, text].filter(Boolean).join(" ");

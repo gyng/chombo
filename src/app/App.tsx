@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { Picker } from "./Picker";
 import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -8,7 +9,7 @@ import type { Tile, Wind } from "../score/tiles";
 import type { Hand, MeldType, Score } from "../score/types";
 import type { FoundTile } from "../scan/recognize";
 import { Button, Choice, IconAction, Menu, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
-import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
+import { REGIONAL, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
 import type { Outcome, RulesetId, Settings } from "../rulesets";
 import { planOutcome, planShow, SAMPLE_HANDS, sampleShow, savedStyle, saveStyle } from "../callout/show";
 import type { Show, Size, StyleName } from "../callout/show";
@@ -50,7 +51,7 @@ import { keyOf, LooseTile, spokenName } from "../look/TileFace";
 import { clack, dealt, pickedUp, stamped, swept, thrown, turned } from "../look/feel";
 import { warm } from "../scan/reader";
 import { askToInstall, NOTES, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
-import { meldName, plainName, useLook, windName, yakuName } from "../look/names";
+import { RULESET_NAMES, meldName, plainName, useLook, windName, yakuName } from "../look/names";
 import type { Look } from "../look/names";
 import { Wordmark } from "../ui/Wordmark";
 import { savedDragon, saveDragon } from "../dragon/dragon";
@@ -288,8 +289,8 @@ export function App() {
         // Riichi costs points, so say so rather than change the score from a photo.
         const missing = riichi.map(at).filter((player) => !game.riichi[player]);
         if (missing.length > 0) {
-          const who = missing.map((player) => WINDS[seatWind(game, player)]).join(" and ");
-          seen.message = `${who} declared riichi on the table. Tap Riichi under their points to count it.`;
+          const who = missing.map((player) => WINDS[seatWind(game, player)]).join(t(" and "));
+          seen.message = t("{who} declared riichi on the table. Tap Riichi under their points to count it.", { who });
         }
       }
       show({ url, state: "done", table, level: leveller(seen.found), ...seen });
@@ -499,8 +500,8 @@ export function App() {
     if (index >= 0) {
       const isWinner = !askWinner && left === 0 && index === winningIndex(draft);
       return [
-        ...(isWinner ? [] : [{ label: "Winning tile", primary: askWinner, onSelect: () => chooseWinner(index) }]),
-        { label: "Remove", onSelect: () => { throwAway(index); setDraft((own) => removeConcealed(own, index)); setEditing(null); } },
+        ...(isWinner ? [] : [{ label: t("Winning tile"), primary: askWinner, onSelect: () => chooseWinner(index) }]),
+        { label: t("Remove"), onSelect: () => { throwAway(index); setDraft((own) => removeConcealed(own, index)); setEditing(null); } },
       ];
     }
     const type = (["dora", "ura"] as const).find((name) => entered[name].includes(tile));
@@ -508,7 +509,7 @@ export function App() {
     const kan = entered.melds.find(({ tiles }) => tiles.length === 4 && tiles.includes(tile));
     if (!kan) return [];
     const open = kan.type === "openKan";
-    return [act(open ? "Make it concealed" : "Make it open", (own) => ({
+    return [act(open ? t("Make it concealed") : t("Make it open"), (own) => ({
       ...own, melds: own.melds.map((meld) => (meld === kan ? { ...meld, type: open ? "closedKan" as const : "openKan" as const } : meld)),
     }))];
   };
@@ -536,7 +537,7 @@ export function App() {
     />
   );
   const noteFor = (tile: Tile, isWinner = false) => {
-    const notes = [...(isWinner ? ["winning tile"] : []), ...(unsure(tile) ? ["check this"] : [])];
+    const notes = [...(isWinner ? [t("winning tile")] : []), ...(unsure(tile) ? [t("check this")] : [])];
     return notes.length > 0 ? notes.join(", ") : undefined;
   };
   const toggle = (tile: Tile) => setEditing(editing === tile ? null : tile);
@@ -581,7 +582,7 @@ export function App() {
   const below = entering && (!unasked || (!blank && earlier.length === 0));
   const byCount = below && byWorth;
   const asks = !entering || !unasked || (!blank && left > 0 && !byWorth) ? null
-    : winner === null ? (earlier.length > 0 ? "Who else won?" : "Who won?") : "Choose who threw the winning tile";
+    : winner === null ? (earlier.length > 0 ? t("Who else won?") : t("Who won?")) : t("Choose who threw the winning tile");
   // A hand from the middle of a game has no winning tile to ask for.
   const needsWinner = askWinner && left === 0 && wins(draft);
   const hidden = reviewing || needsWinner;
@@ -708,9 +709,9 @@ export function App() {
   };
 
   const modeChoice = (
-    <Choice label="Mode" value={mode} onChange={changeMode} options={[["assistant", "Assistant"], ["scholar", "Scholar"]]} />
+    <Choice label={t("Mode")} value={mode} onChange={changeMode} options={[["assistant", t("Assistant")], ["scholar", t("Scholar")]]} />
   );
-  const missing = photos.hand?.state === "reading" ? "Reading your photo…" : `${left < 0 ? "Remove" : "Add"} ${Math.abs(left)}${left > 0 ? " more" : ""} ${Math.abs(left) === 1 ? "tile" : "tiles"}`;
+  const missing = photos.hand?.state === "reading" ? t("Reading your photo…") : left < 0 ? t("Remove {count} tiles", { count: -left, one: "Remove 1 tile" }) : t("Add {count} more tiles", { count: left, one: "Add 1 more tile" });
 
   const opened = useEffectEvent(() => {
     const wanted = openedFor();
@@ -721,9 +722,9 @@ export function App() {
   useEffect(() => opened(), []);
 
   const newGames = [
-    { label: "East and South", onSelect: () => { start(newGame(1)); toTable(); } },
-    { label: "East only", onSelect: () => { start(newGame(0)); toTable(); } },
-    { label: "Past games", onSelect: showPast },
+    { label: t("East and South"), onSelect: () => { start(newGame(1)); toTable(); } },
+    { label: t("East only"), onSelect: () => { start(newGame(0)); toTable(); } },
+    { label: t("Past games"), onSelect: showPast },
   ];
   const openCamera = () => {
     if (canShowCamera()) {
@@ -736,14 +737,14 @@ export function App() {
     phoneCamera.current?.click();
   };
   const riichiOnly = rules === "riichi";
-  const main: HomeStart = rules === "american" ? { label: "Score a win", onSelect: toTable }
-    : { label: game ? "Back to the game" : "Score a hand", onSelect: toTable, onCamera: game ? undefined : openCamera };
+  const main: HomeStart = rules === "american" ? { label: t("Score a win"), onSelect: toTable }
+    : { label: game ? t("Back to the game") : t("Score a hand"), onSelect: toTable, onCamera: game ? undefined : openCamera };
   const tabs: HomeTab[] = [
-    ...(riichiOnly && !game ? [{ label: "Keep score", icon: "score", choices: newGames } as const] : []),
-    ...(riichiOnly ? [{ label: "Reference", icon: "book", onSelect: () => setGuideOpen(true) } as const] : []),
-    { label: "Wins", icon: "star", onSelect: () => setGalleryOpen(true) },
-    { label: "Dragon", icon: "dragon", onSelect: () => setTaming(true) },
-    { label: "Settings", icon: "settings", onSelect: () => setSettingsOpen(true) },
+    ...(riichiOnly && !game ? [{ label: t("Keep score"), icon: "score", choices: newGames } as const] : []),
+    ...(riichiOnly ? [{ label: t("Reference"), icon: "book", onSelect: () => setGuideOpen(true) } as const] : []),
+    { label: t("Wins"), icon: "star", onSelect: () => setGalleryOpen(true) },
+    { label: t("Dragon"), icon: "dragon", onSelect: () => setTaming(true) },
+    { label: t("Settings"), icon: "settings", onSelect: () => setSettingsOpen(true) },
   ];
 
   return (
@@ -758,26 +759,26 @@ export function App() {
     <div className={s.page} data-playing={game !== null && (!below || byCount)}>
       <header className={s.header}>
         <span className={s.brand}>
-          <button type="button" className={s.toHome} aria-label="Home" onClick={goHome}><HomeIcon /></button>
+          <button type="button" className={s.toHome} aria-label={t("Home")} onClick={goHome}><HomeIcon /></button>
           <Wordmark shape={look.title} />
         </span>
         <span className={s.actions}>
-        {!game && <Pick prominent label="Rules" value={rules} options={RULESETS} onChange={changeRules} />}
+        {!game && <Pick prominent label={t("Rules")} value={rules} options={RULESET_NAMES} onChange={changeRules} />}
         <Mute />
         <Menu
           items={[
             ...(game || rules !== "riichi" ? [] : [
-              { label: "Keep score", items: newGames },
+              { label: t("Keep score"), items: newGames },
             ]),
-            ...(rules === "riichi" ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
+            ...(rules === "riichi" ? [{ label: t("Reference"), onSelect: () => setGuideOpen(true) }] : []),
             // Taiwan's hands are longer, and American ones come from a card.
             ...(game === null && rules !== "taiwan" && rules !== "american"
-              ? [{ label: "Example hands", onSelect: () => { if (!blank) clearByHand(); setExamples("asked"); window.scrollTo({ top: 0 }); } }] : []),
-            { label: "Themes", onSelect: () => setThemesOpen(true) },
-            { label: "Settings", onSelect: () => setSettingsOpen(true) },
+              ? [{ label: t("Example hands"), onSelect: () => { if (!blank) clearByHand(); setExamples("asked"); window.scrollTo({ top: 0 }); } }] : []),
+            { label: t("Themes"), onSelect: () => setThemesOpen(true) },
+            { label: t("Settings"), onSelect: () => setSettingsOpen(true) },
           ]}
         >
-          <IconAction icon="more" aria-label="Menu" />
+          <IconAction icon="more" aria-label={t("Menu")} />
         </Menu>
         </span>
       </header>
@@ -798,15 +799,15 @@ export function App() {
 
       {below && !unasked && (
         <div className={board.by}><Choice
-          label="Score by" fill value={byWorth ? "worth" : "tiles"}
+          label={t("Score by")} fill value={byWorth ? "worth" : "tiles"}
           onChange={(by) => { localStorage.setItem(BY_KEY, by); setByWorth(by === "worth"); }}
-          options={[["tiles", "Tiles"], ["worth", "Han and fu"]]}
+          options={[["tiles", t("Tiles")], ["worth", t("Han and fu")]]}
         /></div>
       )}
       {byCount && <Worth counted={counted} win={draft.win} onChange={setCounted} />}
 
       {(game === null || (below && !byWorth)) && <div className={s.main} data-entry>
-        {rules !== "american" && <section aria-label="Hand" className={s.entry}>
+        {rules !== "american" && <section aria-label={t("Hand")} className={s.entry}>
           {!folded && <div className={s.photoButtons}>
             <PhotoButton
               primary
@@ -816,33 +817,33 @@ export function App() {
               disabled={busy}
               onPhoto={(file) => takePhoto(file, "hand")}
             >
-              Scan hand
+              {t("Scan hand")}
             </PhotoButton>
-            <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>Choose photo</PhotoButton>
+            <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>{t("Choose photo")}</PhotoButton>
           </div>}
           {/* Stays while a hand is typed, or the tiles would jump from under the finger. */}
           {examples && !photos.hand && game === null && rules !== "taiwan" && <Examples asked={examples === "asked"} onPick={(picture) => void tryExample(picture)} />}
           {!folded && photoView("hand")}
-          {canFold && photoOpen && <Button className={s.hidePhoto} onClick={() => { setPhotoOpen(false); setTarget("hand"); }}>Hide photo</Button>}
+          {canFold && photoOpen && <Button className={s.hidePhoto} onClick={() => { setPhotoOpen(false); setTarget("hand"); }}>{t("Hide photo")}</Button>}
           {!folded && inPhoto([...draft.concealed, ...calledTiles]) && (
             // Hidden from screen readers, which get the same from the tiles below.
             <div className={s.crops} aria-hidden="true">
-              <Muted>In your photo</Muted>
+              <Muted>{t("In your photo")}</Muted>
               <div className={s.hand}>{cropsOf(draft.concealed)}</div>
               {inPhoto(calledTiles) && (
                 <div className={s.calledCrops}>
                   {draft.melds.map((meld, index) => <span key={index}>{cropsOf(meld.tiles)}</span>)}
                 </div>
               )}
-              <Muted>Read as</Muted>
+              <Muted>{t("Read as")}</Muted>
             </div>
           )}
           {photos.hand?.state === "reading" && draft.concealed.length === 0 && (
             // Keeps the place of the pictures still being cut out.
             <div className={s.crops} aria-hidden="true">
-              <Muted>In your photo</Muted>
+              <Muted>{t("In your photo")}</Muted>
               <div className={s.hand}>{Array.from({ length: handSize(draft) }, (_, index) => <span key={index} className={s.waiting} />)}</div>
-              <Muted>Read as</Muted>
+              <Muted>{t("Read as")}</Muted>
             </div>
           )}
           <HandRow onMove={dropped}>
@@ -857,9 +858,9 @@ export function App() {
             {draft.melds.map((meld, index) => (
               <span key={index} className={s.group} role="group" aria-label={setName(meld.type, rules, look)}>
                 {meld.tiles.map((tile) => tileButton(tile))}
-                {meld.type === "closedKan" && <Muted>Closed</Muted>}
+                {meld.type === "closedKan" && <Muted>{t("Closed")}</Muted>}
                 <IconAction
-                  icon="close" className={s.dropSet} aria-label={`Remove ${setName(meld.type, rules, look)}`}
+                  icon="close" className={s.dropSet} aria-label={t("Remove {look}", { look: setName(meld.type, rules, look) })}
                   onClick={() => set({ melds: draft.melds.filter((_, i) => i !== index) })}
                 />
               </span>
@@ -867,21 +868,21 @@ export function App() {
           </div>}
           {draft.melds.map((meld, index) => <div key={index}>{swapFor(meld.tiles)}</div>)}
 
-          {folded && <Button className={s.showPhoto} onClick={() => { setPhotoOpen(true); setTarget("hand"); }}>Show photo</Button>}
+          {folded && <Button className={s.showPhoto} onClick={() => { setPhotoOpen(true); setTarget("hand"); }}>{t("Show photo")}</Button>}
           {!folded && <div className={s.targets}>
             <Choice
-              label="Add to"
+              label={t("Add to")}
               fill
               value={adding}
               onChange={setTarget}
               options={[
-                ["hand", "Hand"],
-                ["chi", regional ? "Chow" : "Chi"],
-                ["pon", regional ? "Pong" : "Pon"],
-                ["openKan", regional ? "Kong" : "Kan"],
-                ["closedKan", "Closed"],
-                ...(regional ? [] : [["dora", "Dora"] as const]),
-                ...(can.ura ? [["ura", "Ura"] as const] : []),
+                ["hand", t("Hand")],
+                ["chi", regional ? t("Chow") : t("Chi")],
+                ["pon", regional ? t("Pong") : t("Pon")],
+                ["openKan", regional ? t("Kong") : t("Kan")],
+                ["closedKan", t("Closed")],
+                ...(regional ? [] : [["dora", t("Dora")] as const]),
+                ...(can.ura ? [["ura", t("Ura")] as const] : []),
               ]}
             />
           </div>}
@@ -907,10 +908,10 @@ export function App() {
           {discards && !reviewing && crowded === null && (
             <Discards ranked={discards} scholar={mode === "scholar"} side={modeChoice} onThrow={(index) => { throwAway(index); setDraft(throwTile(entered, index)); setAskWinner(false); }} />
           )}
-          {rules === "riichi" && <section aria-label="Win" data-rows>
-            <Title>How it was won</Title>
+          {rules === "riichi" && <section aria-label={t("Win")} data-rows>
+            <Title>{t("How it was won")}</Title>
             {(["dora", "ura"] as const).filter((type) => type === "dora" || can.ura).map((type) => {
-              const name = type === "dora" ? "Dora indicators" : "Ura indicators";
+              const name = type === "dora" ? t("Dora indicators") : t("Ura indicators");
               return (
                 <div key={type}>
                   <Row label={name}>
@@ -919,15 +920,15 @@ export function App() {
                       {draft[type].map((tile) => tileButton(tile))}
                       <PhotoButton
                         camera
-                        label={`Scan ${name.toLowerCase()}`}
+                        label={type === "dora" ? t("Scan dora indicators") : t("Scan ura indicators")}
                         disabled={busy}
                         onPhoto={(file) => takePhoto(file, type)}
                       >
-                        Scan
+                        {t("Scan")}
                       </PhotoButton>
                       {folded && <IconAction
                         icon={adding === type ? "close" : "plus"} aria-expanded={adding === type}
-                        aria-label={`Add ${name.toLowerCase().replace(/s$/, "")}`}
+                        aria-label={type === "dora" ? t("Add dora indicator") : t("Add ura indicator")}
                         onClick={() => { setEditing(null); setTarget(adding === type ? "hand" : type); }}
                       />}
                     </span>
@@ -946,25 +947,25 @@ export function App() {
             })}
             {game === null && (
               <>
-            <Row label="Won by">
+            <Row label={t("Won by")}>
               <Choice
-                label="Won by"
+                label={t("Won by")}
                 value={draft.win}
                 onChange={(win) => set({ win })}
-                options={[["ron", "Ron"], ["tsumo", "Tsumo"]]}
+                options={[["ron", t("Ron")], ["tsumo", t("Tsumo")]]}
               />
             </Row>
-                <Row label="Seat">
+                <Row label={t("Seat")}>
                   <Choice
-                    label="Seat wind"
+                    label={t("Seat wind")}
                     value={String(draft.seatWind)}
                     onChange={(wind) => set({ seatWind: Number(wind) as Wind })}
                     options={windOptions}
                   />
                 </Row>
-                <Row label="Round">
+                <Row label={t("Round")}>
                   <Choice
-                    label="Round wind"
+                    label={t("Round wind")}
                     value={String(draft.roundWind)}
                     onChange={(wind) => set({ roundWind: Number(wind) as Wind })}
                     options={windOptions}
@@ -973,12 +974,12 @@ export function App() {
               </>
             )}
             {can.riichi && (game === null || declared) && (
-              <Row label="Riichi">
+              <Row label={t("Riichi")}>
                 <Choice
-                  label="Riichi"
+                  label={t("Riichi")}
                   value={draft.riichi}
                   onChange={(riichi) => set({ riichi })}
-                  options={[...(game ? [] : [["none", "No"] as const]), ["single", "Yes"], ["double", "Double"]]}
+                  options={[...(game ? [] : [["none", t("No")] as const]), ["single", t("Yes")], ["double", t("Double")]]}
                 />
               </Row>
             )}
@@ -989,12 +990,12 @@ export function App() {
             ))}
             {game === null && (
               <>
-                <Row label="Honba">
-                  <Stepper label="honba" value={draft.honba} onChange={(honba) => set({ honba })} />
+                <Row label={t("Honba")}>
+                  <Stepper label={t("honba")} value={draft.honba} onChange={(honba) => set({ honba })} />
                 </Row>
-                <Row label="Riichi sticks">
+                <Row label={t("Riichi sticks")}>
                   <Stepper
-                    label="riichi sticks"
+                    label={t("riichi sticks")}
                     value={draft.riichiSticks}
                     onChange={(riichiSticks) => set({ riichiSticks })}
                   />
@@ -1030,49 +1031,49 @@ export function App() {
         <footer className={s.dock}>
           <div aria-live="polite" className={s.answer}>
             {ending === "draw" && PLAYERS.some((player) => game.riichi[player] || ready.includes(player))
-              ? <Button onClick={() => setShowing(true)}>{Object.values(tenpaiHands).some((tiles) => tiles.length > 0) ? "Edit tiles" : "Add tiles"}</Button>
-              : <p>{game.over ? "Game over" : ending === "draw" ? "Who was tenpai?" : winner !== null && asks ? "Did they draw it, or who threw it?" : asks ?? "How did the hand end?"}</p>}
+              ? <Button onClick={() => setShowing(true)}>{Object.values(tenpaiHands).some((tiles) => tiles.length > 0) ? t("Edit tiles") : t("Add tiles")}</Button>
+              : <p>{game.over ? t("Game over") : ending === "draw" ? t("Who was tenpai?") : winner !== null && asks ? t("Did they draw it, or who threw it?") : asks ?? t("How did the hand end?")}</p>}
           </div>
           <span className={s.actions}>
             {game.over ? <>
-                <Button look={isSaved ? "primary" : "plain"} onClick={() => start(newGame(game.lastRound))}>New game</Button>
-                {!isSaved && <Button look="primary" onClick={saveGame}>Save result</Button>}
+                <Button look={isSaved ? "primary" : "plain"} onClick={() => start(newGame(game.lastRound))}>{t("New game")}</Button>
+                {!isSaved && <Button look="primary" onClick={saveGame}>{t("Save result")}</Button>}
               </>
               : ending === "draw" ? <>
-                <Button onClick={() => { setEnding(null); setReady([]); setTenpaiHands({}); }}>Cancel</Button>
-                <Button look="primary" onClick={recordNobody}>Record draw</Button>
+                <Button onClick={() => { setEnding(null); setReady([]); setTenpaiHands({}); }}>{t("Cancel")}</Button>
+                <Button look="primary" onClick={recordNobody}>{t("Record draw")}</Button>
               </>
               : ending === "win" ? <>
-                {cleared && <Button onClick={cleared.undo}>Undo clear</Button>}
-                <Button onClick={() => { if (earlier.length > 0) return dropWinner(); setEnding(null); setWinner(null); setDiscarder(null); setCounted(null); setCleared(null); }}>Cancel</Button>
+                {cleared && <Button onClick={cleared.undo}>{t("Undo clear")}</Button>}
+                <Button onClick={() => { if (earlier.length > 0) return dropWinner(); setEnding(null); setWinner(null); setDiscarder(null); setCounted(null); setCleared(null); }}>{t("Cancel")}</Button>
               </>
               : <>
-                <Button onClick={() => setEnding("draw")}>Draw</Button>
-                <Button look="primary" onClick={() => setEnding("win")}>Win</Button>
+                <Button onClick={() => setEnding("draw")}>{t("Draw")}</Button>
+                <Button look="primary" onClick={() => setEnding("win")}>{t("Win")}</Button>
               </>}
           </span>
         </footer>
       ) : <footer className={s.dock}>
         <div aria-live="polite" className={s.answer}>
           {byCount ? (
-            asks ? <p>{asks}</p> : <Answer result={worth && { ok: true, score: worth }} missing={counted ? "Choose the fu" : "Choose the han"} />
+            asks ? <p>{asks}</p> : <Answer result={worth && { ok: true, score: worth }} missing={counted ? t("Choose the fu") : t("Choose the han")} />
           ) : crowded !== null ? (
-            <p>More than four {spokenName({ kind: crowded, red: false })}</p>
+            <p>{t("More than four {tile}", { tile: spokenName({ kind: crowded, red: false }) })}</p>
           ) : needsWinner ? (
-            <p>Which tile won? Tap it, then “Winning tile”.</p>
+            <p>{t("Which tile won? Tap it, then “Winning tile”.")}</p>
           ) : left === 0 && reviewing ? (
             <>
-              <p>Does it match the photo?</p>
+              <p>{t("Does it match the photo?")}</p>
               <p className={s.mute}>
-                {doubts.length > 0 ? `Not sure of ${doubts.length} ${doubts.length === 1 ? "tile" : "tiles"}, marked ?`
-                  : unsureBonus.flowers.length + unsureBonus.animals.length > 0 ? "Check the outlined flowers too"
-                  : "Tap a tile to swap it"}
+                {doubts.length > 0 ? t("Not sure of {count} tiles, marked ?", { count: doubts.length, one: "Not sure of 1 tile, marked ?" })
+                  : unsureBonus.flowers.length + unsureBonus.animals.length > 0 ? t("Check the outlined flowers too")
+                  : t("Tap a tile to swap it")}
               </p>
             </>
           ) : discards ? (
             <>
-              <p>{result?.ok === false && result.problem === "noYaku" ? "Complete, but no yaku" : "Not a winning hand"}</p>
-              <p className={s.mute}>Best discard: {spokenName(discards[0]!.tile)}</p>
+              <p>{result?.ok === false && result.problem === "noYaku" ? t("Complete, but no yaku") : t("Not a winning hand")}</p>
+              <p className={s.mute}>{t("Best discard: {tile}", { tile: spokenName(discards[0]!.tile) })}</p>
             </>
           ) : adding !== "hand" && left > 0 ? (
             <p>{regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</p>
@@ -1085,16 +1086,16 @@ export function App() {
           )}
         </div>
         <span className={s.actions}>
-          {asks && !byCount && !hidden && crowded === null && !discards && <Button look="primary" onClick={() => showUp("[data-players]")}>Choose</Button>}
-          {byCount ? null : blank && cleared ? <Button onClick={cleared.undo}>Undo clear</Button> : <Button disabled={blank} onClick={clearByHand}>Clear</Button>}
-          {!byCount && left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>Score</Button>}
-          {game === null && !hidden && (outcome?.ok || (result?.ok && left === 0)) && <Button look="primary" onClick={announce}>Show win</Button>}
+          {asks && !byCount && !hidden && crowded === null && !discards && <Button look="primary" onClick={() => showUp("[data-players]")}>{t("Choose")}</Button>}
+          {byCount ? null : blank && cleared ? <Button onClick={cleared.undo}>{t("Undo clear")}</Button> : <Button disabled={blank} onClick={clearByHand}>{t("Clear")}</Button>}
+          {!byCount && left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>{t("Score")}</Button>}
+          {game === null && !hidden && (outcome?.ok || (result?.ok && left === 0)) && <Button look="primary" onClick={announce}>{t("Show win")}</Button>}
           {canRecord && (
             <Button
               look="primary"
               onClick={record}
             >
-              Record
+              {t("Record")}
             </Button>
           )}
         </span>
@@ -1117,25 +1118,25 @@ export function App() {
       {guideOpen && <Suspense><Reference onClose={() => setGuideOpen(false)} /></Suspense>}
 
       {stepsOpen && (
-        <Sheet title="Install Chombo" onClose={() => setStepsOpen(false)}>
+        <Sheet title={t("Install Chombo")} onClose={() => setStepsOpen(false)}>
           <ol className={s.steps}>
-            <li>Tap the Share button in your browser.</li>
-            <li>Choose “Add to Home Screen”.</li>
-            <li>Tap Add.</li>
+            <li>{t("Tap the Share button in your browser.")}</li>
+            <li>{t("Choose “Add to Home Screen”.")}</li>
+            <li>{t("Tap Add.")}</li>
           </ol>
-          <Muted>It then opens full screen and works without a signal. Keep it open for a minute the first time, while it fetches what it needs to read photos.</Muted>
+          <Muted>{t("It then opens full screen and works without a signal. Keep it open for a minute the first time, while it fetches what it needs to read photos.")}</Muted>
         </Sheet>
       )}
 
       {install.update && (
         <div className={s.notice} role="status">
           <span>
-            <span>A new version is ready</span>
-            <span className={s.outside}><OutLink href={NOTES}>What’s new</OutLink></span>
+            <span>{t("A new version is ready")}</span>
+            <span className={s.outside}><OutLink href={NOTES}>{t("What’s new")}</OutLink></span>
           </span>
           <span className={s.actions}>
-            <Button onClick={putOff}>Later</Button>
-            <Button look="primary" onClick={updateNow}>Update</Button>
+            <Button onClick={putOff}>{t("Later")}</Button>
+            <Button look="primary" onClick={updateNow}>{t("Update")}</Button>
           </span>
         </div>
       )}
@@ -1184,10 +1185,10 @@ const showUp = (selector: string) => {
 };
 
 const HINTS: Record<Exclude<Target, "hand">, string> = {
-  chi: "Tap the lowest tile of the run.",
-  pon: "Tap the tile that was called.",
-  openKan: "Tap the tile. For your own four, use Closed.",
-  closedKan: "Tap the tile you hold four of.",
-  dora: "Tap the indicator, not the dora it points to.",
-  ura: "Tap the indicator under the dora indicator.",
+  chi: t("Tap the lowest tile of the run."),
+  pon: t("Tap the tile that was called."),
+  openKan: t("Tap the tile. For your own four, use Closed."),
+  closedKan: t("Tap the tile you hold four of."),
+  dora: t("Tap the indicator, not the dora it points to."),
+  ura: t("Tap the indicator under the dora indicator."),
 };

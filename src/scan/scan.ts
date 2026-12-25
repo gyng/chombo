@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import type { Draft } from "../hand/draft";
 import { luckOf, replay } from "../replay/replay";
 import type { Replay, Seat } from "../replay/replay";
@@ -68,11 +69,11 @@ export function bonusesIn(found: readonly FoundTile[], { bonus: allowed }: Deal)
   const what = animals.length === 0 ? "flowers" : flowers.length === 0 ? "animals" : "flowers and animals";
   const doubt = flowers.length + animals.length < held.length || held.some(({ confidence }) => confidence < SURE);
   const message =
-    (held.length === 0 ? "" : doubt ? ` Some ${what} were hard to read, so check them below.` : ` Filled in the ${what} too.`) +
+    (held.length === 0 ? "" : doubt ? t(" Some {what} were hard to read, so check them below.", { what }) : t(" Filled in the {what} too.", { what })) +
     // Animals are easily taken for jokers, so where there are animals, don't claim to know.
     (!all.some(({ type }) => type === "joker") ? ""
-      : allowed === "flowers and animals" ? " Some tiles laid aside could not be read. If they are animals, tap them below."
-      : " Jokers can’t be scored, so they were left out.");
+      : allowed === "flowers and animals" ? t(" Some tiles laid aside could not be read. If they are animals, tap them below.")
+      : t(" Jokers can’t be scored, so they were left out."));
   const unsure = (type: Bonus["type"]) => held.filter((bonus) => bonus.type === type
     && (bonus.confidence < SURE || held.filter((other) => other.type === type && other.index === bonus.index).length > 1)).map(({ index }) => index);
   return { change, message, unsure: { flowers: unsure("flower"), animals: unsure("animal") } };
@@ -104,14 +105,14 @@ export function interpret(found: readonly FoundTile[], target: ScanTarget, deal 
   if (found.length === 0) {
     // Don't leave the last hand showing under a new photo.
     const change = target === "hand" ? { concealed: [], melds: [], winning: null } : {};
-    return { change, reads, message: "No tiles found. Move closer, or tap the tiles in." };
+    return { change, reads, message: t("No tiles found. Move closer, or tap the tiles in.") };
   }
   if (target !== "hand") {
     if (found.length > MOST_INDICATORS) {
-      const message = `Found ${found.length} face-up tiles. Move closer so only the indicators show.`;
+      const message = t("Found {count} face-up tiles. Move closer so only the indicators show.", { count: found.length });
       return { change: {}, reads: new Map(), message };
     }
-    const message = found.length === 1 ? "Check the indicator." : `Check the ${found.length} indicators.`;
+    const message = t("Check the {count} indicators.", { count: found.length, one: "Check the indicator." });
     return { change: { [target]: inOrder(found).map(tileOf) }, reads, message };
   }
   const { concealed, melds, complete, winnerClear, ...rest } = arrange(found, deal.sets);
@@ -119,14 +120,14 @@ export function interpret(found: readonly FoundTile[], target: ScanTarget, deal 
   for (const tile of dora) reads.set(tile, doubtful(reads.get(tile)!));
   const change = { concealed, melds, winning: winnerClear ? concealed.length - 1 : null, ...(dora.length > 0 && { dora }) };
   if (!complete) {
-    return { change, reads, winnerClear, message: `Found ${found.length} tiles, but they don't add up to a full hand. Fix it below or try again.` };
+    return { change, reads, winnerClear, message: t("Found {count} tiles, but they don't add up to a full hand. Fix it below or try again.", { count: found.length }) };
   }
-  const also = dora.length > 0 ? " The tiles set apart were read as dora indicators." : "";
+  const also = dora.length > 0 ? t(" The tiles set apart were read as dora indicators.") : "";
   return {
     change, reads, winnerClear,
     message: (winnerClear
-      ? "Check the hand, then set how it was won."
-      : "Check the hand and choose the winning tile. Leave a gap before it to have it picked for you.") + also,
+      ? t("Check the hand, then set how it was won.")
+      : t("Check the hand and choose the winning tile. Leave a gap before it to have it picked for you.")) + also,
   };
 }
 
@@ -150,11 +151,12 @@ export function interpretTable(table: Table, seatWind: Wind): Pick<Scan, "change
   };
   const short = 14 - melds.length * 3 - concealed.length;
   const message =
-    concealed.length === 0 ? "No hand found in the outlines. Try again, or tap the tiles in."
-    : short !== 0 ? `The hand is ${Math.abs(short)} ${Math.abs(short) === 1 ? "tile" : "tiles"} ${short > 0 ? "short" : "over"}. Fix it below, or try again.`
+    concealed.length === 0 ? t("No hand found in the outlines. Try again, or tap the tiles in.")
+    : short !== 0 ? short > 0 ? t("The hand is {count} tiles short. Fix it below, or try again.", { count: short, one: "The hand is 1 tile short. Fix it below, or try again." })
+      : t("The hand is {count} tiles over. Fix it below, or try again.", { count: -short, one: "The hand is 1 tile over. Fix it below, or try again." })
     : unread > 0 ? "A called set could not be read, so there is no replay. Set how the hand was won below."
-    : !played ? "The discards don’t fit any order of play, so there is no replay. Set how the hand was won below."
-    : "Check the hand and how it was won.";
+    : !played ? t("The discards don’t fit any order of play, so there is no replay. Set how the hand was won below.")
+    : t("Check the hand and how it was won.");
   const riichi = ([0, 1, 2, 3] as const).filter((seat) => sides[seat].discards.some((discard) => discard.sideways));
   return { change, message, winnerClear, riichi, ...(played && { replay: played }) };
 }

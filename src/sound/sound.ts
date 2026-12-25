@@ -1,6 +1,7 @@
+import { t } from "../i18n/i18n";
 import type { YakuId, YakumanId } from "../score/types";
 
-export const VOICES = [["anime", "Anime girl"], ["yakuza", "Yakuza"], ["off", "Off"]] as const;
+export const VOICES = [["anime", t("Anime girl")], ["yakuza", t("Yakuza")], ["off", t("Off")]] as const;
 export type Voice = (typeof VOICES)[number][0];
 
 export type Line =

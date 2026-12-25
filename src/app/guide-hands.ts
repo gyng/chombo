@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { parseTiles } from "../score/tiles";
 import type { Tile } from "../score/tiles";
 import type { Hand, MeldType, YakuId, YakumanId } from "../score/types";
@@ -22,7 +23,7 @@ const yakuman = (id: YakumanId, ...example: Example | []): Entry =>
 
 /** Every example is scored in guide-hands.test.ts, for a South player in the East round. */
 export const RIICHI_GUIDE: readonly (readonly [heading: string, entries: readonly Entry[]])[] = [
-  ["1 han", [
+  [t("{han} han", { han: 1 }), [
     yaku("riichi", 1, null),
     yaku("ippatsu", 1, null),
     yaku("tsumo", 1, null),
@@ -39,7 +40,7 @@ export const RIICHI_GUIDE: readonly (readonly [heading: string, entries: readonl
     yaku("rinshan", 1, 1),
     yaku("chankan", 1, 1),
   ]],
-  ["2 han", [
+  [t("{han} han", { han: 2 }), [
     yaku("doubleRiichi", 2, null),
     yaku("sanshoku", 2, 1, "23488m234s23467p8p"),
     yaku("ittsu", 2, 1, "123456789p55m23s4s"),
@@ -52,13 +53,13 @@ export const RIICHI_GUIDE: readonly (readonly [heading: string, entries: readonl
     yaku("honroutou", 2, 2, "11199s44z4z", ["pon", "111m"], ["pon", "999p"]),
     yaku("shousangen", 2, 2, "55566677z234m78p9p"),
   ]],
-  ["3 han", [
+  [t("{han} han", { han: 3 }), [
     yaku("ryanpeikou", 3, null, "223344m667788p5s5s"),
     yaku("junchan", 3, 2, "123789m123p9978s9s"),
     yaku("honitsu", 3, 2, "12356799m444z22z2z"),
   ]],
-  ["6 han", [yaku("chinitsu", 6, 5, "1233456785599m9m")]],
-  ["Yakuman", [
+  [t("{han} han", { han: 6 }), [yaku("chinitsu", 6, 5, "1233456785599m9m")]],
+  [t("Yakuman"), [
     yakuman("tenhou"),
     yakuman("chiihou"),
     yakuman("kokushi", "119m19p19s123456z7z"),

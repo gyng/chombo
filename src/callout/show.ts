@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import type { Score } from "../score/types";
 import type { Outcome } from "../rulesets";
 import { amount, doraName, limitName, lineName, plainName, yakuName } from "../look/names";
@@ -18,11 +19,11 @@ export function tierOf(points: number, yakuman: boolean): Tier {
 
 /** From cool to silly. The last one picks for you. */
 export const STYLES = [
-  ["neon", "Neon city"], ["inferno", "Inferno"], ["dragon", "Dragon"], ["showdown", "Anime showdown"], ["bowling", "Bowling alley"],
-  ["fever", "Pachinko fever"], ["desktop", "Old computer"], ["rocket", "Moon launch"], ["duck", "Giant duck"], ["cows", "Cow abduction"],
-  ["slides", "Slideshow"], ["wolf", "Airbrushed wolves"], ["roses", "Good morning"],
-  ["heist", "Vault heist"], ["kaiju", "Monster attack"], ["soap", "Soap opera"],
-  ["random", "Surprise me"],
+  ["neon", t("Neon city")], ["inferno", t("Inferno")], ["dragon", t("Dragon")], ["showdown", t("Anime showdown")], ["bowling", t("Bowling alley")],
+  ["fever", t("Pachinko fever")], ["desktop", t("Old computer")], ["rocket", t("Moon launch")], ["duck", t("Giant duck")], ["cows", t("Cow abduction")],
+  ["slides", t("Slideshow")], ["wolf", t("Airbrushed wolves")], ["roses", t("Good morning")],
+  ["heist", t("Vault heist")], ["kaiju", t("Monster attack")], ["soap", t("Soap opera")],
+  ["random", t("Surprise me")],
 ] as const;
 export type StyleName = (typeof STYLES)[number][0];
 export type PlayedStyle = Exclude<StyleName, "random">;
@@ -48,51 +49,51 @@ export const MANNERS: Record<PlayedStyle, Manner> = {
   showdown: { opening: "murmur", closing: [["sting", 0, 0.7], ["lightning", 2, 0.6]], lead: 0, cheers: [] },
   bowling: {
     opening: "rolling", closing: [["strike", 0, 0.8], ["fanfare", 2, 0.45]], lead: 0.55,
-    cheers: ["Split…", "Spare!", "Strike!", "Double strike!", "Turkey!", "Hambone!", "Perfect game!"],
+    cheers: [t("Split…"), t("Spare!"), t("Strike!"), t("Double strike!"), t("Turkey!"), t("Hambone!"), t("Perfect game!")],
   },
   fever: {
     opening: null, closing: [["slam", 0, 0.5], ["jackpot", 1, 0.45]], lead: 0,
-    cheers: ["", "Nice!", "Big win!", "Super win!", "Jackpot!", "Mega jackpot!", "FEVER!!"],
+    cheers: ["", t("Nice!"), t("Big win!"), t("Super win!"), t("Jackpot!"), t("Mega jackpot!"), t("FEVER!!")],
   },
   desktop: {
     opening: null, closing: [["slam", 0, 0.4], ["chime", 0, 0.6]], lead: 0,
-    cheers: ["Beep.", "You win!", "You win!!", "Overflow!", "Not responding…", "Fatal win!", "Out of memory!!"],
+    cheers: [t("Beep."), t("You win!"), t("You win!!"), t("Overflow!"), t("Not responding…"), t("Fatal win!"), t("Out of memory!!")],
   },
   rocket: {
     opening: "rolling", closing: [["launch", 0, 0.8], ["fanfare", 3, 0.4]], lead: 0.35,
-    cheers: ["Fizzle…", "Liftoff!", "In orbit!", "To the moon!", "Past the moon!", "To Mars!", "Lost in space!!"],
+    cheers: [t("Fizzle…"), t("Liftoff!"), t("In orbit!"), t("To the moon!"), t("Past the moon!"), t("To Mars!"), t("Lost in space!!")],
   },
   duck: {
     opening: "murmur", closing: [["quack", 0, 0.9], ["fire", 3, 0.4]], lead: 0.4,
-    cheers: ["Quack?", "Quack!", "Big quack!", "Bigger quack!", "Evacuate!", "Run!!", "All hail the duck!"],
+    cheers: [t("Quack?"), t("Quack!"), t("Big quack!"), t("Bigger quack!"), t("Evacuate!"), t("Run!!"), t("All hail the duck!")],
   },
   cows: {
     opening: "beam", closing: [["moo", 0, 0.8], ["beam", 1, 0.5]], lead: 0.2,
-    cheers: ["Moo?", "Moo!", "Mooo!", "Udder chaos!", "Herd it all!", "Moo-ve over!", "Holy cow!!"],
+    cheers: [t("Moo?"), t("Moo!"), t("Mooo!"), t("Udder chaos!"), t("Herd it all!"), t("Moo-ve over!"), t("Holy cow!!")],
   },
   slides: {
     opening: null, closing: [["applause", 0, 0.7]], lead: 0,
-    cheers: ["Any questions?", "Next slide!", "Great teamwork!", "Synergy!", "Record quarter!", "Slide 47 of 47!", "THE END!!"],
+    cheers: [t("Any questions?"), t("Next slide!"), t("Great teamwork!"), t("Synergy!"), t("Record quarter!"), t("Slide 47 of 47!"), t("THE END!!")],
   },
   wolf: {
     opening: "rolling", closing: [["howl", 0, 0.8], ["lightning", 4, 0.4]], lead: 0.2,
-    cheers: ["Not bad, brother", "Born to ron", "Ride or die!", "Lone wolf!", "Full moon!", "Run with the pack!", "Legends never fold!!"],
+    cheers: [t("Not bad, brother"), t("Born to ron"), t("Ride or die!"), t("Lone wolf!"), t("Full moon!"), t("Run with the pack!"), t("Legends never fold!!")],
   },
   roses: {
     opening: "sparkle", closing: [["harp", 0, 0.7]], lead: 0,
-    cheers: ["Good morning!", "Have a nice day!", "Share if you agree!", "Send to 10 friends!", "So blessed!", "Forwarded many times!", "Blessings to all!!"],
+    cheers: [t("Good morning!"), t("Have a nice day!"), t("Share if you agree!"), t("Send to 10 friends!"), t("So blessed!"), t("Forwarded many times!"), t("Blessings to all!!")],
   },
   heist: {
     opening: "sneak", closing: [["vault", 0, 0.8]], lead: 0,
-    cheers: ["One coin…", "Easy money!", "Clean getaway!", "They took the lot!", "Perfect crime!", "Bank's empty!", "Crime of the century!!"],
+    cheers: [t("One coin…"), t("Easy money!"), t("Clean getaway!"), t("They took the lot!"), t("Perfect crime!"), t("Bank's empty!"), t("Crime of the century!!")],
   },
   kaiju: {
     opening: "roar", closing: [["slam", 0, 0.7], ["fanfare", 1, 0.4]], lead: 0,
-    cheers: ["It got bored…", "Go home!", "Kapow!", "City saved!", "Into orbit!", "Monster mash!", "Hero of the tiles!!"],
+    cheers: [t("It got bored…"), t("Go home!"), t("Kapow!"), t("City saved!"), t("Into orbit!"), t("Monster mash!"), t("Hero of the tiles!!")],
   },
   soap: {
     opening: "sting", closing: [["slap", 0, 0.8], ["lightning", 4, 0.4]], lead: 0,
-    cheers: ["How rude.", "Slap!", "Betrayal!", "How could you?!", "Double slap!", "I want a divorce!", "To be continued!!"],
+    cheers: [t("How rude."), t("Slap!"), t("Betrayal!"), t("How could you?!"), t("Double slap!"), t("I want a divorce!"), t("To be continued!!")],
   },
 };
 
@@ -171,7 +172,7 @@ export function planOutcome(rules: RulesetId, outcome: Extract<Outcome, { ok: tr
 }
 
 /** Made-up wins to try a style with, from modest to absurd. */
-export const SIZES = [["small", "2,000"], ["big", "8,000"], ["huge", "16,000"], ["yakuman", "Yakuman"]] as const;
+export const SIZES = [["small", "2,000"], ["big", "8,000"], ["huge", "16,000"], ["yakuman", t("Yakuman")]] as const;
 export type Size = (typeof SIZES)[number][0];
 
 export function sampleShow(style: StyleName, size: Size): Show {

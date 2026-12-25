@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useState } from "react";
 import { SIZES, STYLES } from "../callout/show";
 import type { Size, StyleName } from "../callout/show";
@@ -12,9 +13,9 @@ interface GalleryProps {
   readonly onClose: () => void;
 }
 
-const ENDINGS = [["double", "Double ron"], ["draw", "Exhaustive draw"]] as const;
+const ENDINGS = [["double", t("Double ron")], ["draw", t("Exhaustive draw")]] as const;
 const Poster = ({ name, title, onPlay }: { readonly name: string; readonly title: string; readonly onPlay: () => void }) => (
-  <button type="button" className={s.poster} aria-label={`Play ${title}`} onClick={onPlay}>
+  <button type="button" className={s.poster} aria-label={t("Play {title}", { title })} onClick={onPlay}>
     <img src={`${import.meta.env.BASE_URL}wins/${name}.webp`} alt="" width="300" height="400" loading="lazy" />
     <span className={s.play} aria-hidden="true" />
   </button>
@@ -26,24 +27,24 @@ export const Gallery = ({ style, onStyle, onPlay, onEnding, onClose }: GalleryPr
   // What to go back to when "Surprise me" is switched off.
   const [last, setLast] = useState<StyleName>(style === "random" ? "inferno" : style);
   return (
-    <Sheet title="Win gallery" onClose={onClose}>
-      <Choice label="Size of the win" fill value={size} options={SIZES} onChange={setSize} />
+    <Sheet title={t("Win gallery")} onClose={onClose}>
+      <Choice label={t("Size of the win")} fill value={size} options={SIZES} onChange={setSize} />
       <ul className={s.styles}>
         {STYLES.filter(([name]) => name !== "random").map(([name, title]) => (
           <li key={name} data-mine={name === style}>
             <Poster name={name} title={title} onPlay={() => onPlay(name, size)} />
             <span className={s.title}>{title}</span>
-            <Button look={name === style ? "primary" : "plain"} aria-pressed={name === style} aria-label={`Use ${title}`}
+            <Button look={name === style ? "primary" : "plain"} aria-pressed={name === style} aria-label={t("Use {title}", { title })}
               onClick={() => { setLast(name); onStyle(name); }}>
-              {name === style ? "In use" : "Use"}
+              {name === style ? t("In use") : t("Use")}
             </Button>
           </li>
         ))}
       </ul>
-      <Row label="A surprise every win">
-        <Switch label="A surprise every win" checked={style === "random"} onChange={(on) => onStyle(on ? "random" : last)} />
+      <Row label={t("A surprise every win")}>
+        <Switch label={t("A surprise every win")} checked={style === "random"} onChange={(on) => onStyle(on ? "random" : last)} />
       </Row>
-      <Title>Other endings</Title>
+      <Title>{t("Other endings")}</Title>
       <ul className={s.styles}>
         {ENDINGS.map(([name, title]) => <li key={name}><Poster name={name} title={title} onPlay={() => onEnding(name)} /><span className={s.title}>{title}</span></li>)}
       </ul>

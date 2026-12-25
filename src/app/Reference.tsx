@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useState } from "react";
 import { basePoints, canBe, groupFu, payments } from "../score/points";
 import { TENHOU } from "../score/types";
@@ -10,13 +11,13 @@ import { Named, YakuNamed } from "../look/Named";
 import { amount, limitName, plainName, useLook } from "../look/names";
 import { formatPoints } from "../look/words";
 
-const TABS = [["yaku", "Yaku"], ["hands", "Hands"], ["points", "Points"], ["fu", "Fu"]] as const;
+const TABS = [["yaku", t("Yaku")], ["hands", t("Hands")], ["points", t("Points")], ["fu", t("Fu")]] as const;
 
 const YakuTable = () => (
   <>
-  <Muted>Han for a closed hand (menzen: nothing called) and an open one.</Muted>
+  <Muted>{t("Han for a closed hand (menzen: nothing called) and an open one.")}</Muted>
   <Grid
-    label="Yaku" columns={["", "Closed", "Open"]}
+    label={t("Yaku")} columns={["", t("Closed"), t("Open")]}
     rows={RIICHI_GUIDE.flatMap(([, entries]) => entries).map(({ id, closed, open }) => [
       <YakuNamed key={id} id={id} />,
       // A yakuman is one whether or not anything is called, if it can be made that way at all.
@@ -36,24 +37,24 @@ const PointsTable = () => {
     const { base } = basePoints(han, fu, TENHOU);
     const { payment } = payments(base, { win, seatWind: seat === "dealer" ? 0 : 1, roundWind: 0 } as Situation);
     if (payment.type === "ron") return formatPoints(payment.discarder);
-    if (payment.type === "dealerTsumo") return <>{formatPoints(payment.each)}<br />each</>;
+    if (payment.type === "dealerTsumo") return <>{formatPoints(payment.each)}<br />{t("each")}</>;
     return <>{formatPoints(payment.others)}<br />{formatPoints(payment.dealer)}</>;
   };
   const limits = [["5", 5], ["6–7", 6], ["8–10", 8], ["11–12", 11], ["13+", 13]] as const;
   return (
     <>
       <div className={s.lookUp}>
-        <Choice label="Winner" value={seat} onChange={setSeat} options={[["other", "Non-dealer"], ["dealer", "Dealer"]]} />
-        <Choice label="Win" value={win} onChange={setWin} options={[["ron", "Ron"], ["tsumo", "Tsumo"]]} />
+        <Choice label={t("Winner")} value={seat} onChange={setSeat} options={[["other", t("Non-dealer")], ["dealer", t("Dealer")]]} />
+        <Choice label={t("Win")} value={win} onChange={setWin} options={[["ron", t("Ron")], ["tsumo", t("Tsumo")]]} />
       </div>
-      {win === "tsumo" && seat === "other" && <Muted>The top number is from each non-dealer, the one below from the dealer.</Muted>}
+      {win === "tsumo" && seat === "other" && <Muted>{t("The top number is from each non-dealer, the one below from the dealer.")}</Muted>}
       <Grid
-        label="Points by han and fu" columns={["", ...HAN.map((han) => amount(han, "han"))]}
+        label={t("Points by han and fu")} columns={["", ...HAN.map((han) => amount(han, "han"))]}
         rows={FU.map((fu) => [amount(fu, "fu"), ...HAN.map((han) => (canBe(han, fu, win) ? paid(han, fu) : "–"))])}
       />
-      <Title>From 5 han, fu no longer matters</Title>
+      <Title>{t("From 5 han, fu no longer matters")}</Title>
       <Grid
-        label="Points for limit hands" columns={["", "Limit", "Points"]}
+        label={t("Points for limit hands")} columns={["", t("Limit"), t("Points")]}
         rows={limits.map(([label, han]) => [`${label} ${plainHan()}`, <Named key={label} name={limitName(basePoints(han, 30, TENHOU).limit!)} />, paid(han, 30)])}
       />
     </>
@@ -66,26 +67,26 @@ const NORTH = { win: "ron", seatWind: 0, roundWind: 0 } as Situation;
 const FuTable = () => {
   const set = (type: "triplet" | "kan", open: boolean, kind: number) => groupFu({ type, kind, open } as Parameters<typeof groupFu>[0], NORTH, TENHOU);
   // A 2 of man, then a 1.
-  const row = (type: "triplet" | "kan", open: boolean) => [`${open ? "Called" : "Closed"} ${type === "triplet" ? "triplet" : "quad"}`, set(type, open, 1), set(type, open, 0)];
+  const row = (type: "triplet" | "kan", open: boolean) => [type === "triplet" ? (open ? t("Called triplet") : t("Closed triplet")) : open ? t("Called quad") : t("Closed quad"), set(type, open, 1), set(type, open, 0)];
   return (
     <>
-      <Muted>Add these up, then round up to the next 10.</Muted>
+      <Muted>{t("Add these up, then round up to the next 10.")}</Muted>
       <Grid
-        label="Fu for the hand" columns={["", amount(1, "fu").replace(/^1\s*/, "")]}
+        label={t("Fu for the hand")} columns={["", amount(1, "fu").replace(/^1\s*/, "")]}
         rows={[
-          ["Every hand", 20],
-          ["Closed hand won by ron", "+10"],
-          ["Tsumo, except with pinfu", "+2"],
-          ["Waiting on one tile: edge, middle or pair", "+2"],
-          ["Pair of dragons, your wind or the round’s", "+2"],
-          ["Pair of a wind that is both", `+${TENHOU.doubleWindPairFu}`],
+          [t("Every hand"), 20],
+          [t("Closed hand won by ron"), "+10"],
+          [t("Tsumo, except with pinfu"), "+2"],
+          [t("Waiting on one tile: edge, middle or pair"), "+2"],
+          [t("Pair of dragons, your wind or the round’s"), "+2"],
+          [t("Pair of a wind that is both"), `+${TENHOU.doubleWindPairFu}`],
         ]}
       />
-      <Title>Triplets and quads</Title>
-      <Grid label="Fu for sets" columns={["", "2 to 8", "1, 9, honors"]} rows={[row("triplet", true), row("triplet", false), row("kan", true), row("kan", false)]} />
-      <Muted>Runs add nothing. A triplet finished by ron counts as called.</Muted>
-      <Title>Always the same</Title>
-      <Grid label="Fixed fu" columns={["", ""]} rows={[["Seven pairs", 25], ["Tsumo with pinfu", 20], ["Called hand with nothing to add, by ron", 30]]} />
+      <Title>{t("Triplets and quads")}</Title>
+      <Grid label={t("Fu for sets")} columns={["", t("2 to 8"), t("1, 9, honors")]} rows={[row("triplet", true), row("triplet", false), row("kan", true), row("kan", false)]} />
+      <Muted>{t("Runs add nothing. A triplet finished by ron counts as called.")}</Muted>
+      <Title>{t("Always the same")}</Title>
+      <Grid label={t("Fixed fu")} columns={["", ""]} rows={[[t("Seven pairs"), 25], [t("Tsumo with pinfu"), 20], [t("Called hand with nothing to add, by ron"), 30]]} />
     </>
   );
 };
@@ -96,9 +97,9 @@ export const Reference = ({ onClose }: { readonly onClose: () => void }) => {
   useLook();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("yaku");
   return (
-    <Sheet title="Reference" onClose={onClose}>
+    <Sheet title={t("Reference")} onClose={onClose}>
       <div className={s.reference}>
-        <Choice fill label="Show" value={tab} onChange={setTab} options={TABS} />
+        <Choice fill label={t("Show")} value={tab} onChange={setTab} options={TABS} />
         {tab === "yaku" ? <YakuTable /> : tab === "hands" ? <Guide /> : tab === "points" ? <PointsTable /> : <FuTable />}
       </div>
     </Sheet>

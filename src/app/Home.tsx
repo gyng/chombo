@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, PointerEvent } from "react";
 import type { Voice } from "../sound/sound";
@@ -153,7 +154,7 @@ export const Home = ({ start, tabs, dragon, onDragon, voice, taming, onTaming, c
         <div ref={behind} className={d.behind} data-still={state === "broken"} data-shakes />
         <div className={s.waking} data-waking aria-hidden="true">
           <span>{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</span>
-          Waking the dragon
+          {t("Waking the dragon")}
         </div>
         <Mute className={s.mute} />
         <div ref={front} className={d.front} data-shakes />
@@ -166,24 +167,24 @@ export const Home = ({ start, tabs, dragon, onDragon, voice, taming, onTaming, c
               changeLook({ title: TITLES[next]![0] });
             }}
           />
-          <p className={s.subtitle}>MAHJONG TOOLKIT</p>
+          <p className={s.subtitle}>{t("MAHJONG TOOLKIT")}</p>
         </div>
         {taming ? (
-          <section className={s.taming} aria-label="Dragon">
-            <Title side={<Button look="primary" onClick={() => onTaming(false)}>Done</Button>}>Dragon</Title>
-            <Row label="Look"><Pick label="Look" value={dragon.look} options={LOOKS} onChange={(next) => onDragon({ ...dragon, look: next })} /></Row>
-            <Row label="Colors"><Pick label="Colors" value={dragon.colors} options={COLORS} onChange={(colors) => onDragon({ ...dragon, colors })} /></Row>
-            <Row label="Mood"><Pick label="Mood" value={dragon.energy} options={ENERGIES} onChange={(energy) => onDragon({ ...dragon, energy })} /></Row>
-            <div className={s.moves} role="group" aria-label="Tell it to">
+          <section className={s.taming} aria-label={t("Dragon")}>
+            <Title side={<Button look="primary" onClick={() => onTaming(false)}>{t("Done")}</Button>}>{t("Dragon")}</Title>
+            <Row label={t("Look")}><Pick label={t("Look")} value={dragon.look} options={LOOKS} onChange={(next) => onDragon({ ...dragon, look: next })} /></Row>
+            <Row label={t("Colors")}><Pick label={t("Colors")} value={dragon.colors} options={COLORS} onChange={(colors) => onDragon({ ...dragon, colors })} /></Row>
+            <Row label={t("Mood")}><Pick label={t("Mood")} value={dragon.energy} options={ENERGIES} onChange={(energy) => onDragon({ ...dragon, energy })} /></Row>
+            <div className={s.moves} role="group" aria-label={t("Tell it to")}>
               {MOVES.map(([move, label]) => (
                 <Button key={move} disabled={state !== "shown"} onClick={() => { unlockSound(); live.current?.move(move); }}>{label}</Button>
               ))}
             </div>
           </section>
-        ) : <nav className={s.menu} aria-label="Home">
+        ) : <nav className={s.menu} aria-label={t("Home")}>
           <span className={s.start} data-shakes>
             <Button big look="primary" className={s.main} onClick={start.onSelect}>{start.label}</Button>
-            {start.onCamera && <IconAction icon="camera" aria-label="Scan with the camera" className={s.main} data-look="primary" onClick={start.onCamera} />}
+            {start.onCamera && <IconAction icon="camera" aria-label={t("Scan with the camera")} className={s.main} data-look="primary" onClick={start.onCamera} />}
           </span>
           <span className={s.tabs}>
             {tabs.map((tab) => "choices" in tab

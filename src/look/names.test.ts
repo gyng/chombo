@@ -17,7 +17,7 @@ test("everything the other rulesets score for has a native name", () => {
 
 test("the trimmed fonts have every character", () => {
   const have = readFileSync("src/ui/fonts/characters.txt", "utf8");
-  const files = globSync("src/**/*.{ts,tsx,txt}").filter((file) => !/fonts|\.test\./.test(file));
+  const files = globSync("src/**/*.{ts,tsx,txt,json}").filter((file) => !/fonts|\.test\./.test(file));
   const used = new Set(files.flatMap((file) => [...readFileSync(file, "utf8")]).filter((letter) => letter > "\u017f"));
   // If this fails, run: python tools/make_fonts.py
   expect([...used].filter((letter) => !have.includes(letter))).toEqual([]);

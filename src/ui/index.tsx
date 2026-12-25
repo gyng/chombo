@@ -1,3 +1,4 @@
+import { t } from "../i18n/i18n";
 import {
   Button as ThemeButton, Dialog as ThemeDialog, DropdownMenu, Heading, Link as ThemeLink, IconButton, RadioCards, SegmentedControl, Select, Slider as ThemeSlider,
   Switch as ThemeSwitch, Table, Text, Theme,
@@ -160,13 +161,13 @@ interface StepperProps {
 export const Stepper = ({ label, value, onChange, from = 0, to = Infinity, by = 1 }: StepperProps) => (
   <div className={s.stepper} role="group" aria-label={label}>
     <IconButton
-      className={s.key} size="3" variant="soft" highContrast aria-label={`Fewer ${label}`}
+      className={s.key} size="3" variant="soft" highContrast aria-label={t("Fewer {label}", { label })}
       disabled={value <= from} onClick={() => onChange(value - by)}
     >
       <Icon name="minus" />
     </IconButton>
     <output>{value}</output>
-    <IconButton className={s.key} size="3" variant="soft" highContrast aria-label={`More ${label}`} disabled={value >= to} onClick={() => onChange(value + by)}>
+    <IconButton className={s.key} size="3" variant="soft" highContrast aria-label={t("More {label}", { label })} disabled={value >= to} onClick={() => onChange(value + by)}>
       <Icon name="plus" />
     </IconButton>
   </div>
@@ -271,7 +272,7 @@ export const Menu = ({ children, items }: MenuProps) => {
       <DropdownMenu.Content size="2" variant="soft" highContrast className={s.menu} collisionPadding={8}>
         {inner && "items" in inner ? (
           <>
-            <DropdownMenu.Item key="back" ref={focusOn} onSelect={goTo(null)}><Icon name="left" />Back</DropdownMenu.Item>
+            <DropdownMenu.Item key="back" ref={focusOn} onSelect={goTo(null)}><Icon name="left" />{t("Back")}</DropdownMenu.Item>
             {inner.items.map(menuItem)}
           </>
         ) : items.map((item) => "items" in item
@@ -378,7 +379,7 @@ export const Sheet = ({ title, end, children, onClose }: SheetProps) => (
     <ThemeDialog.Content size="3" maxWidth="440px" aria-describedby={undefined}>
       <ThemeDialog.Title size="4" weight="medium">{title}</ThemeDialog.Title>
       {children}
-      <div className={s.sheetEnd}>{end ?? <Button look="primary" onClick={onClose}>Done</Button>}</div>
+      <div className={s.sheetEnd}>{end ?? <Button look="primary" onClick={onClose}>{t("Done")}</Button>}</div>
     </ThemeDialog.Content>
   </ThemeDialog.Root>
 );

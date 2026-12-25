@@ -1,5 +1,6 @@
+import { t } from "../i18n/i18n";
 /** The looks a tile can have. Their art is drawn by tools/make_tiles.py, and their colors on the page are in tiles.css. */
-export const TILE_STYLES = [["classic", "Classic"], ["midnight", "Midnight"], ["brush", "Brush"], ["numbers", "Big numbers"], ["neon", "Neon"], ["pixel", "Pixel"]] as const;
+export const TILE_STYLES = [["classic", t("Classic")], ["midnight", t("Midnight")], ["brush", t("Brush")], ["numbers", t("Big numbers")], ["neon", t("Neon")], ["pixel", t("Pixel")]] as const;
 export type TileStyle = (typeof TILE_STYLES)[number][0];
 
 /** For tiles that aren't drawn by the page's own styles: the front, the sides and the back. */
