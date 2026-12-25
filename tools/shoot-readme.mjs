@@ -45,7 +45,8 @@ const shots = {
     await page.screenshot({ path: `${out}/camera.jpg`, ...jpeg });
   },
   async scan() {
-    const page = await open();
+    // Or the title may be caught in the middle of a glitch.
+    const page = await open({ reducedMotion: "reduce" });
     await page.locator("input[data-photo='Choose photo']").setInputFiles("data/hand.jpg");
     await button(page, "Score").waitFor();
     await page.waitForTimeout(400);

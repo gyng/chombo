@@ -21,6 +21,9 @@ node tools/compare.mjs old/dist dist  # the same work in two builds, turn by tur
 node tools/check-game.mjs   # moving between hands and between rules; needs Chrome
 python tools/make_fonts.py  # run after adding Japanese or Chinese text; a unit test fails if you forget
 node tools/check-themes.mjs  # every theme, how easy it is to read, and quick changes; needs Chrome
+node tools/check-links.mjs  # links to screens and shared hands, see links.md; needs Chrome
+node tools/shoot-readme.mjs  # retakes the README pictures; needs Chrome and pictures in data/
+node tools/film-readme.mjs  # films its GIFs; needs Chrome and ffmpeg
 node tools/check-endings.mjs  # draws, double ron, the win gallery and mute; needs Chrome
 node tools/check-translatable.mjs  # finds text on screen that nobody could translate; needs Chrome
 node tools/check-languages.mjs  # the main screens in every language; needs Chrome
