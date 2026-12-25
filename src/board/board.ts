@@ -15,7 +15,8 @@ import { bounceOf, clayOf, clothOf, newPaint } from "./light";
 import type { Level } from "./light";
 import { HAND, MIDDLE, placesOf, TILE } from "./places";
 import { sparksOf } from "./sparks";
-import { dropped, knock, lying, move, pushed, thrown } from "./motion";
+import { dropped, knock, lying, move, pushed, slammed, LIFTED, thrown } from "./motion";
+import { SLAMS } from "./slams";
 import type { Body, Rest } from "./motion";
 import type { Place, Pose } from "./places";
 
@@ -174,6 +175,15 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
     onSlow();
   };
 
+  /** The tiles that lead a set on its way to the corner. The table shakes when they land. */
+  const slams = new Set<Body>();
+  function impact(at: Vector3, force: number, now: number) {
+    struck = now;
+    hardness = force * 0.42;
+    strikeAt = at.clone();
+    if (force > 0.9) sparks?.burst(at, now);
+    if (force > 0.8) clack("table", force);
+  }
   const matrix = new Matrix4(), one = new Vector3(1, 1, 1), leaning = new Quaternion();
   function frame(now: number) {
     asked = 0;
@@ -184,8 +194,9 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
       if (move(body, now, gap, (hit) => {
         if (hit.force > 0) clack("tile", hit.force);
         if (hit.force > 0.3) knock(all.values(), hit, body);
+        if (slams.delete(body)) impact(hit.at, hit.force, now);
       })) busy = true;
-      if (i < MOST) { tiles.setMatrixAt(i, matrix.compose(body.at, body.turn, one)); faces.setX(i, body.face); }
+      if (i < MOST) { tiles.setMatrixAt(i, matrix.compose(body.at, body.turn, one.setScalar(body.size))); faces.setX(i, body.face); }
       i++;
     }
     tiles.count = Math.min(i, MOST);
@@ -318,18 +329,30 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
     // Everything is prepared before it is shown, off to the side where the phone allows it.
     ready: Promise.all([dress(style), renderer.compileAsync(scene, camera).then(() => onProgress(0.95))]).then(() => {}),
     show(view, words) {
-      const now = performance.now(), first = all.size === 0, still = calm || (first && settled), there = new Set<string>();
+      const now = performance.now(), first = all.size === 0, still = calm || (first && settled), there = new Set<string>(), places = placesOf(view);
+      for (const { key } of places) there.add(key);
+      // A called tile leaves from where it lay.
+      const taken = [...all].find(([key]) => key.startsWith("pond") && !there.has(key))?.[1];
       let nth = 0;
-      for (const place of placesOf(view)) {
-        there.add(place.key);
+      for (const place of places) {
         const to = restOf(place), old = all.get(place.key), face = place.tile ? faceOf(place.tile) : -1;
         if (old && old.to.at.distanceTo(to.at) < 0.01 && old.to.turn.angleTo(to.turn) < 0.01) { old.face = face; continue; }
         if (still) { all.set(place.key, lying(face, to)); continue; }
         const from = old ? { at: old.at.clone(), turn: old.turn.clone() } : restOf({ ...place.from, sideways: false });
+        if (place.set && !old && !first) {
+          const { n, x, z, type } = place.set, added = place.key.endsWith("added"), how = added ? SLAMS.openKan : SLAMS[type];
+          // They come together in front of whoever called, in the order they will lie in.
+          const meet = restOf({ seat: place.seat, x: 2.4 + (place.x - x) * LIFTED, z: HAND - 3.1 + (place.z - z) * LIFTED, pose: "up", sideways: place.sideways });
+          meet.at.y = 3.4 + n * 0.01;
+          const body = slammed(face, place.sideways && !added && taken ? { at: taken.at.clone(), turn: taken.turn.clone() } : from, meet, to, now, how, Boolean(place.leads));
+          if (place.leads) slams.add(body);
+          all.set(place.key, body);
+          continue;
+        }
         const [where, player, number] = place.key.split(" "), later = now + (first ? nth++ * 7 : 0);
         // One click for a whole set, and a rattle for the deal.
         all.set(place.key, !old && !first && where === "pond" ? thrown(face, from, to, now, place.sideways)
-          : pushed(face, from, to, later, first ? 0.38 : 0.34, old && place.pose === "up" ? 0.9 : 0.8, first ? (nth % 5 === 0 ? 0.25 : 0) : where === "meld" && place.sideways ? 0.75 : Number(number) === 0 && player ? 0.4 : 0));
+          : pushed(face, from, to, later, first ? 0.38 : 0.34, old && place.pose === "up" ? 0.9 : 0.8, first ? (nth % 5 === 0 ? 0.25 : 0) : Number(number) === 0 && player ? 0.4 : 0));
       }
       for (const key of all.keys()) if (!there.has(key)) all.delete(key);
       for (const [seat, one] of sticks.entries()) {

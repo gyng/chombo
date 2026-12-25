@@ -76,9 +76,9 @@ const playing = new Set<AudioBufferSourceNode>();
 /** Goes up at every hush, so a sound still loading then is not played late. */
 let hushes = 0;
 /** Start a sound and give back how long it lasts, in seconds. */
-async function start(path: string, volume: number): Promise<number> {
+async function start(path: string, volume: number, wait = 0): Promise<number> {
   if (!context) return 0;
-  const asked = hushes;
+  const asked = hushes, at = context.currentTime + wait;
   const sound = await load(path);
   if (!sound || asked !== hushes) return 0;
   const source = context.createBufferSource();
@@ -88,13 +88,13 @@ async function start(path: string, volume: number): Promise<number> {
   source.connect(gain).connect(master!);
   source.onended = () => playing.delete(source);
   playing.add(source);
-  source.start();
+  source.start(at);
   return sound.duration;
 }
 
 export const say = (voice: Voice, line: Line) => (voice === "off" ? Promise.resolve(0) : start(`${voice}/${line}`, 1));
-export const sound = (voice: Voice, effect: Effect, volume = 0.55) =>
-  voice === "off" ? Promise.resolve(0) : start(effect, volume);
+export const sound = (voice: Voice, effect: Effect, volume = 0.55, /** In seconds. */ wait = 0) =>
+  voice === "off" ? Promise.resolve(0) : start(effect, volume, wait);
 export function prepare(voice: Voice, lines: readonly Line[], effects: readonly Effect[]) {
   if (voice === "off" || !context) return;
   for (const line of lines) void load(`${voice}/${line}`);

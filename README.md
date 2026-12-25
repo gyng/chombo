@@ -100,6 +100,7 @@ MIT, apart from:
 - The letter shapes in `src/callout/letters`, all from Google Fonts under the SIL Open Font License 1.1: Reggae One,
   Train One, Yuji Boku, Yuji Mai, Mochiy Pop One, Potta One, Dela Gothic One, DotGothic16, WDXL Lubrifont JP N,
   RocknRoll One, Kaisei Tokumin and Yusei Magic.
+- The words called out in the game, in `src/app/calls.json`: Reggae One, SIL Open Font License 1.1.
 - Noto Sans CJK and Geist Pixel in `src/ui/fonts`: SIL Open Font License 1.1.
 - The voices and sounds in `public/sounds`: made with ElevenLabs, and covered by its terms rather than MIT.
 - The tiles photographed in `docs/images`: from

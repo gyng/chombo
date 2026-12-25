@@ -82,6 +82,14 @@ async function game(width, height, deep, muted) {
     for (const [i, one] of ponds.entries()) for (const other of ponds.slice(i + 1)) {
       if (one.some((a) => other.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2))) out.push("discards on top of each other");
     }
+    // Names stay readable on the flat table. In 3D its tiles are drawn elsewhere.
+    if (!document.querySelector("main[data-deep=on]")) {
+      const tiles = [...document.querySelectorAll("[data-board] [data-meld] > *, [data-board] [data-hand-of] > *")].filter((e) => !e.closest("[data-meld]")?.getAnimations().length).map((e) => e.getBoundingClientRect());
+      for (const name of document.querySelectorAll("[data-name]")) {
+        const a = name.getBoundingClientRect();
+        if (tiles.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2)) out.push(`tiles over a name: ${name.textContent}`);
+      }
+    }
     if (/NaN|undefined|\[object/.test(document.body.innerText)) out.push("nonsense");
     return [...new Set(out)];
   });

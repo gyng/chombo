@@ -10,8 +10,8 @@ interface DeepTableProps {
   readonly words: Words;
   readonly tiles: TileStyle;
   readonly level: Level;
-  /** The last thing called out, and by which seat. */
-  readonly said: { readonly seat: number; readonly hard: boolean; readonly key: number } | null;
+  /** Whoever just declared riichi. Other calls are heard when their tiles land. */
+  readonly riichi: { readonly seat: number; readonly key: number } | null;
   /** The element whose place on the page the table takes. */
   readonly over: string;
   readonly className: string | undefined;
@@ -22,7 +22,7 @@ interface DeepTableProps {
 }
 
 /** The table drawn by the graphics chip, over the flat one. That one stays in the page for anybody who can't see this. */
-export const DeepTable = ({ view, words, tiles, level, said, over, className, onReady, onBroken, onSlow, onProgress }: DeepTableProps) => {
+export const DeepTable = ({ view, words, tiles, level, riichi, over, className, onReady, onBroken, onSlow, onProgress }: DeepTableProps) => {
   const canvas = useRef<HTMLCanvasElement>(null), board = useRef<Board | null>(null), before = useRef(false);
   const latest = useRef({ view, words, tiles, onReady, onBroken, onSlow, onProgress });
   useEffect(() => { latest.current = { view, words, tiles, onReady, onBroken, onSlow, onProgress }; });
@@ -69,6 +69,6 @@ export const DeepTable = ({ view, words, tiles, level, said, over, className, on
 
   useEffect(() => board.current?.show(view, words));
   useEffect(() => { void board.current?.dress(tiles); }, [tiles]);
-  useEffect(() => { if (said) board.current?.strike(said.seat, said.hard); }, [said]);
+  useEffect(() => { if (riichi) board.current?.strike(riichi.seat, true); }, [riichi?.key]);
   return <canvas ref={canvas} className={className} hidden />;
 };

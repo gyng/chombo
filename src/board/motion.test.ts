@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { expect, it } from "vitest";
-import { dropped, knock, lying, move, thrown } from "./motion";
+import { dropped, knock, lying, move, slammed, thrown } from "./motion";
+import { SLAMS, slamTime } from "./slams";
 import type { Hit } from "./motion";
 
 const rest = (x: number, y: number, z: number) => ({ at: new Vector3(x, y, z), turn: new Quaternion() });
@@ -34,4 +35,18 @@ it("knocks neighbours, who come back to where they were", () => {
 it("drops a stick that soon lies still", () => {
   expect(dropped(0, 5).high).toBe(5);
   expect(dropped(1.2, 5)).toEqual({ high: 0, still: true });
+});
+
+it("slams a called set into the corner: together first, then down where it belongs, heard once", () => {
+  for (const [name, how] of Object.entries(SLAMS)) for (const gap of [8, 16, 33, 70]) for (const leads of [true, false]) {
+    const to = rest(8, 0.36, 9), body = slammed(0, rest(-1, 0.36, 4), rest(2, 3.4, 6), to, 0, how, leads), hits: number[] = [];
+    let now = 0, lowest = 9, largest = 0;
+    while (move(body, now, gap / 1000, () => hits.push(now)) && now < 3000) { lowest = Math.min(lowest, body.at.y); largest = Math.max(largest, body.size); now += gap; }
+    expect([name, body.at.distanceTo(to.at), body.size, hits.length]).toEqual([name, 0, 1, 1]);
+    expect(hits[0]! - slamTime(how) * 1000).toBeLessThan(gap + 1);
+    expect(lowest).toBeGreaterThan(0.35);
+    expect(largest).toBeGreaterThan(1.3);
+    // Over before the next player moves.
+    expect(now).toBeLessThan(1000);
+  }
 });

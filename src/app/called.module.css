@@ -1,0 +1,160 @@
+/* Beside the caller, on the left as they see it, because the tiles go to the right. */
+.called {
+  --hue: #ffb52e;
+  --deep: #8a3b00;
+  position: absolute;
+  top: 79%;
+  left: 27%;
+  z-index: 4;
+  display: grid;
+  justify-items: center;
+  width: 40%;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: leave 260ms ease-in calc(var(--lands) + 560ms) both;
+}
+.called[data-place="1"] {
+  top: 69%;
+  left: 76%;
+}
+.called[data-place="2"] {
+  top: 20%;
+  left: 72%;
+}
+.called[data-place="3"] {
+  top: 31%;
+  left: 24%;
+}
+.called[data-called-out="chi"] {
+  --hue: #4fe0a4;
+  --deep: #00513a;
+  width: 36%;
+}
+.called[data-called-out="kan"] {
+  --hue: #ff5b3a;
+  --deep: #5e0711;
+  width: 44%;
+}
+.called[data-called-out="riichi"] {
+  --hue: #ffdf6b;
+  --deep: #a30f1c;
+  left: 50%;
+  width: 82%;
+  animation-delay: 1150ms;
+}
+.called svg {
+  position: relative;
+  width: 100%;
+  overflow: visible;
+  rotate: -5deg;
+  animation: stamp 200ms cubic-bezier(.5, 0, .9, .6) both, jolt 300ms ease-out var(--lands);
+}
+.face {
+  fill: var(--hue);
+}
+.edge {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 46px;
+  stroke-linejoin: round;
+}
+.shade {
+  fill: var(--deep);
+  stroke: var(--deep);
+  stroke-width: 120px;
+  stroke-linejoin: round;
+  translate: 14px 26px;
+}
+.called > span {
+  position: relative;
+  padding: 1px 10px 2px;
+  border-radius: 99px;
+  background: var(--deep);
+  animation: appear 120ms ease-out 180ms both;
+}
+.called[data-called-out="riichi"][data-place="1"],
+.called[data-called-out="riichi"][data-place="3"] {
+  top: 50%;
+}
+/* A slash of color behind it. */
+.called > i {
+  position: absolute;
+  top: 12%;
+  right: -16%;
+  bottom: 22%;
+  left: -16%;
+  background: linear-gradient(90deg, transparent, var(--hue) 22% 78%, transparent);
+  opacity: 0.5;
+  transform: skewX(-24deg) rotate(-5deg);
+  animation: slash 260ms cubic-bezier(.1, .8, .2, 1) 90ms both;
+}
+.called[data-called-out="riichi"] > i {
+  right: -60%;
+  left: -60%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 34px, rgb(255 255 255 / 0.35) 34px 37px, transparent 37px 71px),
+    linear-gradient(90deg, transparent, #c4111f 18% 82%, transparent);
+  opacity: 0.92;
+  animation: slash 260ms cubic-bezier(.1, .8, .2, 1) 60ms both, rush 420ms linear infinite;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 2.7;
+    filter: blur(5px);
+  }
+  55% {
+    opacity: 1;
+  }
+}
+@keyframes jolt {
+  12% {
+    scale: 1.22;
+    translate: 2% -5%;
+  }
+  34% {
+    scale: 0.96;
+    translate: -2% 3%;
+  }
+  60% {
+    scale: 1.03;
+    translate: 1% -1%;
+  }
+}
+@keyframes slash {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes rush {
+  to {
+    background-position-x: -71px, 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .called,
+  .called svg,
+  .called > span,
+  .called > i,
+  .called[data-called-out="riichi"] > i {
+    animation: none;
+  }
+}

@@ -1,5 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { TILE } from "./places";
+import { slamTime } from "./slams";
+import type { Slam } from "./slams";
 
 /*
  * How tiles move. A thrown tile flies, lands on one edge, slides until friction stops it, and rocks flat, knocking its neighbours as it lands.
@@ -25,6 +27,8 @@ export interface Body {
   readonly speed: Vector3;
   spin: number;
   spinning: number;
+  /** Drawn this much larger, while it is held up to be seen. */
+  size: number;
 }
 interface Path {
   readonly start: number;
@@ -37,7 +41,7 @@ interface Path {
 }
 
 export const lying = (face: number, to: Rest): Body => ({
-  face, to, at: to.at.clone(), turn: to.turn.clone(), path: null, off: new Vector3(), speed: new Vector3(), spin: 0, spinning: 0,
+  face, to, at: to.at.clone(), turn: to.turn.clone(), path: null, off: new Vector3(), speed: new Vector3(), spin: 0, spinning: 0, size: 1,
 });
 
 /** Thrown from a hand onto the cloth. A hard one is slammed down. */
@@ -88,6 +92,51 @@ export function pushed(face: number, from: Rest, to: Rest, now: number, seconds:
   return body;
 }
 
+/** How much larger a set looks while it is held up. */
+export const LIFTED = 1.6;
+
+/** One tile of a called set. `meet` is where the set comes together; only the tile that leads is heard. */
+export function slammed(face: number, from: Rest, meet: Rest, to: Rest, now: number, how: Slam, leads: boolean): Body {
+  const body = lying(face, to), { gather, hang, dash } = how, lands = slamTime(how), settle = 0.24;
+  const way = to.at.clone().sub(meet.at).setY(0).normalize(), over = new Vector3().crossVectors(UP, way), tilted = new Quaternion();
+  body.at.copy(from.at);
+  body.turn.copy(from.turn);
+  body.path = {
+    start: now, end: now + (lands + settle) * 1000, lands: now + lands * 1000, force: leads ? how.force : 0, hit: false,
+    step(seconds, at, turn) {
+      if (seconds < gather) {
+        // Quickly at first, and a little too far, so that they clap together.
+        const part = seconds / gather - 1, along = 1 + 2.4 * part ** 3 + 1.4 * part ** 2;
+        at.lerpVectors(from.at, meet.at, along);
+        at.y = Math.max(at.y, to.at.y);
+        turn.slerpQuaternions(from.turn, meet.turn, Math.min(1, along));
+        body.size = 1 + (LIFTED - 1) * Math.min(1, along);
+      } else if (seconds < gather + hang) {
+        // Drawn back and up, like an arm about to come down.
+        const back = Math.sin(((seconds - gather) / hang) * (Math.PI / 2));
+        at.copy(meet.at).addScaledVector(way, -0.9 * back);
+        at.y += 0.8 * back;
+        turn.copy(meet.turn).premultiply(tilted.setFromAxisAngle(over, -0.35 * back));
+      } else if (seconds < lands) {
+        const part = ((seconds - gather - hang) / dash) ** 1.8;
+        at.copy(meet.at).addScaledVector(way, -0.9);
+        at.y += 0.8;
+        at.lerp(to.at, part);
+        turn.slerpQuaternions(meet.turn, to.turn, part);
+        body.size = LIFTED + (1 - LIFTED) * part;
+      } else {
+        // It hits the edge of the table and comes back.
+        body.size = 1;
+        const since = seconds - lands, bump = Math.exp(-since * 16) * Math.sin(since * 34) * how.force;
+        at.copy(to.at).addScaledVector(way, bump * 0.32);
+        at.y += Math.abs(bump) * 0.22;
+        turn.copy(to.turn).premultiply(tilted.setFromAxisAngle(over, -Math.abs(bump) * 0.1));
+      }
+    },
+  };
+  return body;
+}
+
 /** Whatever lies near a hit is pushed away and jumps, less the further off it is. */
 export function knock(bodies: Iterable<Body>, { at, force, hard }: Hit, except: Body) {
   const reach = hard ? 7 : 2.3, away = new Vector3();
@@ -110,7 +159,7 @@ export function move(body: Body, now: number, seconds: number, onHit: (hit: Hit)
   if (path) {
     path.step(Math.max(0, now - path.start) / 1000, body.at, body.turn);
     if (!path.hit && now >= path.lands) { path.hit = true; onHit({ at: to.at, force: path.force, hard: path.force > 0.8 }); }
-    if (now >= path.end) { body.path = null; body.at.copy(to.at); body.turn.copy(to.turn); }
+    if (now >= path.end) { body.path = null; body.size = 1; body.at.copy(to.at); body.turn.copy(to.turn); }
     return true;
   }
   if (off.lengthSq() + speed.lengthSq() + body.spin ** 2 + body.spinning ** 2 < 1e-5) {

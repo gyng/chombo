@@ -19,6 +19,8 @@ import type { Voice } from "../sound/sound";
 import type { Act } from "../table/table";
 import { Button, Dark, IconAction, Menu, Muted } from "../ui";
 import { Opening } from "./Opening";
+import { Called, landsAt } from "./Called";
+import { still } from "./sticks";
 import { cuesOf, FEW } from "./cues";
 import type { Call } from "./cues";
 import { HandResult } from "./HandResult";
@@ -61,10 +63,10 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
   const [lifted, setLifted] = useState<Tile | null>(null);
   const [declaring, setDeclaring] = useState(false);
   const [hinting, setHinting] = useState(false);
-  const [said, setSaid] = useState<{ readonly by: Player; readonly text: string; readonly hard: boolean; readonly key: number } | null>(null);
+  const [said, setSaid] = useState<{ readonly by: Player; readonly call: Call; readonly key: number } | null>(null);
   useEffect(() => {
     if (!said) return;
-    const timer = setTimeout(() => setSaid(null), 1100);
+    const timer = setTimeout(() => setSaid(null), 1500);
     return () => clearTimeout(timer);
   }, [said]);
 
@@ -76,11 +78,12 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
     if (ask) chime(NOTES[ask], LOUD[ask]);
     if (dora) { clack("tile", 0.7, 0.1); void sound(voice, "sparkle", 0.35); }
     if (call) {
-      const hard = call.what === "kan" || call.what === "riichi";
-      setSaid({ by: call.by, text: CALLED[call.what], hard, key: Date.now() });
+      setSaid({ by: call.by, call: call.what, key: Date.now() });
       void say(voice, call.what);
-      if (hard) void sound(voice, "slam", call.what === "riichi" ? 0.55 : 0.35);
-      clack(hard && flat ? "table" : "tile", 1);
+      // The noise is for when the tiles hit the table. In 3D the table clicks by itself.
+      const lands = still() ? 0 : landsAt(call.what);
+      if (call.what !== "chi") void sound(voice, "slam", { pon: 0.28, kan: 0.45, riichi: 0.55 }[call.what], lands);
+      if (flat) clack(call.what === "chi" ? "tile" : "table", 1, lands);
     }
     if (by === after.me || after.turn !== before.turn) { setLifted(null); setDeclaring(false); }
     if (!after.ending || before.ending) return;
@@ -187,7 +190,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
       {level !== "flat" && deep !== "off" && (
         <Suspense>
           <DeepTable
-            view={view} words={words} tiles={tileStyle} level={level} said={said && { seat: placeFrom(me, said.by), hard: said.hard, key: said.key }} over="[data-board]" className={s.deep}
+            view={view} words={words} tiles={tileStyle} level={level} riichi={said?.call === "riichi" ? { seat: placeFrom(me, said.by), key: said.key } : null} over="[data-board]" className={s.deep}
             onReady={() => setDrawn(level)} onBroken={() => setDrawn("broken")} onSlow={stepDown} onProgress={setPart}
           />
         </Suspense>
@@ -204,6 +207,8 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
         ))}
         {PLAYERS.map((player) => {
           const { held, melds, pond, riichi } = players[player], place = placeFrom(me, player), shown = ending?.shown[player];
+          // The set just called. A kan may be a tile added to an older pon.
+          const slams = said?.by !== player || said.call === "riichi" ? -1 : said.call === "kan" ? melds.findLastIndex(({ tiles }) => tiles.length === 4) : melds.length - 1;
           return (
             <section
               key={player} className={s.seat} style={{ "--turn": `${place * -90}deg` } as CSSProperties} data-turn={turn === player}
@@ -225,17 +230,17 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
               </ol>
               <div className={s.edge}>
                 {place > 0 && (shown
-                  ? <span className={s.set}>{shown.map((tile, i) => <span key={i}><TileFace tile={tile} /></span>)}</span>
-                  : <span className={s.set} role="img" aria-label={t("{count} tiles", { count: held, one: "{count} tile" })}>{Array.from({ length: held }, (_, i) => <i key={i} />)}</span>)}
+                  ? <span className={s.set} data-hand-of>{shown.map((tile, i) => <span key={i}><TileFace tile={tile} /></span>)}</span>
+                  : <span className={s.set} data-hand-of role="img" aria-label={t("{count} tiles", { count: held, one: "{count} tile" })}>{Array.from({ length: held }, (_, i) => <i key={i} />)}</span>)}
                 {melds.map((meld, i) => (
-                  <span key={i} className={s.set}>{meld.tiles.map((tile, at) =>
+                  <span key={i} className={s.set} data-meld={meld.type} data-slams={i === slams} style={{ order: -i }}>{meld.tiles.map((tile, at) =>
                     <span key={at} data-called={meld.called?.kind === tile.kind && at === 0}><TileFace tile={tile} /></span>)}</span>
                 ))}
               </div>
             </section>
           );
         })}
-        {said && <strong key={said.key} className={s.said} data-hard={said.hard} data-place={placeFrom(me, said.by)}>{said.text}</strong>}
+        {said && <Called key={said.key} call={said.call} text={CALLED[said.call]} place={placeFrom(me, said.by)} />}
         {!ending && !loading && (
           <strong key={`${game.roundWind} ${game.dealer} ${game.honba}`} className={s.round} aria-hidden="true">
             {middle[0]}<small>{game.dealer === me ? t("You deal") : t("{who} deals", { who: nameOf(me, game.dealer) })}</small>

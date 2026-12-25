@@ -31,6 +31,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 ### Play a game
 
 - **Riichi against three computer players.** Tap **Play mahjong** on the home screen for an East-only or an East and South game. They only know what a player at the table would.
+- **Calls hit the table.** Pon, chi and kan snap the tiles together and slam them into the caller's corner, a kan hardest of all. The call comes up in big lettering beside whoever made it, and a riichi cuts right across the table.
 - **A real-looking table.** Tiles fly, land, slide and knock their neighbours, with a click that depends on how hard they hit. Light bounces between the tiles and the felt.
 - **Hear the table.** Players call chi, pon, kan and riichi out loud, in the voice you chose. Soft wooden notes tell you when it’s your turn, when you can call or win, and when the tiles are running out.
 - **See it too.** Sparks fly for riichi and kan, new dora flip over, and point sticks slide across after each hand. Turn on **Flat** graphics or reduced motion for a calmer table.

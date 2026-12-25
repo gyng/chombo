@@ -18,6 +18,8 @@ export interface CalledMeld extends Meld {
   /** Null for a closed kan. */
   readonly from: Player | null;
   readonly called: Tile | null;
+  /** A pon at first. The last of `tiles` was added later. */
+  readonly added?: boolean;
 }
 export interface Thrown {
   readonly tile: Tile;
@@ -264,7 +266,7 @@ function settle(table: Table): Table {
   const passed: Table = { ...table, seats: each((p) => (p !== from && waitsOf(table.seats[p].tiles)?.includes(tile.kind) ? { ...table.seats[p], passed: true } : table.seats[p])) };
   if (robbing) {
     const seat = passed.seats[from];
-    const melds = seat.melds.map((meld): CalledMeld => (meld.type === "pon" && meld.tiles[0]!.kind === tile.kind ? { ...meld, type: "openKan", tiles: [...meld.tiles, tile] } : meld));
+    const melds = seat.melds.map((meld): CalledMeld => (meld.type === "pon" && meld.tiles[0]!.kind === tile.kind ? { ...meld, type: "openKan", tiles: [...meld.tiles, tile], added: true } : meld));
     return kan(passed, from, melds, without(seat.tiles, [tile]), false);
   }
   const caller = PLAYERS.find((player) => ["pon", "openKan"].includes(answers[player]?.do ?? "")) ?? PLAYERS.find((player) => answers[player]?.do === "chi");

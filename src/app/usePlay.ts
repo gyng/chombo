@@ -57,7 +57,7 @@ export function usePlay(waiting: boolean, onMove: Watcher): Playing {
     // After riichi there is nothing left to choose, except to win or make a kan.
     const forced = next === undefined && mine.length === 1 && table.seats[me].riichi ? mine[0] : undefined;
     if (next === undefined && !forced) return;
-    const pace = phase.is === "offer" ? 120 : phase.is === "turn" && phase.drew === null ? 500 : 620;
+    const pace = phase.is === "offer" ? 120 : phase.is === "turn" && (phase.drew === null || phase.afterKan) ? 1000 : 620;
     const timer = setTimeout(() => {
       if (forced) move(now, me, forced);
       else move(now, next!, chooseAct(viewFor(table, next!)));

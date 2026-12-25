@@ -7,7 +7,8 @@
   align-items: center;
   height: 100dvh;
   padding: env(safe-area-inset-top) 0 max(var(--space-2), env(safe-area-inset-bottom));
-  overflow: hidden;
+  /* Not hidden, which can still be scrolled by a tap near something that sticks out. */
+  overflow: clip;
   color: #f2f4f1;
   background: radial-gradient(circle at 50% 35%, #12573f, #06261d 85%);
   user-select: none;
@@ -190,7 +191,7 @@
   position: absolute;
   right: 9%;
   bottom: 1.2%;
-  left: 9%;
+  left: 13%;
   display: flex;
   align-items: end;
   justify-content: center;
@@ -198,6 +199,37 @@
 }
 .set {
   display: flex;
+}
+/* The hand starts at the left. Called sets go in the right-hand corner, the first one furthest in. */
+.set[data-hand-of] {
+  order: -9;
+}
+.set[data-slams="true"] {
+  animation: slams 480ms both;
+}
+.set[data-meld]:last-child {
+  margin-left: auto;
+}
+@keyframes slams {
+  0% {
+    opacity: 0;
+    transform: translate(-110%, -330%) scale(1.5);
+    animation-timing-function: ease-out;
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-110%, -330%) scale(2);
+  }
+  66% {
+    transform: translate(-125%, -370%) scale(2.1);
+    animation-timing-function: ease-in;
+  }
+  88% {
+    transform: none;
+  }
+  94% {
+    transform: translate(4%, -6%);
+  }
 }
 .set > * {
   width: 4.3cqw;
@@ -218,67 +250,19 @@
   line-height: 1;
 }
 .name[data-place="1"] {
-  bottom: 9%;
+  bottom: 8%;
+}
+/* Tiles lie further out in 3D. */
+.play[data-deep="on"] .name[data-place="1"] {
+  bottom: 15%;
 }
 .name[data-place="2"] {
   top: 2.5%;
 }
 .name[data-place="3"] {
-  top: 9%;
+  top: 8%;
   right: auto;
   left: 2%;
-}
-.said {
-  position: absolute;
-  top: 76%;
-  left: 50%;
-  padding: 4px 14px;
-  border-radius: 8px;
-  color: #2a1500;
-  font-size: 20px;
-  background: #ffd27a;
-  box-shadow: 0 3px 0 #a86a12;
-  transform: translate(-50%, -50%);
-  animation: said 1100ms var(--firm) both;
-}
-.said[data-place="1"] {
-  top: 50%;
-  left: 78%;
-}
-.said[data-place="2"] {
-  top: 24%;
-}
-.said[data-place="3"] {
-  top: 50%;
-  left: 22%;
-}
-/* On the flat table, a ring runs out from it. In 3D the table does that itself. */
-.said::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 2px solid #ffd27a;
-  border-radius: inherit;
-  opacity: 0;
-  animation: rings 600ms ease-out;
-}
-.play[data-deep="on"] .said::before {
-  display: none;
-}
-.said[data-hard="true"] {
-  color: #fff;
-  font-size: 26px;
-  background: #d3202b;
-  box-shadow: 0 3px 0 #7c0d14, 0 0 22px rgb(255 120 60 / 0.6);
-}
-@keyframes rings {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: scale(3.4);
-  }
 }
 /* Which hand this is and who deals, for a moment at the start of it. */
 .round {
@@ -314,21 +298,6 @@
     opacity: 1;
   }
 }
-@keyframes said {
-  0% {
-    opacity: 0;
-    scale: 1.8;
-  }
-  14%,
-  80% {
-    opacity: 1;
-    scale: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
 .mine {
   display: flex;
   flex: 1;
@@ -546,8 +515,7 @@
   .pond li,
   .who i,
   .dora > span,
-  .said,
-  .said::before,
+  .set[data-slams="true"],
   .answers > button,
   .hand > button[data-drew="true"],
   .result li[data-first="true"] {
