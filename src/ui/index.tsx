@@ -313,7 +313,9 @@ export const Toggles = ({ label, names, value, unsure = [], onChange }: TogglesP
 );
 
 interface PickProps<T extends string> {
-  /** Outlined, with its label inside, for a choice that changes the whole page. */
+  /** Outlined, for a choice that changes the whole page. */
+  /** Shown instead of the choice, on a button as small as an icon. */
+  readonly badge?: string;
   readonly prominent?: boolean;
   readonly label: string;
   readonly value: T;
@@ -325,14 +327,14 @@ interface PickProps<T extends string> {
 export const Pick = <T extends string>({ options, onChange, ...props }: PickProps<T>) =>
   <Dropdown {...props} options={useSame(options)} onChange={useSteady(onChange as (next: string) => void)} />;
 
-const Dropdown = memo(({ label, value, options, onChange, prominent }: PickProps<string>) => (
+const Dropdown = memo(({ label, value, options, onChange, prominent, badge }: PickProps<string>) => (
   <Select.Root size="3" value={value} onValueChange={onChange}>
     {prominent ? (
       <Select.Trigger variant="surface" aria-label={label} className={s.prominent}>
-        <span className={s.prominentLabel}>{label}</span>
         {options.find(([id]) => id === value)?.[1]}
       </Select.Trigger>
-    ) : <Select.Trigger variant="soft" aria-label={label} />}
+    ) : badge ? <Select.Trigger variant="soft" aria-label={label} className={`${s.key} ${s.badge}`}>{badge}</Select.Trigger>
+    : <Select.Trigger variant="soft" aria-label={label} />}
     <Select.Content position="popper" variant="soft" highContrast>
       {options.map(([id, text]) => <Select.Item key={id} value={id}>{text}</Select.Item>)}
     </Select.Content>

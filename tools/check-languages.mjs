@@ -52,6 +52,9 @@ const check = async (id, width) => {
   await page.getByRole("button", { name: texts["Score a hand"], exact: true }).waitFor();
   say(await page.evaluate(() => document.documentElement.lang) === id, name("follows the browser"));
   await look("home");
+  await press("Play mahjong"); await look("before playing");
+  await press("East only"); await page.locator("[data-hand] > button").first().waitFor(); await look("playing");
+  await press("Home"); await page.getByRole("button", { name: texts["Score a hand"], exact: true }).waitFor();
   await press("Score a hand"); await look("an empty hand");
   await press("Bad angle"); await page.getByRole("button", { name: texts["Score"], exact: true }).waitFor(); await look("a scan");
   await press("Score"); await look("a score");

@@ -20,6 +20,9 @@ export interface HomeStart {
   readonly onSelect: () => void;
   /** Gives it a companion, for going straight to the camera. */
   readonly onCamera?: (() => void) | undefined;
+  /** Mahjong against the computer, and whether a game is waiting to go on. */
+  readonly onPlay: () => void;
+  readonly playing: boolean;
 }
 export type HomeTab = { readonly label: string; readonly icon: ComponentProps<typeof Tab>["icon"] } & (
   | { readonly onSelect: () => void }
@@ -186,6 +189,7 @@ export const Home = ({ start, tabs, dragon, onDragon, voice, taming, onTaming, c
             <Button big look="primary" className={s.main} onClick={start.onSelect}>{start.label}</Button>
             {start.onCamera && <IconAction icon="camera" aria-label={t("Scan with the camera")} className={s.main} data-look="primary" onClick={start.onCamera} />}
           </span>
+          <Button big className={s.play} onClick={start.onPlay}>{start.playing ? t("Back to your mahjong game") : t("Play mahjong")}</Button>
           <span className={s.tabs}>
             {tabs.map((tab) => "choices" in tab
               ? <Menu key={tab.label} items={tab.choices}><Tab icon={tab.icon}>{tab.label}</Tab></Menu>

@@ -101,9 +101,11 @@ export interface Discard {
  */
 export function rankDiscards(
   concealed: readonly Tile[], melds: readonly Meld[], indicators: readonly Tile[], situation: Pick<Situation, "seatWind" | "roundWind">,
+  /** Anything else that can be seen, such as discards. */
+  elsewhere: readonly Tile[] = [],
 ): Discard[] {
   const counts = countKinds(concealed);
-  const seen = countKinds([...concealed, ...melds.flatMap(({ tiles }) => tiles), ...indicators]);
+  const seen = countKinds([...concealed, ...melds.flatMap(({ tiles }) => tiles), ...indicators, ...elsewhere]);
   const dora = indicators.map(({ kind }) => doraFrom(kind));
   const open = melds.some(({ type }) => type !== "closedKan");
   // Of two fives, throw the plain one.

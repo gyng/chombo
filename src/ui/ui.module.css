@@ -141,17 +141,18 @@
 .prominent :global(.rt-SelectIcon) {
   color: var(--fg);
 }
-.prominentLabel {
-  margin-right: var(--space-2);
-  color: var(--mute);
-  font-size: var(--font-size-1);
-  font-weight: 400;
+/* As big as an icon, with a letter or two in it. */
+.badge {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  font-size: var(--font-size-2);
+  font-weight: 600;
 }
-/* The name of the rules matters more than the word for them. */
+.badge :global(.rt-SelectIcon) {
+  display: none;
+}
 @media (max-width: 379px) {
-  .prominentLabel {
-    display: none;
-  }
   .prominent {
     gap: var(--space-1);
     padding: 0 var(--space-2);

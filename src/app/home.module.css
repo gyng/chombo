@@ -140,6 +140,11 @@
   flex: 1;
   font-size: 20px;
 }
+.play {
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 16px;
+}
 /* The camera is part of the same button. */
 .start .main:first-child:not(:last-child) {
   border-start-end-radius: 0;

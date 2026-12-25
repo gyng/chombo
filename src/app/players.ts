@@ -21,4 +21,4 @@ export const keep = (game: PastGame) => {
   past.set(all.some(({ id }) => id === game.id) ? all.map((old) => (old.id === game.id ? game : old)) : [game, ...all]);
 };
 
-export const PLACES = ["1st", "2nd", "3rd", "4th"];
+export const PLACES = [t("1st"), t("2nd"), t("3rd"), t("4th")];

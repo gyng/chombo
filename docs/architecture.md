@@ -41,6 +41,8 @@ Each folder in `src` may only use the ones below it. `src/layers.test.ts` holds 
 
 **Later,** a Cloudflare Durable Object per table can be the host instead. The players' side stays the same: views in, moves out. That fixes points 3 to 5, and the server does the shuffling.
 
+The game against the computer is `app/Play.tsx`, the screen, and `app/usePlay.ts`, which holds the Table and lets `table/bot.ts` answer for the other three from their own views.
+
 So the game screen must only ever know a `View` and a way to send an `Act`. Whether the other end is this page, a friend's phone or a server is one small part to swap.
 
 **With a camera over a real table,** nobody deals, so `deal` doesn't fit. It would record what it sees in `game`, and use `score` and `replay`.

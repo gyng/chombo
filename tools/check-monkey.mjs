@@ -33,9 +33,10 @@ async function monkey(seed, [width, height, rules]) {
     const taps = [], odd = [];
     const end = performance.now() + 25000;
     while (performance.now() < end && odd.length === 0) {
+      // Another language opens the page again, which would end this.
       const top = [...document.querySelectorAll("[role=dialog],[role=menu],[role=listbox]")].at(-1) ?? document;
       let all = [...top.querySelectorAll("button,[role=menuitem],[role=option],[role=radio],[role=switch]")]
-        .filter((e) => !e.disabled && !/photo|Preview|Scan/.test(e.textContent + e.ariaLabel) && e.getClientRects().length);
+        .filter((e) => !e.disabled && !/photo|Preview|Scan|日本語|中文/.test(e.textContent + e.ariaLabel) && e.getClientRects().length);
       // Mostly tiles, or a hand would never fill up.
       const tiles = all.filter((e) => e.dataset.at);
       if (tiles.length && random() < 0.6) all = tiles;

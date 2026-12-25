@@ -59,6 +59,8 @@ import type { DragonStyle } from "../dragon/dragon";
 import { Home } from "./Home";
 import type { HomeStart, HomeTab } from "./Home";
 import { Discards } from "./Discards";
+import { LanguagePick } from "./LanguagePick";
+import { isPlaying } from "./usePlay";
 import { Mute } from "../sound/Mute";
 import { TenpaiHandsSheet } from "./TenpaiHands";
 import type { TenpaiHands } from "./TenpaiHands";
@@ -106,6 +108,7 @@ const MODE_KEY = "chombo.mode";
 const BY_KEY = "chombo.by";
 const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animals">;
 
+const Play = lazy(() => import("./Play").then((module) => ({ default: module.Play })));
 const Camera = lazy(() => import("./Camera").then((module) => ({ default: module.Camera })));
 const Reference = lazy(() => import("./Reference").then((module) => ({ default: module.Reference })));
 const ResultsSheet = lazy(() => import("./Results").then((module) => ({ default: module.Results })));
@@ -116,7 +119,7 @@ const GallerySheet = lazy(() => import("./Gallery").then((module) => ({ default:
 
 export function App() {
   const look = useLook();
-  const { atHome, toTable, goHome } = usePlace();
+  const { atHome, atPlay, toTable, toPlay, goHome } = usePlace();
   const [dragon, setDragon] = useState(savedDragon);
   /** Its options are open on the home screen. */
   const [taming, setTaming] = useState(false);
@@ -660,8 +663,8 @@ export function App() {
     phoneCamera.current?.click();
   };
   const riichiOnly = rules === "riichi";
-  const main: HomeStart = rules === "american" ? { label: t("Score a win"), onSelect: toTable }
-    : { label: game ? t("Back to the game") : t("Score a hand"), onSelect: toTable, onCamera: game ? undefined : openCamera };
+  const main: HomeStart = rules === "american" ? { label: t("Score a win"), onSelect: toTable, onPlay: toPlay, playing: atHome && isPlaying() }
+    : { label: game ? t("Back to the game") : t("Score a hand"), onSelect: toTable, onCamera: game ? undefined : openCamera, onPlay: toPlay, playing: atHome && isPlaying() };
   const tabs: HomeTab[] = [
     ...(riichiOnly && !game ? [{ label: t("Keep score"), icon: "score", choices: newGames } as const] : []),
     ...(riichiOnly ? [{ label: t("Reference"), icon: "book", onSelect: () => setGuideOpen(true) } as const] : []),
@@ -678,6 +681,10 @@ export function App() {
         dragon={dragon} onDragon={changeDragon} voice={voice} taming={taming} onTaming={setTaming}
         covered={cameraOpen || guideOpen || galleryOpen || won !== null || results !== null}
       />
+    ) : atPlay ? (
+      <Suspense>
+        <Play style={style} voice={voice} covered={won !== null || moment !== null} celebrate={celebrate} show={show} tileArt={tileArt} onHome={goHome} />
+      </Suspense>
     ) : (
     <div className={s.page} data-playing={game !== null && (!below || byCount)}>
       <header className={s.header}>
@@ -688,6 +695,7 @@ export function App() {
         <span className={s.actions}>
         {!game && <Pick prominent label={t("Rules")} value={rules} options={RULESET_NAMES} onChange={changeRules} />}
         <Mute />
+        <LanguagePick />
         <Menu
           items={[
             ...(game || rules !== "riichi" ? [] : [

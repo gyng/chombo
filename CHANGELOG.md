@@ -27,13 +27,20 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Keep a tally across games.** Save each result, or type in old ones, with points or just who came first to fourth. Totals add up by name.
 - **Photograph the whole table** after a hand to replay it, discard by discard.
 
+### Play a game
+
+- **Riichi against three computer players.** Tap **Play mahjong** on the home screen for an East-only or an East and South game. They only know what a player at the table would.
+- **Hold the phone either way.** Turn it whenever you like.
+- **Leave and come back.** The game waits for you, and it works with no signal.
+- **Stuck?** Turn on hints in the menu to see what Chombo would throw.
+
 ### Play by your rules
 
 - **Six rulesets:** riichi, Hong Kong, Singapore, Taiwan, Chinese official and American. For American hands, you enter the value from your card.
 - **A riichi reference:** every yaku with its romaji and an example, points by han and fu, and how fu add up.
 - **Six tile styles:** classic, midnight, brush, big numbers, neon and pixel. The dragon wears them too. Tiles are solid blocks that tilt and tumble, or flat if you prefer.
 - **Eighteen themes.** Light, dark or whatever your phone uses, ones that look like an iPhone or Android app, six calm colors, and fun ones such as Green felt, Sakura and Terminal.
-- **日本語, 简体中文 and 繁體中文.** Chombo follows your browser's language, or choose one in Settings. These are first drafts, so tell us if something reads oddly.
+- **日本語, 简体中文 and 繁體中文.** Chombo follows your browser's language, or tap the language button beside the menu. These are first drafts, so tell us if something reads oddly.
 - **Your choice of names:** Japanese or Chinese, English, romanized, or native and English together.
 
 ### Win loudly
