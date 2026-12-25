@@ -9,7 +9,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 ### Score a hand
 
 - **Scan it, choose a photo or tap in the tiles.** The camera shows where to put the hand, dora and called sets, and takes the photo by itself once everything is in place.
-- **Check it at a glance.** Your photo's tiles sit above the tiles as they were read. Any it wasn't sure of are marked **?**, and a tap swaps them.
+- **Check it at a glance.** Your photo's tiles sit above the tiles as they were read. Any it wasn't sure of are marked **?**, and a tap swaps them. Once scored, the photo folds away, so your hand, how it was won and the points share one screen.
 - **Drag tiles into order.** The last one is the winning tile, in gold with its name underneath. Drag another there and that one wins instead.
 - **Learn why.** Assistant mode gives just the answer. Scholar mode explains every yaku and where the fu came from.
 - **Not a win yet?** Chombo suggests what to throw to get ready fastest.
@@ -21,7 +21,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Already know it's 3 han 40 fu?** Enter just that, without the tiles.
 - **Put anything right.** Tap the points to change them and see the gaps, or tap the middle to change honba, riichi sticks, the round or the dealer.
 - **Two or three winners on one discard?** Tap **Add winner** after scoring the first. Honba goes to whoever sits soonest after the discarder, as do the riichi sticks.
-- **Draws get their moment too:** who was tenpai, and how the points moved.
+- **Draws get their moment too.** Add the tenpai hands if you like, and they flip open to show what they were waiting for, while the rest fall face down.
 - **Always know the winds.** Every seat shows its wind tile, and the dealer has a red marker.
 - **Play to the clock.** Add a timer, start and pause it with a tap, and it rings when time's up.
 - **Keep a tally across games.** Save each result, or type in old ones, with points or just who came first to fourth. Totals add up by name.
@@ -32,6 +32,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Six rulesets:** riichi, Hong Kong, Singapore, Taiwan, Chinese official and American. For American hands, you enter the value from your card.
 - **A riichi reference:** every yaku with its romaji and an example, points by han and fu, and how fu add up.
 - **Six tile styles:** classic, midnight, brush, big numbers, neon and pixel. The dragon wears them too. Tiles are solid blocks that tilt and tumble, or flat if you prefer.
+- **Eighteen themes.** Light, dark or whatever your phone uses, ones that look like an iPhone or Android app, six calm colors, and fun ones such as Mahjong table, Sakura and Terminal.
 - **Your choice of names:** Japanese or Chinese, English, romanized, or native and English together.
 
 ### Win loudly
@@ -39,8 +40,9 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Bigger hands get wilder effects,** called out by an anime girl or a yakuza, with your winning hand on show.
 - **Sixteen styles.** Cool ones like Inferno and Neon city, daft ones like Bowling alley, Giant duck and Cow abduction, and a few your uncle would forward: Slideshow, Airbrushed wolves and Good morning.
 - **Three tell a tiny story,** and the ending depends on the size of the win: Vault heist, Monster attack and Soap opera.
+- **Playing somewhere quiet?** One tap on the speaker button silences everything, even halfway through a win.
 - **Try them all** in the win gallery, under **More**, at any size of win.
-- **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and eats any that drift past its mouth. Poke it, or drag it a tile. Choose its look, colors and mood under More → Dragon. It takes a moment to wake up, but the menu works right away.
+- **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and eats or burns any that drift past its mouth. Poke it, or drag it a tile. Choose its look, colors and mood under More → Dragon. It takes a moment to wake up, but the menu works right away.
 
 ### Take it to the table
 

@@ -13,6 +13,9 @@ import { TILE_STYLES } from "./tile-styles";
 import { savedFeel, saveFeel } from "./feel";
 import { Named } from "./Named";
 import { TileFace } from "./TileFace";
+import { useTheme } from "./Themes";
+import { themeName } from "../ui/themes";
+import t from "./themes.module.css";
 import s from "./app.module.css";
 
 interface SettingsProps {
@@ -29,17 +32,22 @@ interface SettingsProps {
   readonly onVoice: (voice: Voice) => void;
   readonly onPreview: (size: Size) => void;
   readonly onGallery: () => void;
+  readonly onThemes: () => void;
   readonly onClose: () => void;
 }
 
 const SAMPLE = parseTiles("3m0p7s1z7z");
 
-export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, voice, onVoice, onPreview, onGallery, onClose }: SettingsProps) => {
+export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, voice, onVoice, onPreview, onGallery, onThemes, onClose }: SettingsProps) => {
   "use no memo"; // The names depend on a setting the compiler cannot see.
   const look = useLook();
+  const theme = useTheme();
   const [feel, setFeel] = useState(savedFeel);
   return (
     <Sheet title="Settings" onClose={onClose}>
+      <Row label="Theme">
+        <Button onClick={onThemes}><i className={t.swatch} />{themeName(theme)}</Button>
+      </Row>
       <h3 className={s.part}>Scoring</h3>
       {rules && (
         <Row label="Rules">

@@ -51,7 +51,7 @@ export const RegionalForm = ({ id, draft, set, settings, onSettings, unsure, onC
   };
   return (
     <>
-      <section aria-label="Win">
+      <section aria-label="Win" data-rows>
         <Title>How it was won</Title>
         <WonBy draft={draft} set={set} />
         <Row label="Seat">
@@ -111,7 +111,7 @@ export const RegionalForm = ({ id, draft, set, settings, onSettings, unsure, onC
 
 /** Only the payments, because the hands themselves are on a card that is sold each year. */
 export const AmericanForm = ({ draft, set }: FormProps) => (
-  <section aria-label="Win">
+  <section aria-label="Win" data-rows>
     <Title>How it was won</Title>
     <Row label="Value on your card">
       <Stepper label="value" value={draft.cardValue} from={5} to={150} by={5} onChange={(cardValue) => set({ cardValue })} />

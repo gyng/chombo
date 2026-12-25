@@ -162,7 +162,8 @@ export function live({ front, back, glass }, faces, night, tell) {
   };
 
   const picture = (t, options) => {
-    const { seen } = dragon.frame(t, at, options);
+    const { seen, lit } = dragon.frame(t, at, options);
+    if (lit) tell("burn", lit);
     const { rimA, glow } = COLORS[wants.colors];
     drawInstruments(glass, pen, { ...wants, t, at, glitch: options.glitch ?? 0, roar: options.roar ?? 0, seen, dim: rimA, bright: glow });
   };

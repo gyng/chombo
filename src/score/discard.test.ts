@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { rankDiscards, stepsToReady } from "./discard";
+import { rankDiscards, stepsToReady, waitsOf } from "./discard";
 import reference from "./reference-steps.json";
 import { countKinds, parseTile, parseTiles, tileName } from "./tiles";
 import type { Meld } from "./types";
@@ -59,4 +59,20 @@ test("is quick enough to run on every tap", () => {
   const hands = ["1223344556678m9m", "1123344567889p9p", "1133557799s246m", "2233445566778s8s"];
   for (const hand of hands) rank(hand);
   expect((performance.now() - start) / hands.length).toBeLessThan(150);
+});
+
+test("knows what a tenpai hand is waiting for", () => {
+  const waits = (hand: string) => waitsOf(parseTiles(hand))?.map((kind) => tileName({ kind, red: false })).join(" ") ?? null;
+  expect(waits("234567m33567p78s")).toBe("6s 9s");
+  expect(waits("111222333m4455z")).toBe("4z 5z");
+  expect(waits("19m19p19s1234567z")?.split(" ").length).toBe(13);
+  expect(waits("1112345678999m")?.split(" ").length).toBe(9);
+  // Three called sets left out.
+  expect(waits("5p67s5p")).toBe("5s 8s");
+  expect(waits("7z")).toBe("7z");
+  // Already has all four, one short of tenpai, and the wrong number of tiles.
+  expect(waits("1111m")).toBe("");
+  expect(waits("159m159p159s1234z")).toBe("");
+  expect(waits("123m")).toBe(null);
+  expect(waits("")).toBe(null);
 });

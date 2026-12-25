@@ -25,7 +25,7 @@ async function open(width = 390) {
   return page;
 }
 const strip = (page) => page.getByRole("region", { name: "Examples" });
-const read = (page) => page.locator("button[aria-expanded]:not([role=combobox])").evaluateAll((all) =>
+const read = (page) => page.locator("main button[aria-expanded]:not([role=combobox])").evaluateAll((all) =>
   all.map((b) => b.getAttribute("aria-label")).filter(Boolean).map((name) => name.replace(", check this", "")).join());
 const score = (page) => page.getByRole("button", { name: "Score", exact: true });
 const WANT = {

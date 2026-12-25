@@ -1,19 +1,23 @@
+import { Mute } from "../app/Mute";
 import { useEffect, useRef, useState } from "react";
 import { useClosable } from "./useClosable";
 import { Named } from "../app/Named";
 import { endingName, plainName } from "../app/names";
+import { clack } from "../app/feel";
 import { signed } from "../app/players";
+import { spokenName, TileFace } from "../app/TileFace";
 import { formatPoints } from "../app/words";
 import { Button, FullScreen } from "../ui";
 import s from "./callout.module.css";
 import { openDragonStage } from "./dragon";
-import type { Moment } from "./moment";
+import type { Moment, Shown } from "./moment";
 import { hush, prepare, say, sound } from "./sound";
 import type { Line, Voice } from "./sound";
 import { openStage } from "./stage";
 import type { Stage } from "./stage";
 import { MAKERS } from "./styles";
 import { river } from "./styles/river";
+import { Turning } from "./Turning";
 import { WonHand } from "./WonHand";
 
 interface MomentScreenProps {
@@ -31,6 +35,22 @@ function planOf(moment: Moment): { letters: string; line: Line; title: string; s
   }
   return { letters: "流局", line: "ryuukyoku", title: plainName(endingName(moment.for)), steps: moment.for === "draw" ? 4 : 0 };
 }
+
+const HIDDEN = Array.from({ length: 13 }, (_, i) => i);
+/** What is on the table in front of a player after a draw: a hand turned over, or one that stays a secret. */
+const Rack = ({ ready, shown }: { readonly ready: boolean; readonly shown: Shown | undefined }) => shown ? (
+  <span className={s.rack} role="img" aria-label={`${shown.tiles.map(spokenName).join(", ")}, waiting on ${shown.waits.map(spokenName).join(", ")}`}>
+    <span className={s.set} style={{ flexGrow: shown.tiles.length }}>{shown.tiles.map((tile, i) => <Turning key={i} tile={tile} how="open" at={i} />)}</span>
+    <span className={s.set} data-wins="true" style={{ flexGrow: Math.min(3, shown.waits.length) }}>
+      {shown.waits.slice(0, 3).map((tile, i) => <span key={i} className={s.one} data-real style={{ "--at": shown.tiles.length + i * 3 }}><TileFace tile={tile} /></span>)}
+    </span>
+    {shown.waits.length > 3 && <span className={s.more}>+{shown.waits.length - 3}</span>}
+  </span>
+) : (
+  <span className={s.rack} aria-hidden="true">
+    <span className={s.set} style={{ flexGrow: 13 }}>{HIDDEN.map((i) => <Turning key={i} tile={null} how={ready ? "stand" : "fold"} at={i} />)}</span>
+  </span>
+);
 
 /** Two or more winners at once, or none. Tap to skip ahead, and again to close. */
 export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
@@ -88,9 +108,13 @@ export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
         void sound(voice, "slam", wins ? 0.7 : 0.25);
         if (moment.for === "draw") {
           // Say each word once, rather than four times over.
-          const { ready } = moment.players[i]!, first = moment.players.findIndex((other) => other.ready === ready) === i;
+          const { ready, shown } = moment.players[i]!, first = moment.players.findIndex((other) => other.ready === ready) === i;
           if (first) void say(voice, ready ? "tenpai" : "noten");
-          await wait(first ? 0.8 : 0.35);
+          if (calm) clack("table", 0.5);
+          // Turned over one by one, or knocked down all at once.
+          else if (shown) for (let at = 0; at < shown.tiles.length; at += 2) clack("tile", 0.35, 0.15 + at * 0.03);
+          else if (!ready) for (let at = 0; at < 4; at++) clack("table", 0.7 - at * 0.15, 0.42 + at * 0.05);
+          await wait(Math.max(first ? 0.8 : 0.45, shown ? 0.9 : 0));
         } else await wait(1.1);
       }
       finish();
@@ -123,11 +147,12 @@ export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
             </>}
             {moment.for === "draw" && (
               <ol className={s.hands}>
-                {moment.players.slice(0, landed).map(({ player, name, ready, change }) => (
+                {moment.players.slice(0, landed).map(({ player, name, ready, change, shown }) => (
                   <li key={player} data-ready={ready}>
                     <strong>{name}</strong>
                     <span className={s.stamp}><Named name={endingName(ready ? "ready" : "not")} /></span>
                     <span className={s.change}>{done && (change ? signed(change) : "±0")}</span>
+                    <Rack ready={ready} shown={shown} />
                   </li>
                 ))}
               </ol>
@@ -135,6 +160,7 @@ export const MomentScreen = ({ moment, voice, onClose }: MomentScreenProps) => {
             {moment.for === "abort" && <p className={s.from}>Same dealer, one more honba</p>}
           </div>
         )}
+        <Mute className={s.mute} />
         <div className={s.action}>
           <Button look="primary" aria-disabled={done && !closable} onClick={(event) => { event.stopPropagation(); tap(); }}>{done ? "Done" : "Skip"}</Button>
         </div>

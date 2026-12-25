@@ -186,3 +186,127 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* Cards with a picture, to pick one from. */
+.cards.cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.cardGroup {
+  grid-column: 1 / -1;
+  margin-top: var(--space-2);
+  color: var(--gray-11);
+  font-size: var(--font-size-2);
+}
+.card.card {
+  display: grid;
+  align-content: start;
+  justify-content: stretch;
+  gap: 0;
+  padding: 0;
+  transition: transform 300ms var(--firm);
+}
+.card:active {
+  transform: scale(0.95);
+  transition-duration: 40ms;
+}
+.cardPicture {
+  display: grid;
+  width: 100%;
+  overflow: hidden;
+}
+.cardName {
+  padding: 6px 4px;
+  overflow: hidden;
+  font-size: var(--font-size-2);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card[data-state="checked"] .cardName {
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card:active {
+    transform: none;
+  }
+}
+
+/*
+ * The phone themes change shapes too. Rows sit together on a card, and buttons lie flat.
+ * Parts that are always dark, such as the camera, stay as they are.
+ */
+:global(:root:is([data-theme="ios"], [data-theme="android"]) .radix-themes) {
+  --default-font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif;
+  font-family: var(--default-font-family);
+}
+:global(:root[data-theme="ios"][data-tint="light"]) {
+  --card: #ffffff;
+  --card-round: 12px;
+  --soft: #e3e3e9;
+  --on-soft: #0057b8;
+}
+:global(:root[data-theme="ios"][data-tint="dark"]) {
+  --card: #1c1c1e;
+  --card-round: 12px;
+  --soft: #2f2f33;
+  --on-soft: #6db3ff;
+}
+:global(:root[data-theme="android"][data-tint="light"]) {
+  --card: #f3edf7;
+  --card-round: 22px;
+  --soft: #e8def8;
+  --on-soft: #1d192b;
+}
+:global(:root[data-theme="android"][data-tint="dark"]) {
+  --card: #211f26;
+  --card-round: 22px;
+  --soft: #4a4458;
+  --on-soft: #e8def8;
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"])) .key:not(:global([data-night]) *) {
+  box-shadow: none;
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"])) .key:active:not(:disabled):not(:global([data-night]) *) {
+  transform: scale(0.96);
+  filter: brightness(0.93);
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"])) .key:not([data-look="primary"]):not(:disabled):not(:global([data-night]) *) {
+  background: var(--soft);
+  color: var(--on-soft);
+}
+/* The card is drawn behind, a little wider than its rows, so that nothing in them moves. */
+:global(:root:is([data-theme="ios"], [data-theme="android"]) [data-rows]) {
+  position: relative;
+  isolation: isolate;
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"]) [data-rows])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--control) -10px 0;
+  border-radius: var(--card-round);
+  background: var(--card);
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"]) [role="dialog"]) .row {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  background: var(--card);
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"]) [role="dialog"]) .row:not(.row + .row) {
+  border-start-start-radius: var(--card-round);
+  border-start-end-radius: var(--card-round);
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"]) [role="dialog"]) .row:not(:has(+ .row)) {
+  border-end-start-radius: var(--card-round);
+  border-end-end-radius: var(--card-round);
+}
+:global(:root:is([data-theme="ios"], [data-theme="android"]) .rt-DialogContent) {
+  --color-panel-solid: var(--paper);
+}
+:global(:root[data-theme="ios"]) .switch:global([data-state="checked"])::before {
+  background: #34c759;
+}
+:global(:root[data-theme="android"]) .switch:global([data-state="checked"])::before {
+  background: var(--key);
+}

@@ -14,8 +14,8 @@ const KEY = "chombo.examples";
 export const wantsExamples = () => localStorage.getItem(KEY) !== "off";
 export const hideExamples = () => localStorage.setItem(KEY, "off");
 
-export const Examples = ({ onPick }: { readonly onPick: (picture: Promise<Blob>) => void }) => (
-  <section className={s.examples} aria-label="Examples">
+export const Examples = ({ asked, onPick }: { readonly asked: boolean; readonly onPick: (picture: Promise<Blob>) => void }) => (
+  <section className={s.examples} data-asked={asked} aria-label="Examples">
     <Muted><span>No tiles handy? Try a computer-made example.</span><span className={s.short}>Try</span></Muted>
     <div>
       {EXAMPLES.map(([name, label]) => (

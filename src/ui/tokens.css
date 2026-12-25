@@ -51,3 +51,90 @@ body {
 :where(button) {
   touch-action: manipulation;
 }
+
+/*
+ * A theme gives four colors: paper, ink, key and on-key. Everything else is a mix.
+ * Parts that are always dark, such as the camera, keep their own.
+ */
+:root[data-tint="light"] .radix-themes.light:not([data-night]),
+:root[data-tint="dark"] .radix-themes.dark:not([data-night]) {
+  --gray-1: var(--paper);
+  --gray-2: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  --gray-3: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  --gray-4: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  --gray-5: color-mix(in srgb, var(--ink) 13%, var(--paper));
+  --gray-6: color-mix(in srgb, var(--ink) 18%, var(--paper));
+  --gray-7: color-mix(in srgb, var(--ink) 25%, var(--paper));
+  --gray-8: color-mix(in srgb, var(--ink) 36%, var(--paper));
+  --gray-9: color-mix(in srgb, var(--ink) 52%, var(--paper));
+  --gray-10: color-mix(in srgb, var(--ink) 60%, var(--paper));
+  --gray-11: color-mix(in srgb, var(--ink) 80%, var(--paper));
+  --gray-12: var(--ink);
+  --gray-a1: color-mix(in srgb, var(--ink) 1%, transparent);
+  --gray-a2: color-mix(in srgb, var(--ink) 3%, transparent);
+  --gray-a3: color-mix(in srgb, var(--ink) 7%, transparent);
+  --gray-a4: color-mix(in srgb, var(--ink) 10%, transparent);
+  --gray-a5: color-mix(in srgb, var(--ink) 13%, transparent);
+  --gray-a6: color-mix(in srgb, var(--ink) 18%, transparent);
+  --gray-a7: color-mix(in srgb, var(--ink) 25%, transparent);
+  --gray-a8: color-mix(in srgb, var(--ink) 36%, transparent);
+  --gray-a9: color-mix(in srgb, var(--ink) 52%, transparent);
+  --gray-a10: color-mix(in srgb, var(--ink) 60%, transparent);
+  --gray-a11: color-mix(in srgb, var(--ink) 80%, transparent);
+  --gray-a12: var(--ink);
+  --gray-contrast: var(--paper);
+  --gray-surface: var(--gray-2);
+  --color-background: var(--paper);
+  --color-panel-solid: var(--gray-2);
+  --color-surface: var(--gray-a2);
+}
+:root[data-tint="light"] .light:not([data-night]) [data-look="primary"]:not(:disabled),
+:root[data-tint="dark"] .dark:not([data-night]) [data-look="primary"]:not(:disabled) {
+  --edge: color-mix(in srgb, var(--key) 65%, #000);
+  background: var(--key);
+  color: var(--on-key);
+}
+
+/* The fun ones have a little scenery, on their cards too. */
+:root[data-theme="felt"] [data-is-root-theme="true"],
+[data-page="felt"] {
+  background-image: radial-gradient(ellipse 90% 70% at 50% 30%, rgb(255 255 255 / 0.09), transparent 70%), repeating-conic-gradient(rgb(0 0 0 / 0.05) 0 25%, transparent 0 50%);
+  background-size: auto, 4px 4px;
+}
+:root[data-theme="gate"] [data-is-root-theme="true"],
+[data-page="gate"] {
+  background-image: linear-gradient(#3b0808, transparent 160px);
+}
+:root[data-theme="sakura"] [data-is-root-theme="true"],
+[data-page="sakura"] {
+  background-image: radial-gradient(circle at 12% 18%, #ffdbe7 0 14px, transparent 15px), radial-gradient(circle at 88% 8%, #ffdfe9 0 22px, transparent 23px), radial-gradient(circle at 78% 82%, #ffdde8 0 17px, transparent 18px);
+  background-size: 210px 230px;
+}
+:root[data-theme="arcade"] [data-is-root-theme="true"],
+[data-page="arcade"] {
+  background-image: linear-gradient(rgb(255 94 203 / 0.13) 1px, transparent 1px), linear-gradient(90deg, rgb(64 224 255 / 0.11) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+:root[data-theme="kopitiam"] [data-is-root-theme="true"],
+[data-page="kopitiam"] {
+  background-image: conic-gradient(#ece6cb 25%, transparent 0 50%, #ece6cb 0 75%, transparent 0);
+  background-size: 36px 36px;
+}
+:root[data-theme="pocket"] [data-is-root-theme="true"],
+[data-page="pocket"] {
+  background-image: linear-gradient(rgb(27 38 19 / 0.06) 1px, transparent 1px), linear-gradient(90deg, rgb(27 38 19 / 0.06) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+:root[data-theme="terminal"] [data-is-root-theme="true"],
+[data-page="terminal"] {
+  background-image: repeating-linear-gradient(rgb(125 255 155 / 0.05) 0 1px, transparent 1px 3px);
+}
+::view-transition {
+  pointer-events: none;
+}
+/* themes.ts moves the edge between the old colors and the new. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

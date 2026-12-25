@@ -63,7 +63,7 @@ const checks = {
     console.log(`     camera: from opening it to a read hand in ${Date.now() - began} ms, with downloads`);
     expect("camera: hand", await hand(page), "2 man,3 man,4 man,6 pin,7 pin,8 pin,3 sou,4 sou,8 sou,8 sou,5 sou,East,East,East");
     // There is an ura dora in the picture too, but it cannot count: a hand with a called set has no riichi.
-    expect("camera: dora", await page.locator("button[aria-expanded]:not(section[aria-label=Hand] *)").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")?.split(",")[0]).filter((name) => /\d (man|pin|sou)/.test(name))), ["4 pin"]);
+    expect("camera: dora", await page.locator("main button[aria-expanded]:not(section[aria-label=Hand] *)").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")?.split(",")[0]).filter((name) => /\d (man|pin|sou)/.test(name))), ["4 pin"]);
     await button(page, "Score").click();
     await page.screenshot({ path: "runs/live/camera.png" });
     expect("camera: no errors", page.problems, []);

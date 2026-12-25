@@ -1,19 +1,19 @@
 import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { rankDiscards } from "../score/discard";
+import { rankDiscards, waitsOf } from "../score/discard";
 import { scoreHand } from "../score/score";
 import { parseTiles, tileName } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
 import type { Hand, MeldType, Score } from "../score/types";
 import type { FoundTile } from "../scan/recognize";
-import { Button, Choice, Menu, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
+import { Button, Choice, IconAction, Menu, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
 import { REGIONAL, RULESETS, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
 import type { Outcome, RulesetId, Settings } from "../rulesets";
 import { planOutcome, planShow, SAMPLE_HANDS, sampleShow, savedStyle, saveStyle } from "../callout/show";
 import type { Show, Size, StyleName } from "../callout/show";
 import { savedVoice, saveVoice, say, sound, unlockSound } from "../callout/sound";
 import type { Voice } from "../callout/sound";
-import type { Moment } from "../callout/moment";
+import type { Moment, Shown } from "../callout/moment";
 import {
   addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, throwTile, toHand,
   chooseWinning, insertTile, moveTile, toSituation, toWin, underRules, winningIndex,
@@ -46,7 +46,7 @@ import type { Mode } from "./Result";
 import s from "./app.module.css";
 import board from "./board.module.css";
 import { keyOf, LooseTile, Picker, spokenName } from "./TileFace";
-import { dealt, pickedUp, stamped, swept, thrown, turned } from "./feel";
+import { clack, dealt, pickedUp, stamped, swept, thrown, turned } from "./feel";
 import { warm } from "../scan/reader";
 import { askToInstall, NOTES, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
 import { meldName, plainName, useLook, windName, yakuName } from "./names";
@@ -57,10 +57,19 @@ import type { DragonStyle } from "../dragon/dragon";
 import { Home } from "./Home";
 import type { HomeEntry } from "./Home";
 import { Discards } from "./Discards";
+import { Mute } from "./Mute";
+import { TenpaiHandsSheet } from "./TenpaiHands";
+import type { TenpaiHands } from "./TenpaiHands";
 import { HandRow } from "./HandRow";
 import { WINDS } from "./words";
 import { artOf } from "./tile-styles";
 
+const SAMPLE_TENPAI: Partial<Record<Player, string>> = { 0: "234567m33567p78s", 2: "111222333m4455z" };
+/** Only a finished tenpai hand is worth showing. */
+function shownOf(tiles: readonly Tile[]): Shown | undefined {
+  const waits = waitsOf(tiles);
+  return waits?.length ? { tiles, waits: waits.map((kind) => ({ kind, red: false })) } : undefined;
+}
 const PICKER = ["1234056789m", "1234056789p", "1234056789s", "1234567z"].map(parseTiles);
 
 
@@ -113,6 +122,7 @@ const Camera = lazy(() => import("./Camera").then((module) => ({ default: module
 const Reference = lazy(() => import("./Reference").then((module) => ({ default: module.Reference })));
 const ResultsSheet = lazy(() => import("./Results").then((module) => ({ default: module.Results })));
 const SettingsSheet = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
+const ThemesSheet = lazy(() => import("./Themes").then((module) => ({ default: module.Themes })));
 const loadScan = () => import("../scan/scan");
 // Three.js is large, and only needed once somebody wins.
 const GallerySheet = lazy(() => import("./Gallery").then((module) => ({ default: module.Gallery })));
@@ -130,6 +140,8 @@ export function App() {
   /** The phone's own back button then leads home. */
   const toTable = () => {
     if (!atHome) return;
+    // The tiles riffle into place.
+    for (let i = 0; i < 6; i++) clack("tile", 0.12 + i * 0.03, i * 0.045);
     history.pushState({ table: true }, "");
     setAtHome(false);
     window.scrollTo({ top: 0 });
@@ -170,6 +182,9 @@ export function App() {
   /** How the hand is ending, once somebody says it has. */
   const [ending, setEnding] = useState<"win" | "draw" | null>(null);
   const [ready, setReady] = useState<readonly Player[]>([]);
+  /** The hands they show after a draw, and whether those are being entered. */
+  const [tenpaiHands, setTenpaiHands] = useState<TenpaiHands>({});
+  const [showing, setShowing] = useState(false);
   /** A win can be given as han and fu instead of its tiles. */
   const [byWorth, setByWorth] = useState(() => localStorage.getItem(BY_KEY) === "worth");
   const [counted, setCounted] = useState<Counted | null>(null);
@@ -206,6 +221,8 @@ export function App() {
   const [editing, setEditing] = useState<Tile | null>(null);
   /** A scan is not scored until somebody has looked it over. */
   const [reviewing, setReviewing] = useState(false);
+  /** Asked for again after scoring, when the photo makes way for how the hand was won. */
+  const [photoOpen, setPhotoOpen] = useState(false);
   const latestScan = useRef(0);
   /** Addresses of every photo still in memory. */
   const pictures = useRef(new Set<string>());
@@ -218,7 +235,8 @@ export function App() {
   const scanned = photos.hand;
   useEffect(() => { if (reviewing) showUp("[data-hand]"); }, [reviewing, scanned]);
 
-  const [examples, setExamples] = useState(wantsExamples);
+  /** Asked for from the menu, they show on the smallest phones too. */
+  const [examples, setExamples] = useState<boolean | "asked">(wantsExamples);
   const tryExample = async (picture: Promise<Blob>) => {
     const id = ++latestScan.current;
     setPhotos({ hand: { url: "", state: "reading" } });
@@ -310,6 +328,7 @@ export function App() {
     setDiscarder(null);
     setCounted(null);
     setReady([]);
+    setTenpaiHands({});
   };
 
   /** What is entered now, and how to get it back. */
@@ -434,11 +453,30 @@ export function App() {
   };
   /** Everything has been looked at, marked or not. */
   const score = () => {
+    const top = () => document.querySelector("[data-hand]")?.getBoundingClientRect().top ?? 0;
+    const from = top();
+    flushSync(() => {
+      setChecked(new Set([...checked, ...allTiles(entered, true)]));
+      setUnsureBonus(NO_BONUS);
+      setEditing(null);
+      setReviewing(false);
+      setPhotoOpen(false);
+      setTarget("hand");
+    });
+    // The hand slides up from where it was, as the photo folds away above it.
+    if (photos.hand) {
+      const toTop = () => window.scrollTo({ top: 0, behavior: "instant" });
+      toTop();
+      // A smooth scroll that was still going can get one more step in.
+      requestAnimationFrame(() => requestAnimationFrame(toTop));
+    }
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.querySelector("[data-entry]")?.animate(
+        [{ transform: `translateY(${from - top()}px)` }, { transform: "none" }],
+        { duration: 420, easing: "cubic-bezier(0.2, 1.15, 0.4, 1)" },
+      );
+    }
     stamped();
-    setChecked(new Set([...checked, ...allTiles(entered, true)]));
-    setUnsureBonus(NO_BONUS);
-    setEditing(null);
-    setReviewing(false);
   };
   const chooseWinner = (index: number) => {
     setDraft((own) => chooseWinning(own, index));
@@ -473,6 +511,10 @@ export function App() {
       ...own, melds: own.melds.map((meld) => (meld === kan ? { ...meld, type: open ? "closedKan" as const : "openKan" as const } : meld)),
     }))];
   };
+  /** Scored: just the hand, how it was won and what it is worth. */
+  // Not a win? Then a tile may have been misread, so the photo stays for comparing.
+  const canFold = photos.hand?.state === "done" && !reviewing && left === 0 && crowded === null && wins(draft);
+  const folded = canFold && !photoOpen;
   const photoView = (type: ScanTarget) => photos[type] && (
     <PhotoView
       photo={photos[type]}
@@ -526,6 +568,10 @@ export function App() {
   const blank = draft.concealed.length + draft.melds.length + draft.dora.length + draft.ura.length + draft.flowers.length + draft.animals.length === 0
     && !(rules === "american" && (draft.jokerless || draft.cardValue !== EMPTY.cardValue))
     && Object.keys(photos).length === 0;
+  // Never leave some of the keys behind the bottom bar.
+  useEffect(() => {
+    if (adding !== "hand") document.querySelector("[data-keys]")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [adding, draft.melds.length]);
   useEffect(() => sessionStorage.setItem(BUSY_KEY, settled && !blank ? "yes" : ""), [settled, blank]);
   const from = earlier[0]?.from ?? (draft.win === "ron" && discarder !== winner ? discarder : null);
   const entering = game !== null && !game.over && ending !== "draw" && (ending === "win" || !blank);
@@ -605,7 +651,8 @@ export function App() {
     if (!game) return;
     const tenpai = PLAYERS.filter((player) => game.riichi[player] || ready.includes(player));
     const next = recordDraw(game, tenpai), people = namesNow(), paid = drawPayments(tenpai);
-    show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: people[player]!, ready: tenpai.includes(player), change: paid[player] })) });
+    const shownBy = (player: Player) => tenpai.includes(player) ? shownOf(tenpaiHands[player] ?? []) : undefined;
+    show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: people[player]!, ready: tenpai.includes(player), change: paid[player], shown: shownBy(player) })) });
     handOver(next);
   };
   /** Show off a style with a made-up win. */
@@ -618,7 +665,7 @@ export function App() {
   const previewEnding = (ending: "double" | "draw") => {
     if (ending === "draw") {
       const change = drawPayments([0, 2]);
-      return show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: namesNow()[player]!, ready: change[player] > 0, change: change[player] })) });
+      return show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: namesNow()[player]!, ready: change[player] > 0, change: change[player], shown: shownOf(parseTiles(SAMPLE_TENPAI[player] ?? "")) })) });
     }
     const winning = (hand: string): Hand => { const concealed = parseTiles(hand); return { concealed, melds: [], winningTile: concealed.at(-1)! }; };
     const first = sampleShow(style, "huge");
@@ -635,6 +682,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [themesOpen, setThemesOpen] = useState(false);
   const changeStyle = (next: StyleName) => {
     saveStyle(next);
     setStyle(next);
@@ -650,7 +698,7 @@ export function App() {
     pickedUp(from);
     setDraft((current) => addTile(current, tile, adding));
     // One tile makes a whole called set, so go straight back to the hand.
-    if (adding !== "dora" && adding !== "ura") setTarget("hand");
+    if (folded || (adding !== "dora" && adding !== "ura")) setTarget("hand");
   };
 
   const changeMode = (next: Mode) => {
@@ -661,7 +709,7 @@ export function App() {
   const modeChoice = (
     <Choice label="Mode" value={mode} onChange={changeMode} options={[["assistant", "Assistant"], ["scholar", "Scholar"]]} />
   );
-  const missing = `${left < 0 ? "Remove" : "Add"} ${Math.abs(left)}${left > 0 ? " more" : ""} ${Math.abs(left) === 1 ? "tile" : "tiles"}`;
+  const missing = photos.hand?.state === "reading" ? "Reading your photo…" : `${left < 0 ? "Remove" : "Add"} ${Math.abs(left)}${left > 0 ? " more" : ""} ${Math.abs(left) === 1 ? "tile" : "tiles"}`;
 
   const opened = useEffectEvent(() => {
     const wanted = openedFor();
@@ -715,6 +763,7 @@ export function App() {
         </span>
         <span className={s.actions}>
         {!game && <Pick prominent label="Rules" value={rules} options={RULESETS} onChange={changeRules} />}
+        <Mute />
         <Menu
           items={[
             ...(game || rules !== "riichi" ? [] : [
@@ -723,11 +772,12 @@ export function App() {
             ...(rules === "riichi" ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
             // Taiwan's hands are longer, and American ones come from a card.
             ...(game === null && rules !== "taiwan" && rules !== "american"
-              ? [{ label: "Example hands", onSelect: () => { if (!blank) clearByHand(); setExamples(true); window.scrollTo({ top: 0 }); } }] : []),
+              ? [{ label: "Example hands", onSelect: () => { if (!blank) clearByHand(); setExamples("asked"); window.scrollTo({ top: 0 }); } }] : []),
+            { label: "Themes", onSelect: () => setThemesOpen(true) },
             { label: "Settings", onSelect: () => setSettingsOpen(true) },
           ]}
         >
-          <Button>Menu</Button>
+          <IconAction icon="more" aria-label="Menu" />
         </Menu>
         </span>
       </header>
@@ -755,9 +805,9 @@ export function App() {
       )}
       {byCount && <Worth counted={counted} win={draft.win} onChange={setCounted} />}
 
-      {(game === null || (below && !byWorth)) && <div className={s.main}>
+      {(game === null || (below && !byWorth)) && <div className={s.main} data-entry>
         {rules !== "american" && <section aria-label="Hand" className={s.entry}>
-          <div className={s.photoButtons}>
+          {!folded && <div className={s.photoButtons}>
             <PhotoButton
               primary
               camera
@@ -769,11 +819,12 @@ export function App() {
               Scan hand
             </PhotoButton>
             <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>Choose photo</PhotoButton>
-          </div>
+          </div>}
           {/* Stays while a hand is typed, or the tiles would jump from under the finger. */}
-          {examples && !photos.hand && game === null && rules !== "taiwan" && <Examples onPick={(picture) => void tryExample(picture)} />}
-          {photoView("hand")}
-          {inPhoto([...draft.concealed, ...calledTiles]) && (
+          {examples && !photos.hand && game === null && rules !== "taiwan" && <Examples asked={examples === "asked"} onPick={(picture) => void tryExample(picture)} />}
+          {!folded && photoView("hand")}
+          {canFold && photoOpen && <Button className={s.hidePhoto} onClick={() => { setPhotoOpen(false); setTarget("hand"); }}>Hide photo</Button>}
+          {!folded && inPhoto([...draft.concealed, ...calledTiles]) && (
             // Hidden from screen readers, which get the same from the tiles below.
             <div className={s.crops} aria-hidden="true">
               <Muted>In your photo</Muted>
@@ -802,21 +853,22 @@ export function App() {
           </HandRow>
 
           {swapFor(draft.concealed)}
-          {draft.melds.map((meld, index) => (
-            <div key={index}>
-            <Row label={setName(meld.type, rules, look)}>
-              <span className={s.group}>
+          {draft.melds.length > 0 && <div className={s.melds}>
+            {draft.melds.map((meld, index) => (
+              <span key={index} className={s.group} role="group" aria-label={setName(meld.type, rules, look)}>
                 {meld.tiles.map((tile) => tileButton(tile))}
-                <Button className={s.remove} onClick={() => set({ melds: draft.melds.filter((_, i) => i !== index) })}>
-                  Remove
-                </Button>
+                {meld.type === "closedKan" && <Muted>Closed</Muted>}
+                <IconAction
+                  icon="close" className={s.dropSet} aria-label={`Remove ${setName(meld.type, rules, look)}`}
+                  onClick={() => set({ melds: draft.melds.filter((_, i) => i !== index) })}
+                />
               </span>
-            </Row>
-            {swapFor(meld.tiles)}
-            </div>
-          ))}
+            ))}
+          </div>}
+          {draft.melds.map((meld, index) => <div key={index}>{swapFor(meld.tiles)}</div>)}
 
-          <div className={s.targets}>
+          {folded && <Button className={s.showPhoto} onClick={() => { setPhotoOpen(true); setTarget("hand"); }}>Show photo</Button>}
+          {!folded && <div className={s.targets}>
             <Choice
               label="Add to"
               fill
@@ -832,11 +884,12 @@ export function App() {
                 ...(can.ura ? [["ura", "Ura"] as const] : []),
               ]}
             />
-          </div>
-          {adding !== "hand" && <Muted className={s.hint}>{regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>}
+          </div>}
+          {/* The bottom bar says it until there is a score to show there. */}
+          {!folded && adding !== "hand" && left === 0 && <Muted className={s.hint}>{regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</Muted>}
 
           {/* A full hand only takes indicators, so make way for how it was won. */}
-          {!editing && (left > 0 || adding === "dora" || adding === "ura") && <Picker
+          {!folded && !editing && (left > 0 || adding === "dora" || adding === "ura") && <Picker
             rows={tilePicker} onPick={add}
             full={PICKER.flat().filter((tile) => !canAdd(draft, tile, adding)).map(tileName).join(" ")}
           />}
@@ -854,7 +907,7 @@ export function App() {
           {discards && !reviewing && crowded === null && (
             <Discards ranked={discards} scholar={mode === "scholar"} side={modeChoice} onThrow={(index) => { throwAway(index); setDraft(throwTile(entered, index)); setAskWinner(false); }} />
           )}
-          {rules === "riichi" && <section aria-label="Win">
+          {rules === "riichi" && <section aria-label="Win" data-rows>
             <Title>How it was won</Title>
             {(["dora", "ura"] as const).filter((type) => type === "dora" || can.ura).map((type) => {
               const name = type === "dora" ? "Dora indicators" : "Ura indicators";
@@ -872,8 +925,20 @@ export function App() {
                       >
                         Scan
                       </PhotoButton>
+                      {folded && <IconAction
+                        icon={adding === type ? "close" : "plus"} aria-expanded={adding === type}
+                        aria-label={`Add ${name.toLowerCase().replace(/s$/, "")}`}
+                        onClick={() => { setEditing(null); setTarget(adding === type ? "hand" : type); }}
+                      />}
                     </span>
                   </Row>
+                  {folded && adding === type && !editing && <div className={s.beside}>
+                    <Muted>{HINTS[type]}</Muted>
+                    <Picker
+                      rows={tilePicker} onPick={add}
+                      full={PICKER.flat().filter((tile) => !canAdd(draft, tile, type)).map(tileName).join(" ")}
+                    />
+                  </div>}
                   {swapFor(draft[type])}
                   {photoView(type)}
                 </div>
@@ -950,10 +1015,23 @@ export function App() {
       </div>}
       </main>
 
+      {showing && game && (
+        <TenpaiHandsSheet
+          players={PLAYERS.filter((player) => game.riichi[player] || ready.includes(player)).map((player) => ({ player, name: namesNow()[player]! }))}
+          hands={tenpaiHands} rows={PICKER} onChange={setTenpaiHands} onClose={() => setShowing(false)}
+          read={async (file) => {
+            const { change } = await (await loadScan()).scan(file, { target: "hand", deal });
+            return change.concealed?.length ? change.concealed : null;
+          }}
+        />
+      )}
+
       {game && !below ? (
         <footer className={s.dock}>
           <div aria-live="polite" className={s.answer}>
-            <p>{game.over ? "Game over" : ending === "draw" ? "Who was tenpai?" : winner !== null && asks ? "Did they draw it, or who threw it?" : asks ?? "How did the hand end?"}</p>
+            {ending === "draw" && PLAYERS.some((player) => game.riichi[player] || ready.includes(player))
+              ? <Button onClick={() => setShowing(true)}>{Object.values(tenpaiHands).some((tiles) => tiles.length > 0) ? "Edit tiles" : "Add tiles"}</Button>
+              : <p>{game.over ? "Game over" : ending === "draw" ? "Who was tenpai?" : winner !== null && asks ? "Did they draw it, or who threw it?" : asks ?? "How did the hand end?"}</p>}
           </div>
           <span className={s.actions}>
             {game.over ? <>
@@ -961,7 +1039,7 @@ export function App() {
                 {!isSaved && <Button look="primary" onClick={saveGame}>Save result</Button>}
               </>
               : ending === "draw" ? <>
-                <Button onClick={() => { setEnding(null); setReady([]); }}>Cancel</Button>
+                <Button onClick={() => { setEnding(null); setReady([]); setTenpaiHands({}); }}>Cancel</Button>
                 <Button look="primary" onClick={recordNobody}>Record draw</Button>
               </>
               : ending === "win" ? <>
@@ -996,6 +1074,8 @@ export function App() {
               <p>{result?.ok === false && result.problem === "noYaku" ? "Complete, but no yaku" : "Not a winning hand"}</p>
               <p className={s.mute}>Best discard: {spokenName(discards[0]!.tile)}</p>
             </>
+          ) : adding !== "hand" && left > 0 ? (
+            <p>{regional ? HINTS[adding].replaceAll("kan", "kong") : HINTS[adding]}</p>
           ) : asks ? (
             <p>{asks}</p>
           ) : rules === "riichi" ? (
@@ -1068,12 +1148,14 @@ export function App() {
           onInstall={install.how ? () => { if (install.how === "ask") askToInstall(); else { setSettingsOpen(false); setStepsOpen(true); } } : null}
           style={style} onStyle={changeStyle} voice={voice} onVoice={changeVoice}
           onPreview={(size) => { setSettingsOpen(false); preview(style, size); }}
+          onThemes={() => { setSettingsOpen(false); setThemesOpen(true); }}
           onGallery={() => { setSettingsOpen(false); setGalleryOpen(true); }}
           onClose={() => setSettingsOpen(false)}
         />
         </Suspense>
       )}
 
+      {themesOpen && <Suspense><ThemesSheet onClose={() => setThemesOpen(false)} /></Suspense>}
       {galleryOpen && (
         <Suspense>
           <GallerySheet style={style} onStyle={changeStyle} onPlay={preview} onEnding={previewEnding} onClose={() => setGalleryOpen(false)} />

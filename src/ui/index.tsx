@@ -1,31 +1,27 @@
 import {
-  Button as ThemeButton, Dialog as ThemeDialog, DropdownMenu, Heading, Link as ThemeLink, IconButton, SegmentedControl, Select, Slider as ThemeSlider,
+  Button as ThemeButton, Dialog as ThemeDialog, DropdownMenu, Heading, Link as ThemeLink, IconButton, RadioCards, SegmentedControl, Select, Slider as ThemeSlider,
   Switch as ThemeSwitch, Table, Text, Theme,
 } from "@radix-ui/themes";
 import { Dialog } from "radix-ui";
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, ReactNode } from "react";
+import { isDark, radius, watchTheme } from "./themes";
 import s from "./ui.module.css";
 
-const DARK = matchMedia("(prefers-color-scheme: dark)");
-const watchDark = (changed: () => void) => {
-  DARK.addEventListener("change", changed);
-  return () => DARK.removeEventListener("change", changed);
-};
-
-/** Everything on screen sits inside this. It follows the phone's light or dark setting. */
+/** Everything on screen sits inside this. It wears the chosen theme. */
 export const Design = ({ children }: { readonly children: ReactNode }) => {
-  const dark = useSyncExternalStore(watchDark, () => DARK.matches);
+  const dark = useSyncExternalStore(watchTheme, isDark);
+  const corners = useSyncExternalStore(watchTheme, radius);
   return (
-    <Theme appearance={dark ? "dark" : "light"} accentColor="gray" grayColor="gray" radius="medium">
+    <Theme appearance={dark ? "dark" : "light"} accentColor="gray" grayColor="gray" radius={corners}>
       {children}
     </Theme>
   );
 };
 
-/** Part of the page that is always dark. */
+/** Part of the page that is always dark, whatever the theme. */
 export const Dark = ({ children }: { readonly children: ReactNode }) => (
-  <Theme asChild appearance="dark" accentColor="gray" grayColor="gray" radius="medium" hasBackground={false}>{children}</Theme>
+  <Theme asChild data-night appearance="dark" accentColor="gray" grayColor="gray" radius="medium" hasBackground={false}>{children}</Theme>
 );
 
 const LOOKS = {
@@ -122,6 +118,28 @@ export const Switch = ({ label, checked, onChange }: SwitchProps) => (
   <ThemeSwitch size="3" highContrast className={s.switch} aria-label={label} checked={checked} onCheckedChange={onChange} />
 );
 
+interface CardsProps {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly groups: readonly (readonly [name: string, cards: readonly (readonly [value: string, name: string, picture: ReactNode])[]])[];
+}
+
+/** Pick exactly one by its picture. */
+export const Cards = ({ label, value, onChange, groups }: CardsProps) => (
+  <RadioCards.Root aria-label={label} value={value} onValueChange={onChange} color="gray" highContrast className={s.cards}>
+    {groups.flatMap(([group, cards]) => [
+      <p key={group} className={s.cardGroup}>{group}</p>,
+      ...cards.map(([id, name, picture]) => (
+        <RadioCards.Item key={id} value={id} className={s.card}>
+          <span className={s.cardPicture} aria-hidden="true">{picture}</span>
+          <span className={s.cardName}>{name}</span>
+        </RadioCards.Item>
+      )),
+    ])}
+  </RadioCards.Root>
+);
+
 interface StepperProps {
   readonly label: string;
   readonly value: number;
@@ -167,7 +185,10 @@ export const Slider = ({ label, text, max, value, onChange }: SliderProps) => (
 const ICONS = {
   minus: "M3 7.5h9", plus: "M3 7.5h9M7.5 3v9", left: "M9 3.5 5 7.5l4 4", right: "m6 3.5 4 4-4 4",
   camera: "M1.5 5a1 1 0 0 1 1-1h2l1-1.5h4L10.500 4h2a1 1 0 0 1 1 1v6.500a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1ZM7.500 5.700a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z",
+  close: "M4 4l7 7M11 4l-7 7",
   more: "M3 7.5h.01M7.5 7.5h.01M12 7.5h.01",
+  sound: "M2 5.800v3.400h2.300l3.200 2.800V3L4.300 5.800ZM9.700 5.500a2.800 2.800 0 0 1 0 4M11.600 3.600a5.500 5.500 0 0 1 0 7.800",
+  muted: "M2 5.800v3.400h2.300l3.200 2.800V3L4.300 5.800ZM10 5.700l3.500 3.600M13.500 5.700L10 9.300",
   play: "M4.5 3v9l7-4.500Z", pause: "M5 3.500v8M10 3.500v8",
 } as const;
 
@@ -198,7 +219,7 @@ interface FullScreenProps {
 export const FullScreen = ({ title, children, onClose }: FullScreenProps) => (
   <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
     <Dialog.Portal>
-      <Theme asChild appearance="dark" accentColor="gray" grayColor="gray" radius="medium">
+      <Theme asChild data-night appearance="dark" accentColor="gray" grayColor="gray" radius="medium">
         <Dialog.Content className={s.fullScreen} aria-label={title} aria-describedby={undefined}>
           <Dialog.Title hidden>{title}</Dialog.Title>
           {children}

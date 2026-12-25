@@ -43,7 +43,7 @@ export type Dressed = DragonStyle & { readonly tiles: TileStyle };
 /** What it tells the page, for sound, touch and testing. */
 export type News =
   | ["shown"] | ["broken", reason?: string] | ["pace", frames: number, quality: number] | ["grown", seed: number]
-  | ["tile"] | ["held"] | ["gulp"] | ["bite"] | ["purr"] | ["startle"] | ["rattle", tiles: number] | ["roar", force: number];
+  | ["tile"] | ["held"] | ["gulp"] | ["bite"] | ["purr"] | ["startle"] | ["rattle", tiles: number] | ["burn", tiles: number] | ["roar", force: number];
 
 export interface Dragon {
   readonly set: (wants: Partial<Dressed> & { readonly paused?: boolean }) => void;

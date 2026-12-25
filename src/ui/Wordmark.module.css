@@ -1,9 +1,15 @@
-/* From Ditherer. The font file has only the letters of "Chombo", so it is small enough to be inlined.
+/* From Ditherer. The font file has only the letters of "Chombo" and "MAHJONG TOOLKIT", so it is small enough to be inlined.
  * ELSH is the element shape: 1 square, 20 circle, 40 grid, 60 triangle, 80 line.
  * Every shape has the same widths, so changing it never moves the layout. */
 @font-face {
   font-family: "GeistPixelWordmark";
   src: url("./fonts/GeistPixel-Wordmark.woff2") format("woff2");
+  font-display: block;
+}
+/* One fixed shape, for the line under the title. Laying that out in the changeable one held the page up for a fifth of a second. */
+@font-face {
+  font-family: "GeistPixelLabel";
+  src: url("./fonts/GeistPixel-Label.woff2") format("woff2");
   font-display: block;
 }
 
@@ -19,7 +25,7 @@
 }
 
 .wordmark[data-big="true"] {
-  font-size: min(88px, 21.5vw, 24dvh);
+  font-size: var(--title);
   line-height: 1;
   text-align: center;
 }

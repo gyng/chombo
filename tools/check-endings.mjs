@@ -37,6 +37,94 @@ const outside = (page, selector) => page.locator(selector).evaluateAll((all) => 
 const type = async (page, tiles) => { for (const name of tiles) await page.locator("[data-at]").and(page.getByRole("button", { name, exact: true })).click(); };
 
 const checks = {
+  /** A standard iPhone in Safari, with its bars showing. */
+  async "the keys fit an iPhone"() {
+    for (const [width, height] of [[393, 659], [402, 681]]) {
+      const { page } = await open({}, [width, height]);
+      const fits = () => page.evaluate(() => {
+        const bar = document.querySelector("footer").getBoundingClientRect().top, keys = [...document.querySelectorAll("[data-at]")].map((e) => e.getBoundingClientRect());
+        return [keys.length, keys.every(({ top, bottom, left, right }) => top >= 0 && bottom <= bar && left >= 0 && right <= innerWidth), scrollY < 3];
+      });
+      // Pressed without Playwright's own scrolling.
+      const press = (name) => page.locator("[data-at]").and(page.getByRole("button", { name, exact: true })).evaluate((e) => e.click());
+      const into = async (tab) => { await page.getByRole("radio", { name: tab, exact: true }).evaluate((e) => e.click()); await page.waitForTimeout(500); };
+      await page.waitForTimeout(500);
+      expect(`${width}: empty`, await fits(), [37, true, true]);
+      for (const name of ["Red", "White"]) { await into("Pon"); await press(name); }
+      await page.waitForTimeout(500);
+      expect(`${width}: two called sets`, await fits(), [37, true, true]);
+      await into("Dora");
+      expect(`${width}: adding dora`, await fits(), [37, true, true]);
+      // Scored: no scrolling between the hand, how it was won and the points.
+      await into("Hand");
+      await page.getByRole("button", { name: "Clear" }).click();
+      await page.getByRole("button", { name: "Simple" }).click();
+      await page.getByRole("button", { name: "Score", exact: true }).click();
+      await page.waitForTimeout(900);
+      const shown = () => page.evaluate(() => {
+        const bar = document.querySelector("footer").getBoundingClientRect().top;
+        const seen = (e) => { const { top, bottom } = e.getBoundingClientRect(); return top >= 0 && bottom <= bar; };
+        return [seen(document.querySelector("[data-hand]")), ...["Won by", "Seat wind", "Round wind", "Riichi"].map((name) => seen(document.querySelector(`[aria-label="${name}"]`))), scrollY < 3];
+      });
+      expect(`${width}: scored, all in view`, await shown(), Array(6).fill(true));
+      await page.getByRole("button", { name: "Add dora indicator" }).click();
+      await page.waitForTimeout(700);
+      expect(`${width}: dora keys fit`, (await fits()).slice(0, 2), [37, true]);
+      await press("4 pin");
+      expect(`${width}: the keys go away after one`, await page.locator("[data-at]").count(), 0);
+      expect(`${width}: the indicator is kept`, await page.getByRole("button", { name: /^4 pin/ }).count() > 0, true);
+      await page.getByRole("button", { name: "Show photo" }).click();
+      expect(`${width}: the photo comes back`, await page.getByText("In your photo").count(), 1);
+      await page.getByRole("button", { name: "Hide photo" }).click();
+      expect(`${width}: and goes`, await page.getByText("In your photo").count(), 0);
+      await page.context().close();
+    }
+  },
+  async "mute"() {
+    const { page, tap } = await open({ "chombo.voice": "anime" });
+    // Listen in on whatever reaches the speakers.
+    await page.addInitScript(() => {
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to instanceof AudioDestinationNode) connect.call(this, window.ear = this.context.createAnalyser());
+        return connect.call(this, to, ...rest);
+      };
+    });
+    await page.goto("http://localhost:4438/?do=hand");
+    const loudest = () => page.evaluate(async () => {
+      const heard = new Float32Array(2048);
+      let most = 0;
+      for (const until = performance.now() + 1500; performance.now() < until; await new Promise((done) => setTimeout(done, 20))) {
+        window.ear.getFloatTimeDomainData(heard);
+        most = Math.max(most, ...heard.map(Math.abs));
+      }
+      return most;
+    });
+    const pressed = () => page.getByRole("button", { name: "Mute" }).last().getAttribute("aria-pressed");
+    await page.getByRole("button", { name: "Menu" }).click(); await page.getByRole("menuitem", { name: "Settings" }).click(); await tap("Win gallery");
+    await page.getByRole("button", { name: "Play Inferno" }).click();
+    const stage = page.locator("[data-part]");
+    await stage.waitFor(); await page.waitForTimeout(1500);
+    expect("a win makes a noise", await loudest() > 0.02, true);
+    await tap("Mute", stage); await page.waitForTimeout(200);
+    expect("until it is muted", [await loudest() < 0.001, await pressed(), await stage.count()], [true, "true", 1]);
+    await stage.getByRole("button", { name: "Done" }).waitFor(); await page.waitForTimeout(600);
+    await tap("Mute", stage); await tap("Mute", stage);
+    expect("the button never closes the win", await stage.count(), 1);
+    await page.reload();
+    expect("still muted next time", await pressed(), "true");
+    for (const [width, height] of [[320, 568], [390, 780], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      for (const where of ["?do=hand", ""]) {
+        await page.evaluate(() => sessionStorage.setItem("chombo.busy", ""));
+        await page.goto(`http://localhost:4438/${where}`);
+        const mute = page.getByRole("button", { name: "Mute" });
+        await mute.click({ trial: true });
+        expect(`${width}: fits ${where || "home"}`, [await outside(page, "header button, main > button, nav button"), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [0, true]);
+        await page.screenshot({ path: `runs/screens/endings/mute-${width}-${where ? "hand" : "home"}.png` });
+      }
+    }
+  },
   async "double ron"() {
     const { page, tap, seat } = await open({ "chombo.game": JSON.stringify([GAME]), "chombo.by": '"worth"' });
     const count = async (han, fu) => { await tap(han); await tap(fu); };
@@ -83,10 +171,22 @@ const checks = {
   },
   async "a draw and an abort"() {
     const { page, tap, seat } = await open({ "chombo.game": JSON.stringify([GAME]) });
-    await tap("Draw"); await tap("Tenpai", seat(2)); await tap("Record draw");
+    await tap("Draw"); await tap("Tenpai", seat(2));
+    await tap("Add tiles");
+    const sheet = page.getByRole("dialog", { name: "Tenpai hands" });
+    const add = async (names) => { for (const name of names) await sheet.locator("[data-at]").and(page.getByRole("button", { name, exact: true })).click(); };
+    await sheet.getByRole("radio", { name: "Chie" }).click();
+    await add(["White", "White", "4 man", "5 man"]);
+    expect("knows the wait, without the called sets", await sheet.getByRole("status").getByRole("img").evaluateAll((all) => all.map((e) => e.getAttribute("aria-label"))), ["3 man", "6 man"]);
+    await sheet.getByRole("radio", { name: "Aki" }).click();
+    await add(["1 man", "9 man"]);
+    await page.screenshot({ path: "runs/screens/endings/tenpai-sheet.png" });
+    await tap("Done", sheet); await tap("Record draw");
     await page.locator("[data-moment=draw][data-part=end]").waitFor();
     await page.waitForTimeout(500);
-    expect("who was ready, and what it moved", (await page.locator("[data-moment] li").allInnerTexts()).map((text) => text.split(/\n+/).at(-1)), ["+1,500", "−1,500", "+1,500", "−1,500"]);
+    expect("who was ready, and what it moved", (await page.locator("[data-moment] li").allInnerTexts()).map((text) => text.match(/[+−±][\d,]+/)[0]), ["+1,500", "−1,500", "+1,500", "−1,500"]);
+    await page.waitForTimeout(900);
+    expect("shows the hand that was entered, and not half a hand", await page.locator("[data-moment] [role=img]").evaluateAll((all) => all.map((e) => e.getAttribute("aria-label"))), ["4 man, 5 man, White, White, waiting on 3 man, 6 man"]);
     await page.screenshot({ path: "runs/screens/endings/draw.png" });
     await tap("Done");
     expect("points moved", await points(page), ["25,500", "23,500", "26,500", "23,500"]);
@@ -166,7 +266,9 @@ const checks = {
       for (const [title, kind] of [["Double ron", "wins"], ["Exhaustive draw", "draw"]]) {
         await tap(`Play ${title}`);
         await page.locator(`[data-moment=${kind}]`).waitFor(); await tap("Skip");
-        await page.locator("[data-part=end]").waitFor(); await page.waitForTimeout(900);
+        await page.locator("[data-part=end]").waitFor(); await page.waitForTimeout(300);
+        // However long that takes on a busy computer.
+        await page.waitForFunction(() => document.querySelector("[data-moment]").getAnimations({ subtree: true }).every((one) => one.playState !== "running"));
         expect(`${width}: ${title} fits`, await outside(page, "[data-moment] li, [data-moment] [role=img] img, [data-moment] [role=status]"), 0);
         await page.screenshot({ path: `runs/screens/endings/${kind}-${width}.png` });
         await page.locator("[data-moment]").getByRole("button", { name: "Done" }).click();
@@ -178,7 +280,10 @@ const checks = {
 };
 const wanted = process.argv.slice(2);
 try {
-  await Promise.all(Object.entries(checks).filter(([name]) => wanted.length === 0 || wanted.some((part) => name.includes(part)))
-    .map(([name, check]) => check().catch((error) => { failed++; console.log("FAIL", name, String(error).slice(0, 900)); })));
+  const parts = Object.entries(checks).filter(([name]) => wanted.length === 0 || wanted.some((part) => name.includes(part)));
+  // Four at a time. More, and the 3D scenes starve each other until a tap takes twenty seconds.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let part; (part = parts.shift()); ) await part[1]().catch((error) => { failed++; console.log("FAIL", part[0], String(error).slice(0, 900)); });
+  }));
 } finally { await browser.close(); server.httpServer.close(); }
 process.exit(failed ? 1 : 0);

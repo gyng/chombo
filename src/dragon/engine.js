@@ -152,8 +152,11 @@ vec4 A=AT(0),B=AT(1),C=AT(2),D=AT(3);`;
     const n = []; for (let c = 0; c < 4; c++) { const w = (c - 1.5) * 0.4; n.push(horn([[w * 0.3, -0.75, 0], [w * 0.75, -0.88, c === 3 ? -0.2 : 0.3], [w * 0.95, -1.18, c === 3 ? -0.28 : 0.46]], 0.075, 1, 0.12)); } const claw = new T.Mesh(mergeGeometries(n), gold); shin.add(claw); for (const o of [a, b, claw]) o.castShadow = o.receiveShadow = true; g.scale.setScalar(i < 2 ? 1 : 0.85); scene.add(g); return { g, shin, link, side, i }; });
 
   // ---- Loose tiles
+  /** Burning: patches glow, turn to charcoal and fall away. How far it has got comes in vHeight, above 1. */
+  const BURN = `float burnt=0.;{float by=vHeight-1.;if(by>0.){vec3 q=vIn*4.+vTile.y*19.;float n=.5+.27*sin(q.x*2.1+sin(q.y*1.7+q.z)*1.3)+.23*sin(q.y*2.9+sin(q.z*2.3+q.x)*1.7);
+    float e=by*1.7-.45-n;if(e>.12)discard;float ch=smoothstep(-.42,-.1,e);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.025,.018,.014),ch);tileLine*=1.-ch*.6;soft*=1.-ch;burnt=smoothstep(-.18,.1,e)+.2*smoothstep(-.55,-.35,e)*(1.-ch);}}`;
   const LOOSE = 16, looseGeo = block.clone(), looseMark = new T.InstancedBufferAttribute(new Float32Array(LOOSE * 4), 4); looseGeo.setAttribute("mark", looseMark);
-  const loose = new T.InstancedMesh(looseGeo, dress(lacquer(), { vert: `attribute vec4 mark;${TILE}`, place: "p=position;n=normal;vIn=position;vInN=normal;vTile=vec4(mark.xyz,0.);vHeight=1.;", color: TILE_COLOR, ...LINES }), LOOSE); loose.castShadow = true; loose.frustumCulled = false; scene.add(loose); let drift = [];
+  const loose = new T.InstancedMesh(looseGeo, dress(lacquer(), { vert: `attribute vec4 mark;${TILE}`, place: "p=position;n=normal;vIn=position;vInN=normal;vTile=vec4(mark.xyz,0.);vHeight=1.+mark.w;", color: TILE_COLOR + BURN, glowing: "(glow+vec3(.25,.1,0.))*burnt*3.5", ...LINES }), LOOSE); loose.castShadow = true; loose.frustumCulled = false; scene.add(loose); let drift = [];
 
   // ---- Sparks and fire. Each one's whole flight is worked out in the shader.
   const add = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor };
@@ -234,7 +237,7 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
     { const n2 = near * near; out.x += n2 * act.x * 0.75; out.y -= n2 * act.y * 0.5; out.y -= act.sleep * n2 * 0.75; out.z += n2 * act.lunge * 0.6; if (act.loop > 0) { const q = ease(0, 1, act.loop * 1.9 - k * 2.2) * TAU, w = 1 - ease(0.2, 0.75, k); out.x += Math.sin(q) * 1.15 * w * pose.way; out.y += (Math.cos(q) - 1) * 0.62 * w; out.z += (1 - Math.cos(q)) * 0.5 * w; } }
     if (enter < 1) { const e = (1 - enter) ** 2, h = Math.max(0, 1 - enter * 1.6 + k * 0.9); out.x += Math.sin(h * 5) * 3 * h * e * pose.way; out.y -= 9 * e * (0.4 + h); out.z -= 7 * e; } return out; }
   const held = { i: -1, x: 0, y: 0 };
-  const pre = V(); const moonXY = new T.Vector2(), act = { phase: 0, x: 0, y: 0, sleep: 0, lunge: 0, loop: 0, jaw: 0, pet: 0, charge: 0 }, prey = { i: -1, t: 0, pace: 0.75, from: V(), done: null }; let clock = 0, odd = false, thrifty = false, before = 0, mood = 0, face = 1;
+  const pre = V(); const moonXY = new T.Vector2(), act = { phase: 0, x: 0, y: 0, sleep: 0, lunge: 0, loop: 0, jaw: 0, pet: 0, charge: 0 }, prey = { i: -1, t: 0, pace: 0.75, from: V(), done: null }; let clock = 0, odd = false, thrifty = false, before = 0, mood = 0, face = 1, lured = -9;
   function frame(t, look, { move = {}, roar = 0, glitch = 0, flash = 0, enter = 1, show = 1 } = {}) {
     if (roar < 0.03) face = Math.cos(pose.turn + pose.way * t * 0.62) > 0 ? -1 : 1; mood = roar; const step = Math.min(0.06, Math.max(0, t - clock)); clock = t; Object.assign(act, move); U.time.value = t; U.roar.value = Math.max(roar, act.charge * 0.45); U.wind.value.set(act.wx || 0, act.wy || 0, 0); U.flash.value = flash; gl.info.reset();
     fine.forEach((p, i) => raw(i / (fine.length - 1), t, enter, p)); let total = 0; for (let i = 1; i < fine.length; i++) total += fine[i].distanceTo(fine[i - 1]); const gap = total / LINKS;
@@ -256,9 +259,39 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
       l.oy = a.y - 6.5 + ((l.y + t * l.v) % 13);
       l.vx = l.vy = 0;
     }
+    // Its breath sets fire to whatever it passes over, and draws a few nearby tiles in.
+    const lit = { count: 0 }, blazing = roar > 0.35 && t - U.breath.value > 0.12; let caught = null;
+    if (blazing) {
+      const [mu, mv] = onScreen(U.mouth.value), [eu, ev] = onScreen(a.copy(U.mouth.value).addScaledVector(U.aim.value, 4.2));
+      const du = (eu - mu) * eye.aspect, dv = ev - mv, reach = Math.max(0.02, Math.hypot(du, dv));
+      caught = (p) => { const [u, v] = onScreen(p), x = (u - mu) * eye.aspect, y = v - mv, along = (x * du + y * dv) / reach; return along > 0 && along < reach * 1.15 && Math.abs(x * dv - y * du) / reach < 0.035 + along * 0.28; };
+      if (lured !== U.breath.value) {
+        lured = U.breath.value;
+        drift.map((l, i) => { loose.getMatrixAt(i, m4); const [u, v] = onScreen(a.setFromMatrixPosition(m4)); return { l, i, off: Math.hypot((u - mu) * eye.aspect - du * 0.6, v - mv - dv * 0.6) }; })
+          .filter(({ l, i }) => i !== prey.i && i !== held.i && !l.burn).sort((x, y) => x.off - y.off).slice(0, 3).forEach(({ l }, k) => { l.lure = 0.4 + k * 0.2; });
+      }
+      drift.forEach((l, i) => {
+        if (!l.lure || l.burn) return;
+        const inside = (x) => Math.min(0.92, Math.max(0.08, x));
+        spot(inside(mu + (eu - mu) * l.lure), inside(mv + dv * l.lure), l.z + (l.oz ?? 0));
+        l.vx = (l.vx ?? 0) + ((a.x - l.x - Math.sin(t * 0.4 + i) * 0.3 - (l.ox ?? 0)) * 60 - (l.vx ?? 0) * 11) * step;
+        l.vy = (l.vy ?? 0) + ((a.y - 6.5 + ((l.y + t * l.v) % 13) - (l.oy ?? 0)) * 60 - (l.vy ?? 0) * 11) * step;
+      });
+    } else for (const l of drift) l.lure = 0;
     drift.forEach((l, i) => { l.oz ??= 0; if (i !== held.i) l.oz *= Math.exp(-step * 1.5); l.ox ??= 0; l.oy ??= 0; l.vx ??= 0; l.vy ??= 0; l.sp ??= 0; l.vx += ((act.wx || 0) * 7 - l.ox * 2.2 - l.vx * 1.6) * step; l.vy += ((act.wy || 0) * 7 - l.oy * 2.2 - l.vy * 1.6) * step; l.ox += l.vx * step; l.oy += l.vy * step; l.sp += Math.hypot(l.vx, l.vy) * step * 1.6;
       dummy.position.set(l.x + l.ox + Math.sin(t * 0.4 + i) * 0.3, 6.5 - ((l.y + t * l.v) % 13) + l.oy, l.z + l.oz); dummy.rotation.set(l.q[0] + t * 0.7 * l.v + l.sp, l.q[1] + t * l.v + l.sp * 0.7, l.q[2]); let sz = l.s;
       if (prey.i === i) { prey.t += step / prey.pace; const e = Math.min(1, prey.t), g = e * e * (3 - 2 * e); a.set(0, -0.1, 1.9).applyMatrix4(head.matrixWorld); dummy.position.lerpVectors(prey.from, a, g); dummy.position.y += Math.sin(g * Math.PI) * 2.3 * prey.pace ** 2; dummy.rotation.x += e * 9; sz = 0.62 * (1 - ease(0.93, 1, e)); if (prey.t >= 1) { prey.i = -1; l.y = -t * l.v + 13 * 50; l.y = ((l.y % 13) + 13) % 13; l.ox = l.oy = l.oz = l.vx = l.vy = 0; U.burst.value.set(a.x, a.y, a.z, t); U.pulse.value = t; prey.done?.(); } }
+      if (i !== prey.i && !l.burn && caught?.(dummy.position)) {
+        l.burn = 0.001; lit.count++;
+        if (held.i === i) held.i = -1;
+        U.burst.value.set(dummy.position.x, dummy.position.y, dummy.position.z, t);
+      }
+      if (l.burn) {
+        l.burn += step / 1.8; l.sp += step * 5; l.vy -= step * 5;
+        // Burnt up. Another one drifts in from the top.
+        if (l.burn >= 1) { l.burn = l.lure = 0; sz = 0; l.y = (((-t * l.v) % 13) + 13) % 13; l.ox = l.oy = l.oz = l.vx = l.vy = 0; }
+        looseMark.setW(i, l.burn); looseMark.needsUpdate = true;
+      }
       dummy.scale.setScalar(sz); dummy.updateMatrix(); loose.setMatrixAt(i, dummy.matrix); }); loose.instanceMatrix.needsUpdate = true;
     eye.position.set(look.x * 4.6 + Math.sin(t * 0.3) * 0.7, 0.5 - look.y * 2.4, 16.6 + roar * 0.5 + (Math.random() - 0.5) * roar * 0.1); eye.lookAt((Math.random() - 0.5) * roar * 0.2, -0.45 + (Math.random() - 0.5) * roar * 0.2, 0);
     last.uniforms.show.value = kind === "sprite" || kind === "crt" ? 1 : show; veil.value = show; gl.setRenderTarget(full); gl.clear(); gl.render(scene, eye); const tris = gl.info.render.triangles, calls = gl.info.render.calls;
@@ -272,7 +305,7 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
     last.uniforms.t.value = scenery; last.uniforms.after.value = trail[0].texture; last.uniforms.ghost.value = lingering ? 1 : 0; last.uniforms.b1.value = small[0].texture; last.uniforms.b2.value = tiny[0].texture; last.uniforms.glitch.value = glitch;
     if (kind === "sprite" || kind === "crt") { run(last, dots1); paint.uniforms.t.value = dots1.texture; run(paint, dots2); blow.uniforms.t.value = dots2.texture; run(blow, null); } else run(last, null);
     a.copy(head.position).project(eye); const seen = { x: a.x / 2 + 0.5, y: 0.5 - a.y / 2 }; sky.draw({ time: t, flash, roar, ratio: eye.aspect, show: Math.min(1, show * 1.6), look: [look.x, -look.y], head: [(a.x / 2) * eye.aspect, a.y / 2], moon: [moonXY.x, moonXY.y], bolt, deep, glow: U.glow.value, rimA: U.rimA.value, rimB: U.rimB.value, moonlight: U.moonlight.value });
-    return { tris, calls, seen };
+    return { tris, calls, seen, lit: lit.count };
   }
   function size(w, h, sharp, shadows = true, thrift = false, aside = 0) { thrifty = thrift; const tube = kind === "crt" || kind === "sprite", dot = Math.max(1.5, Math.min(w, h * 0.62) / (kind === "crt" ? 156 : 195)); gl.setPixelRatio(1); const W0 = kind === "sprite" ? Math.round(w / dot) : Math.round(w * sharp), H0 = kind === "sprite" ? Math.round(h / dot) : Math.round(h * sharp); gl.setSize(W0, H0, false); if (tube) sharp = 1 / dot; const W = Math.round(w * sharp), H = Math.round(h * sharp); last.uniforms.cells.value.set(W, H); last.uniforms.tube.value = kind === "crt" ? 1 : 0; dots1.setSize(W, H); dots2.setSize(W, H); last.uniforms.glass.value = kind === "cockpit" ? 0.365 : 0; full.texture.magFilter = trail[0].texture.magFilter = trail[1].texture.magFilter = tube ? T.NearestFilter : T.LinearFilter; for (const x of [full, ...trail]) x.dispose(); trail.forEach((s) => s.setSize(W, H)); for (const s of [...gi, litUp]) tube ? s.setSize(W, H) : s.setSize(4, 4); full.setSize(W, H); small.forEach((s) => s.setSize(W >> 2, H >> 2)); tiny.forEach((s) => s.setSize(W >> 3, H >> 3)); U.px.value = H * 1.63; back.width = Math.round(w / (tube ? dot : 2.4)); back.height = Math.round(h / (tube ? dot : 2.4));  eye.aspect = w / h; eye.fov = (2 * Math.atan(Math.tan((34 * Math.PI) / 360) * Math.max(1, 0.557 / eye.aspect)) * 180) / Math.PI; if (aside) eye.setViewOffset(w, h, w * aside, 0, w, h); else eye.clearViewOffset(); eye.updateProjectionMatrix(); sun.castShadow = shadows && !U.wire.value; core.visible = true; }
   function look(k) { const small = (x) => x === "sprite" || x === "crt", again = small(k) !== small(kind); kind = k; U.rich.value = small(k) ? 1 : 0; if (again) grow(grown); U.wire.value = k === "vector" || k === "cockpit" ? 1 : 0; maw.color.copy(U.glow.value).multiplyScalar(U.wire.value ? 0.12 : 0.9);
@@ -281,13 +314,13 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
   const ndc = V(), onScreen = (p) => { ndc.copy(p).project(eye); return [ndc.x / 2 + 0.5, 0.5 - ndc.y / 2]; };
   /** What is under a finger at x, y (0 to 1)? */
   function pick(x, y) { const wide = eye.aspect, off = (p) => { const [u, v] = onScreen(p); return Math.hypot((u - x) * wide, v - y); };
-    for (let i = 0; i < LOOSE; i++) { loose.getMatrixAt(i, m4); a.setFromMatrixPosition(m4); if (i !== prey.i && off(a) < 0.045 * (16 / (16.6 - a.z)) * (drift[i].s / 0.5)) return { what: "tile", i }; }
+    for (let i = 0; i < LOOSE; i++) { loose.getMatrixAt(i, m4); a.setFromMatrixPosition(m4); if (i !== prey.i && !drift[i].burn && off(a) < 0.045 * (16 / (16.6 - a.z)) * (drift[i].s / 0.5)) return { what: "tile", i }; }
     if (off(a.copy(head.position).addScaledVector(shoot, 0.7)) < 0.1) return { what: "head" };
     let best = 0.065, k = -1; at.forEach((p, i) => { const d = off(p); if (d < best && p.z > -1.2) { best = d; k = i; } }); return k >= 0 ? { what: "body", k: k / LINKS } : { what: "sky" }; }
   const spot = (x, y, z) => { a.set(x * 2 - 1, 1 - y * 2, 0.5).unproject(eye).sub(eye.position); return a.multiplyScalar((z - eye.position.z) / a.z).add(eye.position); };
-  const feed = (from, i, done, pace = 0.75) => { if (prey.i >= 0) return false; prey.pace = pace; prey.i = i ?? Math.floor(Math.random() * LOOSE); prey.t = 0; prey.done = done; if (i != null) { loose.getMatrixAt(i, m4); prey.from.setFromMatrixPosition(m4); } else prey.from.copy(from); return true; };
+  const feed = (from, i, done, pace = 0.75) => { if (prey.i >= 0 || (i != null && drift[i].burn)) return false; prey.pace = pace; prey.i = i ?? drift.findIndex((l) => !l.burn && Math.random() < 0.3); if (prey.i < 0) prey.i = Math.floor(Math.random() * LOOSE); prey.t = 0; prey.done = done; if (i != null) { loose.getMatrixAt(i, m4); prey.from.setFromMatrixPosition(m4); } else prey.from.copy(from); return true; };
   /** Carry loose tile i at x, y, or let go with -1. */
-  const hold = (i, x, y) => { held.i = i; held.x = x; held.y = y; };
+  const hold = (i, x, y) => { held.i = i >= 0 && drift[i].burn ? -1 : i; held.x = x; held.y = y; };
   /** How far x, y is from the mouth, as a part of the height. */
   const fromMouth = (x, y) => { const [mx, my] = onScreen(U.mouth.value); return Math.hypot((x - mx) * eye.aspect, y - my); };
   /** Snap at whichever loose tile is near the mouth, as seen from here. */
@@ -295,6 +328,7 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
     if (prey.i >= 0) return false;
     let best = 0.13, found = -1;
     for (let i = 0; i < LOOSE; i++) {
+      if (drift[i].burn) continue;
       loose.getMatrixAt(i, m4);
       const d = fromMouth(...onScreen(a.setFromMatrixPosition(m4)));
       if (d < best) { best = d; found = i; }

@@ -154,6 +154,13 @@ const checks = {
       await page.waitForTimeout(500);
     }
     expect("a new dragon is kept", Number.isInteger(await seed()));
+    // One breath may miss, when a tile is not near enough to be drawn in.
+    const burnt = () => page.evaluate(() => Number(document.querySelector("[data-dragon]").dataset.burnt ?? 0));
+    for (let i = 0; i < 4 && (await burnt()) === 0; i++) {
+      await page.getByRole("button", { name: "Breathe fire", exact: true }).tap();
+      await page.waitForTimeout(2500);
+    }
+    expect("its breath burns tiles", (await burnt()) > 0);
     await done(page);
     // Tap a grid of places, hold one, and swipe.
     for (const [x, y] of [[60, 200], [200, 260], [200, 340], [330, 420], [120, 480]]) await page.touchscreen.tap(x, y);

@@ -1,4 +1,6 @@
 .home {
+  /* The height of the title. It is 3.65 times as wide. */
+  --title: min(112px, 24.5vw, 26dvh);
   position: relative;
   height: 100dvh;
   min-height: 300px;
@@ -14,9 +16,25 @@
 }
 .title {
   position: absolute;
-  inset: calc(4.5dvh + env(safe-area-inset-top)) 0 auto;
+  /* Clear of the mute button. */
+  inset: calc(max(8.5dvh, 64px) + env(safe-area-inset-top)) 0 auto;
   display: grid;
   justify-items: center;
+}
+/* On a plate in front of the dragon, left of its face, as its horns would cover it. */
+.subtitle {
+  position: absolute;
+  top: calc(max(8.5dvh, 64px) + env(safe-area-inset-top) + var(--title) * 1.12);
+  /* Under the first letter. */
+  left: calc(50% - var(--title) * 1.78);
+  padding: 0.35em 0.5em 0.35em 0.66em;
+  border-left: 4px solid var(--accent);
+  background: #05070ce0;
+  color: var(--accent);
+  font: 400 clamp(13px, 4vw, 19px) / 1.2 "GeistPixelLabel", var(--default-font-family);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .home[data-pixels="true"] .title {
   text-shadow: 4px 4px 0 #000;
@@ -174,9 +192,17 @@
 }
 /* Sideways, the title and the dragon keep the left and the menu takes the right. */
 @media (max-height: 500px) {
+  .home {
+    --title: min(26dvh, 12.8vw);
+  }
   .title {
     right: auto;
     left: max(24px, env(safe-area-inset-left));
+    top: calc(16px + env(safe-area-inset-top));
+  }
+  .subtitle {
+    top: calc(16px + env(safe-area-inset-top) + var(--title) * 1.12);
+    left: calc(max(24px, env(safe-area-inset-left)) + 4px);
   }
   .waking {
     right: 46%;
@@ -192,4 +218,9 @@
     width: 46%;
     margin: 0;
   }
+}
+.mute {
+  position: absolute;
+  z-index: 2;
+  inset: calc(var(--space-4) + env(safe-area-inset-top)) calc(var(--space-4) + env(safe-area-inset-right)) auto auto;
 }

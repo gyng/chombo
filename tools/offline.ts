@@ -97,8 +97,11 @@ export const offline = (): Plugin => ({
     const files = Object.values(bundle).filter(({ fileName }) => fileName.startsWith("assets/"));
     const size = (file: (typeof files)[number]) => (file.type === "chunk" ? file.code.length : file.source.length);
     const all = files.map(({ fileName }) => fileName);
+    // What the page can't open without, however big it gets.
+    const vital = new Set(files.flatMap((file) => (file.type === "chunk" && file.isEntry ? [file.fileName] : [])));
+    for (const name of vital) { const file = bundle[name]; if (file?.type === "chunk") for (const needed of file.imports) vital.add(needed); }
     // The home screen has fetched its dragon, a worker, by then anyway.
-    const small = ["", "dragon/faces.webp", "dragon/still.webp", ...DRAWINGS, ...files.filter((file) => size(file) < 600_000 || /^assets\/worker-.*\.js$/.test(file.fileName)).map(({ fileName }) => fileName)];
+    const small = ["", "dragon/faces.webp", "dragon/still.webp", ...DRAWINGS, ...files.filter((file) => vital.has(file.fileName) || size(file) < 600_000 || /^assets\/worker-.*\.js$/.test(file.fileName)).map(({ fileName }) => fileName)];
     const source = `(${worker.toString()})(${JSON.stringify(small)}, ${JSON.stringify(all)});\n`;
     this.emitFile({ type: "asset", fileName: "sw.js", source: `// ${createHash("sha256").update(source).digest("hex").slice(0, 10)}\n${source}` });
   },

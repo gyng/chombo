@@ -19,13 +19,14 @@ export const spokenName = ({ kind, red }: Tile): string =>
 const MARKS = ["E", "S", "W", "N", "Wh", "Gr", "Rd"];
 const markOf = ({ kind }: Tile) => (suitOf(kind) === 3 ? MARKS[kind - 27]! : String(rankOf(kind)));
 
-export const TileFace = ({ tile }: { readonly tile: Tile }) => {
+/** Null for a tile that nobody has seen the front of. */
+export const TileFace = ({ tile }: { readonly tile: Tile | null }) => {
   const { marks, tiles, solid } = useLook();
   return (
     <span className={s.tile} data-tile data-solid={solid || undefined}>
       <span className={s.block} data-block>
-        <span className={s.face} data-mark={marks ? markOf(tile) : undefined} data-red={tile.red}>
-          <img src={artOf(tiles, tileName(tile))} alt="" draggable={false} />
+        <span className={s.face} data-mark={marks && tile ? markOf(tile) : undefined} data-red={tile?.red}>
+          {tile && <img src={artOf(tiles, tileName(tile))} alt="" draggable={false} />}
         </span>
         {solid && <><i data-side="near" /><i data-side="far" /><i data-side="left" /><i data-side="right" /><i data-side="back" /></>}
       </span>
@@ -76,7 +77,7 @@ interface PickerProps {
 /** Every tile there is. One listener for them all, so typing a hand doesn't redraw them. */
 export const Picker = ({ rows, full, onPick }: PickerProps) => (
   <div
-    className={s.picker}
+    className={s.picker} data-keys
     onClick={(event) => {
       const button = (event.target as Element).closest("button");
       const [row, index] = (button?.dataset.at ?? "").split(" ").map(Number);
@@ -90,7 +91,7 @@ const PickerTiles = ({ rows, full }: Pick<PickerProps, "rows" | "full">) => {
   const names = full.split(" ");
   return rows.map((tiles, row) => (
     <div key={row}>
-      {tiles.map((tile, index) => <TileButton key={index} tile={tile} data-at={`${row} ${index}`} disabled={names.includes(tileName(tile))} />)}
+      {tiles.map((tile, index) => <TileButton key={index} tile={tile} style={{ "--i": row * 2 + index }} data-at={`${row} ${index}`} disabled={names.includes(tileName(tile))} />)}
     </div>
   ));
 };

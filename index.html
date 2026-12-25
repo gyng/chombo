@@ -52,6 +52,12 @@
       </style>
       <script>
         try {
+          // The chosen theme, before anything shows. themes.ts takes over.
+          const theme = JSON.parse(localStorage.getItem("chombo.theme") || "null");
+          const dark = theme && (theme.dark ?? matchMedia("(prefers-color-scheme: dark)").matches);
+          if (theme) Object.assign(document.documentElement.style, { colorScheme: dark ? "dark" : "light", background: (dark && theme.night) || theme.paper });
+        } catch {}
+        try {
           if (!/[?&]do=/.test(location.search) && !sessionStorage.getItem("chombo.busy") && (localStorage.getItem("chombo.game") || "[]") === "[]")
             document.currentScript.insertAdjacentHTML("afterend", '<div class="night"></div>');
         } catch {}

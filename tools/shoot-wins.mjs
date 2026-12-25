@@ -10,7 +10,7 @@ mkdirSync("runs/wins", { recursive: true });
 // Some look best smaller, or at another moment: [size, milliseconds after the points land].
 const BEST = {
   dragon: ["Yakuman", 4500], bowling: ["16,000", 100], duck: ["16,000", 1800], inferno: ["16,000", 900], neon: ["16,000", 1800],
-  heist: ["16,000", 900], kaiju: ["16,000", 420], soap: ["16,000", 1100],
+  heist: ["16,000", 900], kaiju: ["16,000", 420], soap: ["16,000", 1100], draw: ["Yakuman", 1500],
 };
 const tries = process.env.TRIES?.split(",").map(Number);
 const shoot = async (index) => {

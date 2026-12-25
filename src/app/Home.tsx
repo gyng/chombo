@@ -10,6 +10,7 @@ import type { MenuEntry } from "../ui";
 import { rock, Wordmark } from "../ui/Wordmark";
 import { clack } from "./feel";
 import { changeLook, currentLook, TITLES, useLook } from "./names";
+import { Mute } from "./Mute";
 import s from "./home.module.css";
 
 export interface HomeEntry {
@@ -69,6 +70,11 @@ function react(news: News, home: HTMLElement, voice: Voice) {
     case "rattle":
       for (let i = 0; i < news[1]; i++) clack("tile", 0.4, i * 0.04);
       return shake(0.15);
+    case "burn":
+      home.dataset["burnt"] = String(Number(home.dataset["burnt"] ?? 0) + news[1]);
+      // Crackling.
+      for (let i = 0; i < 6; i++) clack("key", 0.1 + Math.random() * 0.2, i * 0.13 + Math.random() * 0.1);
+      return rock(title, 0.15);
     case "roar":
       void sound(voice, "roar", 0.3 + news[1] * 0.5);
       if (news[1] > 0.6) void sound(voice, "fire", 0.4);
@@ -147,6 +153,7 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
           <span>{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</span>
           Waking the dragon
         </div>
+        <Mute className={s.mute} />
         <div className={s.title}>
           <Wordmark
             big shape={look.title}
@@ -158,6 +165,7 @@ export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming,
           />
         </div>
         <div ref={front} className={d.front} data-shakes />
+        <p className={s.subtitle}>MAHJONG TOOLKIT</p>
         {taming ? (
           <section className={s.taming} aria-label="Dragon">
             <Title side={<Button look="primary" onClick={() => onTaming(false)}>Done</Button>}>Dragon</Title>

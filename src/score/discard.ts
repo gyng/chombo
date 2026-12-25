@@ -142,3 +142,16 @@ export function rankDiscards(
 }
 /** Honors and terminals are the easiest to part with. */
 const ends = ({ kind }: Tile) => (isHonor(kind) ? 2 : isTerminalOrHonor(kind) ? 1 : 0);
+
+/** The kinds that would finish a hand waiting to win, which may have left out its called sets. Null if it is the wrong size. */
+export function waitsOf(concealed: readonly Tile[]): Kind[] | null {
+  if (concealed.length % 3 !== 1 || concealed.length > 13) return null;
+  const counts = countKinds(concealed), melds = (13 - concealed.length) / 3;
+  return Array.from({ length: KINDS }, (_, kind) => kind).filter((kind) => {
+    if (counts[kind] === 4) return false;
+    counts[kind]!++;
+    const done = stepsToReady(counts, melds) === -1;
+    counts[kind]!--;
+    return done;
+  });
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { unlockSound } from "../callout/sound";
+import { speakers, unlockSound } from "../callout/sound";
 import { Button, Choice, Icon, Row, Sheet, Stepper } from "../ui";
 import s from "./board.module.css";
 import { stored } from "./stored";
@@ -41,7 +41,7 @@ function ring() {
     tone.frequency.value = [880, 1109, 1319][i % 3]!;
     gain.gain.setValueAtTime(0.35, at);
     gain.gain.exponentialRampToValueAtTime(0.001, at + 0.3);
-    tone.connect(gain).connect(context.destination);
+    tone.connect(gain).connect(speakers());
     tone.start(at);
     tone.stop(at + 0.3);
   }

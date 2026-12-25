@@ -16,10 +16,40 @@ const KEY = "chombo.voice";
 export const savedVoice = (): Voice => VOICES.find(([voice]) => voice === localStorage.getItem(KEY))?.[0] ?? "anime";
 export const saveVoice = (voice: Voice) => localStorage.setItem(KEY, voice);
 
+const MUTED = "chombo.muted";
+// There is no storage where the unit tests run.
+let muted = globalThis.localStorage?.getItem(MUTED) === "yes";
+const watching = new Set<() => void>();
+export const isMuted = () => muted;
+export function watchMuted(changed: () => void) {
+  watching.add(changed);
+  return () => { watching.delete(changed); };
+}
+/** Takes effect at once, on whatever is playing too. Call from a tap. */
+export function setMuted(next: boolean) {
+  muted = next;
+  localStorage.setItem(MUTED, next ? "yes" : "no");
+  const { currentTime } = unlockSound();
+  // A few milliseconds, as a sudden cut would click.
+  master!.gain.setTargetAtTime(next ? 0 : 1, currentTime, 0.008);
+  for (const changed of watching) changed();
+}
+
 let context: AudioContext | null = null;
+let master: GainNode | null = null;
+/** Where every sound goes, so that one switch silences them all. */
+export function speakers(): AudioNode {
+  unlockSound();
+  return master!;
+}
 /** Phones only allow sound that starts from a tap, so call this from one. */
 export function unlockSound() {
-  context ??= new AudioContext();
+  if (!context) {
+    context = new AudioContext();
+    master = context.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(context.destination);
+  }
   if (context.state !== "running") void context.resume();
   return context;
 }
@@ -54,7 +84,7 @@ async function start(path: string, volume: number): Promise<number> {
   const gain = context.createGain();
   source.buffer = sound;
   gain.gain.value = volume;
-  source.connect(gain).connect(context.destination);
+  source.connect(gain).connect(master!);
   source.onended = () => playing.delete(source);
   playing.add(source);
   source.start();

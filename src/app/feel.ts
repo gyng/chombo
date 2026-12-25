@@ -1,4 +1,4 @@
-import { unlockSound } from "../callout/sound";
+import { speakers, unlockSound } from "../callout/sound";
 
 /**
  * Tiles behave like small, heavy blocks: they fly, land, bounce, click and
@@ -48,7 +48,7 @@ function knock(hit: Hit, force: number, x = innerWidth / 2, delay = 0) {
   dull.frequency.value = 1500 + force * 9000;
   gain.gain.value = 0.35 * force;
   pan.pan.value = Math.max(-0.6, Math.min(0.6, (x / innerWidth - 0.5) * 1.2));
-  source.connect(dull).connect(gain).connect(pan).connect(context.destination);
+  source.connect(dull).connect(gain).connect(pan).connect(speakers());
   source.start(context.currentTime + delay);
 }
 const buzz = (pattern: number | number[]) => { if (on()) navigator.vibrate?.(pattern); };
@@ -224,6 +224,15 @@ export function swept(tiles: Iterable<Element>) {
 export function stamped() {
   knock("table", 1, innerWidth / 2, 0.09);
   buzz([0, 90, 22]);
+  if (still()) return;
+  // The hand it came from jumps for it, the winning tile highest.
+  document.querySelectorAll<HTMLElement>("[data-hand] [data-loose] [data-tile]").forEach((tile, i) => {
+    const wins = tile.closest("[data-wins=true]") !== null, up = wins ? 18 : 8;
+    move(tile, [{ transform: "none" }, { transform: `translateY(${-up}px) rotate(${wins ? 6 : -3}deg) scale(${wins ? 1.12 : 1.03})`, offset: 0.4 }, { transform: "translateY(1px)", offset: 0.8 }, { transform: "none" }],
+      { duration: wins ? 460 : 320, delay: 100 + i * 24, easing: "ease-out" });
+    roll(tile, wins ? -360 : -32, 0, { duration: wins ? 560 : 340, delay: 100 + i * 24, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" });
+    if (i % 2 === 0 || wins) knock("tile", wins ? 0.7 : 0.18, undefined, 0.3 + i * 0.024);
+  });
 }
 
 // ---- Under the finger
