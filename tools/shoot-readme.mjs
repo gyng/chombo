@@ -93,20 +93,29 @@ const shots = {
 };
 let failed = false;
 await Promise.all(Object.entries(shots).map(([name, take]) => take().then(() => console.log("ok  ", name), (error) => { failed = true; console.log("FAIL", name, error.message.slice(0, 300)); })));
-// The picture shown when somebody shares the link, made from the ones above.
-{
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+// The picture shown when somebody shares the link: the live dragon, the name and one of the pictures above.
+// The page is wider than the picture, so the dragon is right of the name.
+// GitHub wants its own size, and only takes it by hand: Settings, General, Social preview.
+for (const [width, height, path] of [[1200, 630, "public/preview.jpg"], [1280, 640, "docs/images/social.jpg"]]) {
+  const page = await browser.newPage({ viewport: { width: width + 500, height }, reducedMotion: "reduce" });
+  await page.goto("http://localhost:4407/");
+  await page.locator("[data-dragon=shown]").waitFor();
+  await page.addStyleTag({ content: "[data-dragon] :not(canvas, :has(canvas)) { visibility: hidden !important }" });
+  await page.waitForTimeout(800);
   const data = (path) => readFileSync(path, "base64");
-  const phone = (name) => `<img src="data:image/jpeg;base64,${data(`${out}/${name}.jpg`)}">`;
+  const dragon = (await page.screenshot({ type: "png", clip: { x: 0, y: 0, width, height } })).toString("base64");
+  await page.goto("about:blank");
+  await page.setViewportSize({ width, height });
   await page.setContent(`<style>
     @font-face { font-family: Pixel; src: url(data:font/woff2;base64,${data("src/ui/fonts/GeistPixel-Wordmark.woff2")}); }
-    body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #fff; color: #202020; display: flex; align-items: center; gap: 32px; font-family: "Segoe UI", system-ui, sans-serif; }
-    div { flex: 1; padding-left: 72px; } h1 { font: 400 104px Pixel; margin: 0 0 20px; } p { font-size: 34px; line-height: 1.35; margin: 0; }
-    img { height: 720px; margin-top: 130px; border-radius: 28px; box-shadow: 0 8px 40px #0004; } img:last-child { margin: 0 56px 90px 0; }
-  </style><div><h1>Chombo</h1><p>Scan a mahjong hand.<br>See who pays what.</p></div>${phone("check")}${phone("yakuman")}`);
+    body { margin: 0; width: ${width}px; height: ${height}px; overflow: hidden; position: relative; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; background: url(data:image/png;base64,${dragon}); image-rendering: pixelated; }
+    body::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0b0d16d9 0 20%, #0b0d1600 50%); }
+    div { position: absolute; left: 72px; top: 50%; transform: translateY(-50%); } h1 { font: 400 128px/1 Pixel; margin: 0 0 24px; text-shadow: 6px 6px 0 #000; }
+    p { font-size: 36px; line-height: 1.35; margin: 0; text-shadow: 0 2px 8px #000; }
+  </style><div><h1>Chombo</h1><p>Scan a mahjong hand.<br>See who pays what.</p></div>`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
-  await page.screenshot({ path: "public/preview.jpg", ...jpeg });
+  await page.screenshot({ path, type: "jpeg", quality: 90 });
 }
 await browser.close();
 server.httpServer.close();
