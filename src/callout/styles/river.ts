@@ -3,7 +3,6 @@ import type { Texture } from "three";
 import { sparks, tileShape, tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/dance.json";
 
 const BACKDROP = /* glsl */ `
   const float SHORE = 0.46;
@@ -62,7 +61,6 @@ function drift(face: Texture): Actor {
 export const river: MakeStyle = ({ face }) => ({
   backdrop: BACKDROP,
   uniforms: {},
-  font,
   letters: [
     new MeshPhysicalMaterial({ color: 0xe6eef8, metalness: 0.6, roughness: 0.35, clearcoat: 0.6 }),
     new MeshPhysicalMaterial({ color: 0x24508a, metalness: 0.6, roughness: 0.3, emissive: 0x0a2a60, emissiveIntensity: 0.6 }),

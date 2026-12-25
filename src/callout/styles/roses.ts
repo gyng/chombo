@@ -2,7 +2,7 @@ import { DoubleSide, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Plane
 import { drawn } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/marker.json";
+import { EM } from "../lettering";
 import { gradient } from "./slides";
 
 const BACKDROP = /* glsl */ `
@@ -106,9 +106,8 @@ function bouquet(tier: number): Actor {
 export const roses: MakeStyle = ({ tier, calm }) => ({
   backdrop: BACKDROP,
   uniforms: { power: { value: calm ? 0 : 0.2 + tier / 8 } },
-  font,
   letters: [
-    new MeshPhysicalMaterial({ map: gradient(font.unitsPerEm, [[0, "#fff6a0"], [0.35, "#ff70c8"], [0.7, "#b030e0"], [1, "#5020c0"]], false), roughness: 0.3, clearcoat: 1, emissive: 0xff50b0, emissiveIntensity: 0.05 }),
+    new MeshPhysicalMaterial({ map: gradient(EM, [[0, "#fff6a0"], [0.35, "#ff70c8"], [0.7, "#b030e0"], [1, "#5020c0"]], false), roughness: 0.3, clearcoat: 1, emissive: 0xff50b0, emissiveIntensity: 0.05 }),
     new MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.4, clearcoat: 1, emissive: 0xffffff, emissiveIntensity: 0.1 }),
   ],
   warm: 0xffd0a0, warmth: 0.5, bloom: 0.03, shake: 0.01 + tier * 0.01,

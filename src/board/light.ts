@@ -19,12 +19,14 @@ const SPAN = 22;
 
 export const newPaint = () => ({
   atlas: { value: null as CanvasTexture | null }, side: { value: new Color() }, behind: { value: new Color() }, front: { value: new Color() },
+  /** What the cloth throws back onto the tiles. */
+  cloth: { value: new Color(0.03, 0.26, 0.16) },
 });
 type Paint = ReturnType<typeof newPaint>;
 
 /** The color of a tile at `vIn`, a place inside it. */
 const TILE_PAINT = `
-  uniform sampler2D atlas; uniform vec3 side, behind, front; varying float vFace; varying vec3 vIn;
+  uniform sampler2D atlas; uniform vec3 side, behind, front, cloth; varying float vFace; varying vec3 vIn;
   vec3 tilePaint() {
     float seam = ${(-TILE.thick * 0.08).toFixed(3)};
     vec3 skin = mix(behind, side, smoothstep(seam - 0.012, seam + 0.012, vIn.z));
@@ -142,7 +144,7 @@ export function clayOf(level: Level, paint: Paint, bounce: Bounce | null): MeshS
       float down = 0.5 - 0.5 * facing.y, low = exp(-vAt.y * 1.1);
       float shut = clamp(beside.a * 1.5 - vAt.y * 0.35, 0.0, 1.0) * (1.0 - abs(facing.y));
       reflectedLight.indirectDiffuse *= 1.0 - 0.55 * shut - 0.25 * down * low;
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(0.03, 0.26, 0.16), beside.rgb * 0.5, beside.a) * down * (0.45 + 0.55 * low);
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(cloth, beside.rgb * 0.5, beside.a) * down * (0.45 + 0.55 * low);
       // Light inside: it wraps around the edges, and shines through from behind where there is little to stop it.
       #if NUM_DIR_LIGHTS > 0
       vec3 sun = directionalLights[0].direction, lamp = directionalLights[0].color, eye = normalize(vViewPosition);

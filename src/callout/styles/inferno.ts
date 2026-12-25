@@ -1,7 +1,6 @@
 import { Color, MeshPhysicalMaterial, PointLight } from "three";
 import { dragons, sparks, tileBurst } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/brush.json";
 
 /** How each level looks. Every number only ever goes up. */
 interface Look {
@@ -98,7 +97,6 @@ export const inferno: MakeStyle = ({ tier, calm, scene, face, winds }) => {
       fire: { value: look.fire }, lightning: { value: calm ? 0 : look.lightning }, rays: { value: look.rays },
       swirl: { value: look.swirl }, gold: { value: tier === 6 ? 1 : 0 }, cool: { value: tier === 0 ? 1 : 0 },
     },
-    font,
     letters: [front, edge],
     warm: look.glowColor, warmth: 0.25 + look.fire * 0.5, bloom: look.bloom * 0.6, shake: look.shake,
     cast,

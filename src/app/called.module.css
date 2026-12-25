@@ -8,7 +8,7 @@
   z-index: 4;
   display: grid;
   justify-items: center;
-  width: 40%;
+  width: 47%;
   color: #fff;
   font-size: 13px;
   line-height: 1.2;
@@ -32,42 +32,59 @@
 .called[data-called-out="chi"] {
   --hue: #4fe0a4;
   --deep: #00513a;
-  width: 36%;
+  width: 46%;
 }
 .called[data-called-out="kan"] {
   --hue: #ff5b3a;
   --deep: #5e0711;
-  width: 44%;
+  width: 50%;
 }
 .called[data-called-out="riichi"] {
-  --hue: #ffdf6b;
-  --deep: #a30f1c;
+  --hue: #ffd24a;
+  --deep: #5c0510;
   left: 50%;
-  width: 82%;
+  width: 92%;
   animation-delay: 1150ms;
 }
-.called svg {
+/* The other call styles have their own colors, whatever was called. */
+.called[data-calls="storm"] {
+  --hue: #8cc6ff;
+  --deep: #0b2a86;
+}
+.called[data-calls="sakura"] {
+  --hue: #ff8fbb;
+  --deep: #a3265c;
+}
+.called[data-calls="neon"] {
+  --hue: #ff4fdc;
+  --deep: #35008f;
+}
+.called[data-calls="ink"] {
+  --hue: #f4ead2;
+  --deep: #8f7f63;
+}
+.letters {
   position: relative;
   width: 100%;
   overflow: visible;
-  rotate: -5deg;
-  animation: stamp 200ms cubic-bezier(.5, 0, .9, .6) both, jolt 300ms ease-out var(--lands);
+  animation: jolt 300ms ease-out var(--lands);
 }
-.face {
-  fill: var(--hue);
+/* One after another. */
+.letter {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stamp 170ms cubic-bezier(.5, 0, .9, .6) both;
 }
-.edge {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 46px;
-  stroke-linejoin: round;
+/* The letters are white hot at the top. */
+.light {
+  stop-color: color-mix(in srgb, var(--hue) 12%, #fffdf0);
 }
-.shade {
+.own {
+  stop-color: var(--hue);
+}
+/* Shows through where the brush ran dry. */
+.wet {
   fill: var(--deep);
-  stroke: var(--deep);
-  stroke-width: 120px;
-  stroke-linejoin: round;
-  translate: 14px 26px;
 }
 .called > span {
   position: relative;
@@ -80,32 +97,29 @@
 .called[data-called-out="riichi"][data-place="3"] {
   top: 50%;
 }
-/* A slash of color behind it. */
-.called > i {
+/* A sweep of black ink, thrown down just before the letters. */
+.swash {
   position: absolute;
-  top: 12%;
-  right: -16%;
-  bottom: 22%;
-  left: -16%;
-  background: linear-gradient(90deg, transparent, var(--hue) 22% 78%, transparent);
-  opacity: 0.5;
-  transform: skewX(-24deg) rotate(-5deg);
-  animation: slash 260ms cubic-bezier(.1, .8, .2, 1) 90ms both;
+  top: 2%;
+  left: -11%;
+  width: 122%;
+  height: 88%;
+  fill: #0b0708;
+  opacity: 0.88;
+  animation: slash 170ms cubic-bezier(.2, .7, .3, 1) both;
 }
-.called[data-called-out="riichi"] > i {
-  right: -60%;
-  left: -60%;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 34px, rgb(255 255 255 / 0.35) 34px 37px, transparent 37px 71px),
-    linear-gradient(90deg, transparent, #c4111f 18% 82%, transparent);
-  opacity: 0.92;
-  animation: slash 260ms cubic-bezier(.1, .8, .2, 1) 60ms both, rush 420ms linear infinite;
+.called[data-called-out="riichi"] > .swash {
+  top: 8%;
+  left: -24%;
+  width: 148%;
+  height: 78%;
+  fill: #a00c18;
+  opacity: 0.95;
 }
 @keyframes stamp {
   from {
     opacity: 0;
-    scale: 2.7;
-    filter: blur(5px);
+    scale: 3;
   }
   55% {
     opacity: 1;
@@ -133,11 +147,6 @@
     clip-path: inset(0);
   }
 }
-@keyframes rush {
-  to {
-    background-position-x: -71px, 0;
-  }
-}
 @keyframes appear {
   from {
     opacity: 0;
@@ -152,9 +161,8 @@
 @media (prefers-reduced-motion: reduce) {
   .called,
   .called svg,
-  .called > span,
-  .called > i,
-  .called[data-called-out="riichi"] > i {
+  .letter,
+  .called > span {
     animation: none;
   }
 }

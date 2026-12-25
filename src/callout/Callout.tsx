@@ -8,10 +8,11 @@ import { formatPoints } from "../look/words";
 import { Button, FullScreen } from "../ui";
 import s from "./callout.module.css";
 import { openDragonStage } from "./dragon";
+import { FALL, gapOf } from "./lettering";
 import { MANNERS } from "./show";
 import type { Show } from "./show";
 import { hush, prepare, say, sound } from "../sound/sound";
-import type { Voice } from "../sound/sound";
+import type { Effect, Voice } from "../sound/sound";
 import { openStage } from "./stage";
 import type { Stage } from "./stage";
 import { MAKERS } from "./styles";
@@ -60,8 +61,9 @@ const STORIES: ReadonlySet<string> = new Set(["heist", "kaiju", "soap"]);
 export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) => {
   const canvas = useRef<HTMLCanvasElement>(null), host = useRef<HTMLDivElement>(null);
   const [landed, setLanded] = useState(0);
-  const [part, setPart] = useState<"call" | "list" | "end">("call");
+  const [part, setPart] = useState<"call" | "name" | "list" | "end">("call");
   const [plain, setPlain] = useState(false);
+  const [spelled, setSpelled] = useState(show.call.letters);
   const skip = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -75,6 +77,19 @@ export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) =
       setPlain(true);
     }
     let run = 0;
+    const gap = gapOf(show.tier), grand = show.tier >= 6;
+    /** Each letter comes down with a hit. Gives the seconds until the last one has landed. */
+    const spell = (letters: string, heat: number, pace: number, final: Effect | null = null) => {
+      stage?.word(letters, heat, pace);
+      setSpelled(letters);
+      const count = [...letters].length;
+      for (let i = 0; i < count; i++) {
+        const last = i === count - 1;
+        if (last && final) void sound(voice, final, 0.9, i * pace + FALL);
+        void sound(voice, show.tier >= 3 && (grand || last) ? "bang" : "slam", (0.3 + show.tier * 0.07) * (last ? 1 : 0.75), i * pace + FALL);
+      }
+      return (count - 1) * pace + FALL;
+    };
     const finish = async () => {
       const mine = ++run;
       hush();
@@ -85,8 +100,7 @@ export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) =
       await wait(manner.lead);
       if (mine !== run) return;
       setPart("end");
-      stage?.word(show.limit?.letters ?? show.call.letters, 1);
-      await wait(0.15);
+      await wait(spell(show.limit?.letters ?? show.call.letters, 1, gap, grand ? "gong" : null));
       if (mine === run && show.limit?.line) void say(voice, show.limit.line);
     };
     let ending = false;
@@ -96,17 +110,34 @@ export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) =
       void finish();
     };
     skip.current = end;
-    prepare(voice, [show.call.line, ...show.beats.map((beat) => beat.line), show.limit?.line ?? null].filter((line) => line !== null), ["slam", "sparkle", ...(manner.opening ? [manner.opening] : []), ...manner.closing.filter(([, from]) => show.tier >= from).map(([effect]) => effect), ...(show.tier >= 6 ? ["roar" as const] : [])]);
+    prepare(voice, [show.call.line, ...show.beats.map((beat) => beat.line), show.limit?.line ?? null].filter((line) => line !== null), ["slam", "bang", "sparkle", ...(grand ? ["gong" as const] : []), ...(manner.opening ? [manner.opening] : []), ...manner.closing.filter(([, from]) => show.tier >= from).map(([effect]) => effect), ...(show.tier >= 6 ? ["roar" as const] : [])]);
 
     const play = async () => {
       const mine = ++run;
       const over = () => mine !== run;
       const began = performance.now();
-      stage?.word(show.call.letters, 0.35 + show.tier * 0.05);
-      void sound(voice, "slam");
       if (manner.opening) void sound(voice, manner.opening, 0.5);
-      await Promise.all([show.call.line && say(voice, show.call.line), wait(1.5)]);
+      const called = spell(show.call.letters, 0.35 + show.tier * 0.05, gapOf(Math.min(show.tier, 3)));
+      await wait(called);
       if (over()) return;
+      await Promise.all([show.call.line && say(voice, show.call.line), wait(1.5 - called)]);
+      if (over()) return;
+      if (show.names.length > 0) {
+        setPart("name");
+        const each = (TALKING - 0.6 - (performance.now() - began) / 1000) / show.names.length;
+        for (const [i, { letters, line }] of show.names.entries()) {
+          // Several at once have to share the time. The voice comes when every letter is down, if there is time for it.
+          const from = performance.now(), landing = spell(letters, 0.5, Math.min(gap, (each * 0.55) / letters.length));
+          await wait(landing);
+          if (over()) return;
+          setLanded(i + 1);
+          const length = each > 2 ? await say(voice, line) : 0;
+          await wait(Math.max(0.25, Math.min(each - (performance.now() - from) / 1000, Math.max(length + 0.15, 0.8))));
+          if (over()) return;
+        }
+        end();
+        return;
+      }
       stage?.shrink();
       setPart("list");
       await wait(0.25);
@@ -139,7 +170,7 @@ export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) =
     <FullScreen title={t("{what}, {points} points", { what: show.limit ? plainName(show.limit.name) : t("Win"), points: formatPoints(show.points) })} onClose={onClose}>
       <div className={s.stage} data-tier={show.tier} data-style={show.style} data-part={part} data-story={STORIES.has(show.style)} style={{ "--tier": show.tier }} onClick={tap}>
         {show.style === "dragon" ? <div ref={host} className={s.dragon} aria-hidden="true" /> : <canvas ref={canvas} aria-hidden="true" />}
-        {plain && <p className={s.word}>{done ? show.limit?.letters ?? show.call.letters : show.call.letters}</p>}
+        {plain && <p className={s.word}>{spelled}</p>}
         <div className={s.words}>
           <ol data-lines={show.beats.length > 7 ? "lots" : show.beats.length > 4 ? "many" : "few"}>
             {show.beats.slice(0, landed).map((beat, index) => (

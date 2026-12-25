@@ -97,10 +97,9 @@ MIT, apart from:
 - The tile faces in `public/tiles`: CC0.
 - The flower model, `public/models/flowers.onnx`: CC BY-SA 4.0, because it learned from photos under that license.
   See `vision/CREDITS.md`.
-- The letter shapes in `src/callout/letters`, all from Google Fonts under the SIL Open Font License 1.1: Reggae One,
-  Train One, Yuji Boku, Yuji Mai, Mochiy Pop One, Potta One, Dela Gothic One, DotGothic16, WDXL Lubrifont JP N,
-  RocknRoll One, Kaisei Tokumin and Yusei Magic.
-- The words called out in the game, in `src/app/calls.json`: Reggae One, SIL Open Font License 1.1.
+- The brush lettering of the win screens, `src/callout/letters.json`: CC BY-SA 3.0, because the path of each stroke comes
+  from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel. The brushwork is ours, painted by
+  `tools/make_callout_letters.py`.
 - Noto Sans CJK and Geist Pixel in `src/ui/fonts`: SIL Open Font License 1.1.
 - The voices and sounds in `public/sounds`: made with ElevenLabs, and covered by its terms rather than MIT.
 - The tiles photographed in `docs/images`: from

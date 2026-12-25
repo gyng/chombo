@@ -3,7 +3,6 @@ import type { Texture } from "three";
 import { tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/dance.json";
 import { buddy, during, easeOut, paint, subtitles } from "./story";
 
 const BACKDROP = /* glsl */ `
@@ -119,7 +118,6 @@ function scandal(face: Texture, tier: number, calm: boolean): Actor {
 export const soap: MakeStyle = ({ tier, calm, face }) => ({
   backdrop: BACKDROP,
   uniforms: { power: { value: tier >= 2 && !calm ? 1 : 0.2 } },
-  font,
   letters: [
     new MeshPhysicalMaterial({ color: 0xffd070, metalness: 0.5, roughness: 0.25, clearcoat: 1, emissive: 0xc05010, emissiveIntensity: 0.3 }),
     new MeshPhysicalMaterial({ color: 0x8a0c30, roughness: 0.3, clearcoat: 1, emissive: 0x500010, emissiveIntensity: 0.5 }),

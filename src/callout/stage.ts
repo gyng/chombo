@@ -1,12 +1,11 @@
 import { currentLook } from "../look/names";
 import { TILE_COLORS } from "../look/tile-styles";
 import {
-  ACESFilmicToneMapping, BackSide, CanvasTexture, Color, DirectionalLight, ExtrudeGeometry, Group, HalfFloatType, Mesh,
+  ACESFilmicToneMapping, BackSide, CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, Mesh, MeshBasicMaterial,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, Sprite, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace,
   Texture, Vector2, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import type { IUniform, Material } from "three";
-import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -15,7 +14,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { tileShape, tileSkin } from "./actors";
 import type { Actor, View } from "./actors";
 import { COMMON, FLAT } from "./glsl";
-import reggae from "./letters/reggae.json";
+import { FALL, outlinesOf, powerOf, solidOf, sweep } from "./lettering";
 import type { Tier } from "./show";
 
 export interface Setting {
@@ -29,19 +28,11 @@ export interface Setting {
   readonly winds: readonly number[] | undefined;
 }
 
-/** Outlines from tools/make_callout_letters.py. */
-export interface Font {
-  readonly unitsPerEm: number;
-  readonly letters: Readonly<Record<string, string>>;
-}
-
 /** What makes one style different from the next. */
 export interface Style {
   /** The body of a fragment shader. See glsl.ts for what it can use. */
   readonly backdrop: string;
   readonly uniforms: Record<string, IUniform>;
-  /** The shapes of the letters, if not the usual ones. */
-  readonly font?: Font;
   /** The front of the letters, then their sides. */
   readonly letters: readonly [Material, Material];
   /** The color and strength of the light the metal picks up from below. */
@@ -99,21 +90,6 @@ function studioFor(warm: number, warmth: number): Scene {
   return studio;
 }
 
-const loader = new SVGLoader();
-
-/** A word as solid letters, centered, one unit tall. */
-function wordGeometry(word: string, { unitsPerEm: em, letters: outlines }: Font): ExtrudeGeometry[] {
-  return [...word].map((letter, index) => {
-    const { paths } = loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${outlines[letter] ?? ""}"/></svg>`);
-    const geometry = new ExtrudeGeometry(paths.flatMap((path) => SVGLoader.createShapes(path)), {
-      depth: em * 0.16, bevelEnabled: true, bevelThickness: em * 0.035, bevelSize: em * 0.014, bevelSegments: 4, curveSegments: 5,
-    });
-    geometry.translate((index - word.length / 2) * em, -em * 0.38, -em * 0.08);
-    geometry.scale(1 / em, 1 / em, 1 / em);
-    return geometry;
-  });
-}
-
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 4);
 
 /** The tile's picture on ivory, ready to print on the front of a tile. */
@@ -143,11 +119,13 @@ interface Word {
   readonly since: number;
   readonly heat: number;
   readonly small: boolean;
+  /** Seconds between its letters. */
+  readonly gap: number;
 }
 
 export interface Stage {
-  /** Slam a word in. `heat` says how much of the full look to use, 0 to 1. */
-  readonly word: (letters: string, heat: number) => void;
+  /** Slam a word in, one letter every `gap` seconds. `heat` says how much of the full look to use, 0 to 1. */
+  readonly word: (letters: string, heat: number, gap: number) => void;
   /** Tuck the word away at the top, to make room for the list. */
   readonly shrink: () => void;
   /** A smaller hit, as each line of the list lands. */
@@ -196,6 +174,12 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
   tile.visible = false;
   scene.add(tile);
 
+  // Black ink behind the word, so it can be read on anything.
+  const ink = new Mesh(sweep(), new MeshBasicMaterial({ color: 0x050304, transparent: true, opacity: 0.82, depthWrite: false }));
+  ink.renderOrder = -1;
+  ink.visible = false;
+  scene.add(ink);
+
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
   const bloom = new UnrealBloomPass(new Vector2(1, 1), style.bloom, 0.45, 1);
@@ -229,6 +213,8 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
   const started = performance.now();
   const now = () => (performance.now() - started) / 1000;
   let word: Word | null = null;
+  /** Whether a yakuman has been named. The tile has had its moment by then. */
+  let named = false;
   let kick = 0, flash = 0, waveAt = -9, waveSize = 1, before = 0, endedAt = Infinity;
   const drop = (gone: Word) => {
     scene.remove(gone.group);
@@ -252,26 +238,42 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
 
     if (word) {
       const age = time - word.since;
-      const land = ease(age / 0.22);
       const letters = word.group.children.length;
+      // Upright, four letters go two by two, or they would be small.
+      const across = letters > 3 && !wide ? Math.ceil(letters / 2) : letters, rows = Math.ceil(letters / across);
       // Sideways, everything has to share half the height.
-      const fit = Math.min((halfWidth * 1.8) / letters, halfHeight * (wide ? 0.62 : 0.8));
+      const fit = Math.min((halfWidth * 1.7) / across, halfHeight * (wide ? 0.62 : 0.8)) * (0.85 + tier * 0.025);
       const pulse = word.heat === 1 && !calm ? 1 + 0.025 * Math.sin(time * 4) : 1;
-      const scale = fit * (word.small ? 0.42 : 1) * pulse * (1 + (1 - land) * 3.2);
+      const scale = fit * (word.small ? 0.42 : 1) * pulse;
       const at = word.small ? halfHeight * 0.8 : halfHeight * (wide ? 0.52 : 0.3);
       const follow = 1 - Math.exp(-14 * step);
       const { group } = word;
       group.scale.setScalar(age > 0.3 ? group.scale.x + (scale - group.scale.x) * follow : scale);
       group.position.y += (at - group.position.y) * (age > 0.3 ? follow : 1);
-      group.position.z = (1 - land) * 3;
-      group.rotation.set(-0.12 + Math.sin(time * 0.9) * 0.04, Math.sin(time * 0.7) * 0.16, style.reels ? 0 : (1 - land) * -0.35);
+      // Each letter falls from in front of the screen. The bigger the win, the further.
+      group.children.forEach((letter, index) => {
+        const since = age - index * word!.gap, up = 1 - ease(since / 0.22);
+        letter.visible = since >= 0;
+        const row = Math.floor(index / across);
+        letter.position.set((index % across) + 0.5 - across / 2, ((rows - 1) / 2 - row) * 0.98, calm ? 0 : up * 1.5);
+        letter.scale.setScalar(calm ? 1 : 1 + up * (1.6 + tier * 0.25));
+        if (!style.reels) letter.rotation.z = calm ? 0 : up * (index % 2 ? 0.4 : -0.4);
+      });
+      group.rotation.set(-0.12 + Math.sin(time * 0.9) * 0.04, Math.sin(time * 0.7) * 0.16, 0);
       if (style.reels) {
         // One letter stops after another.
         group.children.forEach((letter, index) => { letter.rotation.x = (1 - ease(age / (0.7 + index * 0.35))) * 18; });
       }
     }
+    ink.visible = word !== null && !word.small;
+    if (word && ink.visible) {
+      const letters = word.group.children.length, two = letters > 3 && camera.aspect <= 1;
+      const out = ease((time - word.since) / 0.2), size = word.group.scale.x, wide = ((two ? Math.ceil(letters / 2) : letters) + 0.7) * size;
+      ink.scale.set(wide * (calm ? 1 : out), size * (two ? 2.1 : 1.15), 1);
+      ink.position.set((ink.scale.x - wide) / 2, word.group.position.y, -0.35);
+    }
     // Arrives with the call, then leaves room for the list.
-    const showing = tileUrl && !style.hidesTile && word && !word.small && endedAt === Infinity;
+    const showing = tileUrl && !style.hidesTile && !named && word && !word.small && endedAt === Infinity;
     tile.visible = Boolean(showing) && time - word!.since > 0.12;
     if (tile.visible) {
       const land = ease((time - word!.since - 0.12) / 0.3);
@@ -283,27 +285,34 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
     uniforms.wave.value.set(0.05 + ease(spread) * waveSize * 0.75, (1 - spread) ** 2 * Math.min(waveSize, 1));
 
     const shake = calm ? 0 : kick * style.shake;
+    // The whole view is knocked back.
+    camera.position.z = 6 - (calm ? 0 : Math.min(kick, 3) * 0.16);
     camera.position.x = (Math.random() - 0.5) * shake;
     camera.position.y = (Math.random() - 0.5) * shake;
-    impact.uniforms["amount"]!.value = calm ? 0 : Math.min(0.16, kick * style.shake * 0.45);
+    impact.uniforms["amount"]!.value = calm ? 0 : Math.min(0.12, kick * style.shake * 0.4);
     composer.render();
   };
   renderer.setAnimationLoop(frame);
 
   return {
-    word(letters, heat) {
-      if (word) drop(word);
+    word(letters, heat, gap) {
+      if (word) {
+        named = true;
+        drop(word);
+      }
       const group = new Group();
-      for (const shape of wordGeometry(letters, style.font ?? reggae)) group.add(new Mesh(shape, [...style.letters]));
+      for (const outline of outlinesOf(letters, powerOf(tier))) group.add(new Mesh(solidOf(outline), [...style.letters]));
       scene.add(group);
-      word = { group, since: now(), heat, small: false };
-      // The flash and shake come as it lands, not as it leaves.
-      setTimeout(() => {
-        kick = 1 + heat;
-        flash = heat * (tier >= 6 ? 0.9 : tier >= 2 ? 0.4 : 0.12);
+      const mine = word = { group, since: now(), heat, small: false, gap };
+      // The flash and shake come as each letter lands, the last one hardest.
+      group.children.forEach((_, index) => setTimeout(() => {
+        if (word?.group !== mine.group) return;
+        const last = index === group.children.length - 1 ? 1 : 0.6;
+        kick = (1 + heat) * (0.7 + tier * 0.14) * last;
+        flash = heat * (tier >= 6 ? 0.6 : tier >= 2 ? 0.4 : 0.12) * (last === 1 ? 1 : 0.3);
         waveAt = now();
-        waveSize = 0.6 + heat;
-      }, 150);
+        waveSize = (0.6 + heat) * last;
+      }, (index * gap + FALL) * 1000));
     },
     shrink() {
       if (word) word = { ...word, small: true };

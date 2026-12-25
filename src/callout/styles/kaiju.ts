@@ -5,7 +5,6 @@ import type { Texture } from "three";
 import { drawn, sparks, tileBurst, tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/dela.json";
 import { buddy, during, easeOut, paint, subtitles } from "./story";
 
 const BACKDROP = /* glsl */ `
@@ -169,7 +168,6 @@ function battle(face: Texture, tier: number, calm: boolean): Actor {
 export const kaiju: MakeStyle = ({ tier, calm, face }) => ({
   backdrop: BACKDROP,
   uniforms: { power: { value: 0.55 + tier * 0.075 } },
-  font,
   letters: [
     new MeshPhysicalMaterial({ color: 0xffd428, roughness: 0.4, clearcoat: 1, emissive: 0xff6a00, emissiveIntensity: 0.1 }),
     new MeshPhysicalMaterial({ color: 0xb00c18, roughness: 0.35, clearcoat: 1, emissive: 0x700000, emissiveIntensity: 0.4 }),

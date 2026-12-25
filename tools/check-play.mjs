@@ -172,6 +172,14 @@ async function game(width, height, deep, muted) {
     await page.waitForTimeout(40);
   }
   ended += await page.getByRole("button", { name: "Play again" }).count();
+  // Looks are chosen from the game's own menu, shown at once and kept.
+  if (await page.locator("[role=dialog]").count()) await page.keyboard.press("Escape");
+  const pick = async (list, one) => { await page.getByRole("button", { name: "Menu" }).tap(); await page.getByRole("menuitem", { name: list, exact: true }).tap(); await page.getByRole("menuitem", { name: one, exact: true }).tap(); };
+  await pick("Table", "Crimson"); await pick("Tiles", "Midnight"); await pick("Calls", "Ink");
+  const sample = await page.locator("[data-called-out=pon][data-calls=ink]").waitFor({ state: "attached", timeout: 2000 }).then(() => true, () => false);
+  expect(`${at}: the table, tiles and calls can be changed, and a call is shown off`, [
+    sample, await page.evaluate(() => ["table", "tiles", "calls"].map((key) => localStorage.getItem(`chombo.${key}`))), await page.evaluate(() => getComputedStyle(document.querySelector("main")).backgroundImage.includes("111, 26, 36")),
+  ], [true, ["crimson", "midnight", "ink"], true]);
   expect(`${at}: ${hands} hands, and no points lost`, [hands > 1, [...sums]], [true, [100000]]);
   expect(`${at}: nothing sticks out or overlaps (${Object.keys(seen).join(", ")})`, [...wrong], []);
   const { kinds, loudest, silent, quiet, twice, calls, wins } = await listen();

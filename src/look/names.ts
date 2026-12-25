@@ -17,6 +17,9 @@ export const TITLES = [["square", t("Square")], ["circle", t("Circle")], ["grid"
 export type Title = (typeof TITLES)[number][0];
 
 /** How names and tiles are shown. Kept outside React, because the win callout is planned outside it too. */
+import { CALL_STYLES, TABLES } from "./table-styles";
+import type { CallStyle, TableStyle } from "./table-styles";
+
 export interface Look {
   readonly names: Names;
   /** Numbers and letters in the corners of the tiles. */
@@ -25,6 +28,8 @@ export interface Look {
   readonly tiles: TileStyle;
   /** Tiles as real blocks, rather than flat ones drawn to look like it. */
   readonly solid: boolean;
+  readonly table: TableStyle;
+  readonly calls: CallStyle;
 }
 
 const stored = (key: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(key));
@@ -32,6 +37,7 @@ let look: Look = {
   names: NAMES.find(([id]) => id === stored("chombo.language"))?.[0] ?? "both", marks: stored("chombo.marks") === "on",
   title: TITLES.find(([id]) => id === stored("chombo.title"))?.[0] ?? "square",
   tiles: TILE_STYLES.find(([id]) => id === stored("chombo.tiles"))?.[0] ?? "classic", solid: stored("chombo.solid") !== "off",
+  table: TABLES.find(([id]) => id === stored("chombo.table"))?.[0] ?? "green", calls: CALL_STYLES.find(([id]) => id === stored("chombo.calls"))?.[0] ?? "fire",
 };
 const dress = () => { if (typeof document !== "undefined") document.documentElement.dataset["tiles"] = look.tiles; };
 dress();
@@ -45,6 +51,8 @@ export function changeLook(change: Partial<Look>) {
   localStorage.setItem("chombo.marks", look.marks ? "on" : "off");
   localStorage.setItem("chombo.title", look.title);
   localStorage.setItem("chombo.tiles", look.tiles);
+  localStorage.setItem("chombo.table", look.table);
+  localStorage.setItem("chombo.calls", look.calls);
   localStorage.setItem("chombo.solid", look.solid ? "on" : "off");
   for (const changed of watching) changed();
 }

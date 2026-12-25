@@ -16,6 +16,7 @@ import { TileFace } from "../look/TileFace";
 import { useTheme } from "./Themes";
 import { themeName } from "../ui/themes";
 import th from "./themes.module.css";
+import { CALL_STYLES, TABLES } from "../look/table-styles";
 import { changeGraphics, GRAPHICS, useGraphics } from "./graphics";
 import s from "./app.module.css";
 
@@ -73,6 +74,12 @@ export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, vo
       </Row>
       <Row label={t("3D tiles")}>
         <Switch label={t("3D tiles")} checked={look.solid} onChange={(solid) => changeLook({ solid })} />
+      </Row>
+      <Row label={t("Table")}>
+        <Pick label={t("Table")} value={look.table} options={TABLES} onChange={(table) => changeLook({ table })} />
+      </Row>
+      <Row label={t("Calls")}>
+        <Pick label={t("Calls")} value={look.calls} options={CALL_STYLES} onChange={(calls) => changeLook({ calls })} />
       </Row>
       <Row label={t("Game graphics")}>
         <Pick label={t("Game graphics")} value={graphics.chosen} options={GRAPHICS} onChange={changeGraphics} />

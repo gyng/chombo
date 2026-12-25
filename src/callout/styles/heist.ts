@@ -6,7 +6,6 @@ import type { Texture } from "three";
 import { sparks, tileBurst, tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/tech.json";
 import { buddy, during, easeOut, paint, subtitles } from "./story";
 
 const BACKDROP = /* glsl */ `
@@ -131,7 +130,6 @@ function robbery(face: Texture, tier: number, calm: boolean): Actor {
 export const heist: MakeStyle = ({ tier, calm, face }) => ({
   backdrop: BACKDROP,
   uniforms: { power: { value: tier === 0 ? 0 : 0.35 + tier / 12 }, alarm: { value: tier >= 3 && !calm ? 1 : 0 } },
-  font,
   letters: [
     new MeshPhysicalMaterial({ color: 0xffd060, metalness: 0.6, roughness: 0.22, clearcoat: 1, emissive: 0xa05800, emissiveIntensity: 0.12 }),
     new MeshPhysicalMaterial({ color: 0x28303c, metalness: 0.8, roughness: 0.3 }),

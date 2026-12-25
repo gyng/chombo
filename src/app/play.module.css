@@ -10,7 +10,7 @@
   /* Not hidden, which can still be scrolled by a tap near something that sticks out. */
   overflow: clip;
   color: #f2f4f1;
-  background: radial-gradient(circle at 50% 35%, #12573f, #06261d 85%);
+  background: radial-gradient(circle at 50% 35%, var(--near), var(--far) 85%);
   user-select: none;
   touch-action: manipulation;
 }

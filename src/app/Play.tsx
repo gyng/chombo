@@ -8,7 +8,11 @@ import { PLAYERS, seatWind } from "../game/game";
 import type { Player } from "../game/game";
 import { t } from "../i18n/i18n";
 import { chime, clack, dealt } from "../look/feel";
-import { useLook, windName } from "../look/names";
+import { changeLook, useLook, windName } from "../look/names";
+import { CALL_STYLES, TABLE_COLORS, TABLES } from "../look/table-styles";
+import type { CallStyle, TableStyle } from "../look/table-styles";
+import { TILE_STYLES } from "../look/tile-styles";
+import type { Effect } from "../sound/sound";
 import { keyOf, LooseTile, spokenName, TileFace } from "../look/TileFace";
 import { rankDiscards } from "../score/discard";
 import type { Tile } from "../score/tiles";
@@ -19,7 +23,7 @@ import type { Voice } from "../sound/sound";
 import type { Act } from "../table/table";
 import { Button, Dark, IconAction, Menu, Muted } from "../ui";
 import { Opening } from "./Opening";
-import { Called, landsAt } from "./Called";
+import { Called, landsAt, PACE, spelledAt } from "./Called";
 import { still } from "./sticks";
 import { cuesOf, FEW } from "./cues";
 import type { Call } from "./cues";
@@ -48,13 +52,19 @@ const RIVALS = [t("Duck"), t("Cow"), t("Wolf")];
 const placeFrom = (me: Player, player: Player) => (player - me + 4) % 4;
 const nameOf = (me: Player, player: Player) => [t("You"), ...RIVALS][placeFrom(me, player)]!;
 
+/** What each call style sounds like, besides the slam. Lightning is only for kans, except in a storm. */
+const FLARES: Record<CallStyle, readonly Effect[]> = { fire: ["fire", "lightning"], storm: ["lightning"], sakura: ["sparkle"], neon: ["synth"], ink: [] };
+const clothVars = (table: TableStyle) => ({ "--near": TABLE_COLORS[table].near, "--far": TABLE_COLORS[table].far }) as CSSProperties;
+/** A list to choose from inside a menu. */
+const choices = <T extends string>(options: readonly (readonly [T, string])[], chosen: T, choose: (id: T) => void) =>
+  options.map(([id, label]) => ({ label: id === chosen ? `✓ ${label}` : label, onSelect: () => choose(id) }));
 const CALLED: Record<Call, string> = { chi: t("Chi"), pon: t("Pon"), kan: t("Kan"), riichi: t("Riichi") };
 /** Rising for something good, falling for something bad. */
 const NOTES = { win: [659, 880, 1109, 1319], call: [880, 1175], turn: [659], furiten: [392, 311], few: [587, 440] } as const;
 const LOUD = { win: 0.5, call: 0.38, turn: 0.2, furiten: 0.3, few: 0.3 } as const;
 
 export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }: PlayProps) => {
-  const { tiles: tileStyle } = useLook();
+  const look = useLook(), tileStyle = look.tiles, cloth = clothVars(look.table);
   const { chosen, auto } = useGraphics(), level = chosen === "auto" ? auto : chosen;
   // Which level is on the screen, or could not be drawn at all.
   const [drawn, setDrawn] = useState<string | null>(null);
@@ -63,13 +73,26 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
   const [lifted, setLifted] = useState<Tile | null>(null);
   const [declaring, setDeclaring] = useState(false);
   const [hinting, setHinting] = useState(false);
-  const [said, setSaid] = useState<{ readonly by: Player; readonly call: Call; readonly key: number } | null>(null);
+  const [said, setSaid] = useState<{ readonly by: Player; readonly call: Call; readonly key: number; readonly sample: boolean } | null>(null);
   useEffect(() => {
     if (!said) return;
     const timer = setTimeout(() => setSaid(null), 1500);
     return () => clearTimeout(timer);
   }, [said]);
 
+  /** Lettering, voice and noise. A sample is only for show, so no tiles land. */
+  const callOut = (what: Call, by: Player, calls: CallStyle, sample: boolean) => {
+    setSaid({ by, call: what, key: Date.now(), sample });
+    // The voice comes once every letter is down.
+    const spelled = spelledAt(what);
+    for (let at = 0.12; at <= spelled + 0.001; at += PACE) void sound(voice, "bang", { chi: 0.1, pon: 0.18, kan: 0.26, riichi: 0.3 }[what], at);
+    void say(voice, what, spelled);
+    // The noise is for when the tiles hit the table. In 3D the table clicks by itself.
+    const lands = sample || still() ? 0 : landsAt(what);
+    if (what !== "chi") void sound(voice, "slam", { pon: 0.28, kan: 0.45, riichi: 0.55 }[what], lands);
+    for (const effect of FLARES[calls]) if (effect !== "lightning" || calls === "storm" || what === "kan") void sound(voice, effect, { chi: 0.12, pon: 0.2, kan: 0.32, riichi: 0.32 }[what], lands);
+    if (deep !== "on" && !sample) clack(what === "chi" ? "tile" : "table", 1, lands);
+  };
   const watch: Watcher = (before, after, by, did) => {
     const { call, dora, drew, ask } = cuesOf(before, after, by, did), flat = deep !== "on";
     // On the table in 3D, tiles click when they land. This player's own hand is never on it.
@@ -78,12 +101,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
     if (ask) chime(NOTES[ask], LOUD[ask]);
     if (dora) { clack("tile", 0.7, 0.1); void sound(voice, "sparkle", 0.35); }
     if (call) {
-      setSaid({ by: call.by, call: call.what, key: Date.now() });
-      void say(voice, call.what);
-      // The noise is for when the tiles hit the table. In 3D the table clicks by itself.
-      const lands = still() ? 0 : landsAt(call.what);
-      if (call.what !== "chi") void sound(voice, "slam", { pon: 0.28, kan: 0.45, riichi: 0.55 }[call.what], lands);
-      if (flat) clack(call.what === "chi" ? "tile" : "table", 1, lands);
+      callOut(call.what, call.by, look.calls, false);
     }
     if (by === after.me || after.turn !== before.turn) { setLifted(null); setDeclaring(false); }
     if (!after.ending || before.ending) return;
@@ -110,7 +128,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
     const timer = setTimeout(() => setPatient(false), 9000);
     return () => clearTimeout(timer);
   }, [started]);
-  const deals = (start: () => void) => { unlockSound(); prepare(voice, ["chi", "pon", "kan", "riichi"], ["slam", "sparkle"]); dealt(); setLifted(null); setDeclaring(false); start(); };
+  const deals = (start: () => void) => { unlockSound(); prepare(voice, ["chi", "pon", "kan", "riichi"], ["slam", "bang", "sparkle", ...FLARES[look.calls]]); dealt(); setLifted(null); setDeclaring(false); start(); };
 
   const lengths = [
     { label: t("East only"), onSelect: () => deals(() => begin(0)) },
@@ -128,7 +146,11 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
         <Mute />
         {view && <Menu items={[
           { label: hinting ? t("Hide hints") : t("Show hints"), onSelect: () => setHinting(!hinting) },
-          { label: t("Graphics"), items: GRAPHICS.map(([id, label]) => ({ label: id === chosen ? `✓ ${label}` : label, onSelect: () => { setDrawn(null); changeGraphics(id); } })) },
+          { label: t("Graphics"), items: choices(GRAPHICS, chosen, (id) => { setDrawn(null); changeGraphics(id); }) },
+          { label: t("Tiles"), items: choices(TILE_STYLES, look.tiles, (tiles) => changeLook({ tiles })) },
+          { label: t("Table"), items: choices(TABLES, look.table, (table) => changeLook({ table })) },
+          // Shown at once, because the next real call may be a while.
+          { label: t("Calls"), items: choices(CALL_STYLES, look.calls, (calls) => { unlockSound(); changeLook({ calls }); callOut("pon", view.me, calls, true); }) },
           { label: t("New game"), items: lengths },
           { label: t("Leave the game"), onSelect: () => { leave(); onHome(); } },
         ]}><IconAction icon="more" aria-label={t("Menu")} /></Menu>}
@@ -137,7 +159,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
   );
   if (!view) {
     return (
-      <Dark><main className={s.play} data-empty>
+      <Dark><main className={s.play} style={cloth} data-empty>
         {top}
         <section className={s.begin}>
           <h2>{t("Play mahjong")}</h2>
@@ -186,11 +208,11 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
   };
 
   return (
-    <Dark><main className={s.play} data-deep={deep}>
+    <Dark><main className={s.play} style={cloth} data-deep={deep}>
       {level !== "flat" && deep !== "off" && (
         <Suspense>
           <DeepTable
-            view={view} words={words} tiles={tileStyle} level={level} riichi={said?.call === "riichi" ? { seat: placeFrom(me, said.by), key: said.key } : null} over="[data-board]" className={s.deep}
+            view={view} words={words} tiles={tileStyle} level={level} table={look.table} calls={look.calls} said={said && { ...said, seat: placeFrom(me, said.by) }} over="[data-board]" className={s.deep}
             onReady={() => setDrawn(level)} onBroken={() => setDrawn("broken")} onSlow={stepDown} onProgress={setPart}
           />
         </Suspense>
@@ -208,7 +230,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
         {PLAYERS.map((player) => {
           const { held, melds, pond, riichi } = players[player], place = placeFrom(me, player), shown = ending?.shown[player];
           // The set just called. A kan may be a tile added to an older pon.
-          const slams = said?.by !== player || said.call === "riichi" ? -1 : said.call === "kan" ? melds.findLastIndex(({ tiles }) => tiles.length === 4) : melds.length - 1;
+          const slams = !said || said.sample || said.by !== player || said.call === "riichi" ? -1 : said.call === "kan" ? melds.findLastIndex(({ tiles }) => tiles.length === 4) : melds.length - 1;
           return (
             <section
               key={player} className={s.seat} style={{ "--turn": `${place * -90}deg` } as CSSProperties} data-turn={turn === player}
@@ -240,7 +262,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
             </section>
           );
         })}
-        {said && <Called key={said.key} call={said.call} text={CALLED[said.call]} place={placeFrom(me, said.by)} />}
+        {said && <Called key={said.key} call={said.call} text={CALLED[said.call]} place={placeFrom(me, said.by)} style={look.calls} />}
         {!ending && !loading && (
           <strong key={`${game.roundWind} ${game.dealer} ${game.honba}`} className={s.round} aria-hidden="true">
             {middle[0]}<small>{game.dealer === me ? t("You deal") : t("{who} deals", { who: nameOf(me, game.dealer) })}</small>

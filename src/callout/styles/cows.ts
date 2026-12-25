@@ -8,7 +8,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { sparks, tileShape, tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/potta.json";
 
 const BACKDROP = /* glsl */ `
   uniform float power;
@@ -183,7 +182,6 @@ function abduction(face: Texture, tier: number): Actor {
 export const cows: MakeStyle = ({ tier, calm, face }) => ({
   backdrop: BACKDROP,
   uniforms: { power: { value: calm ? 0.2 : 0.3 + tier / 9 } },
-  font,
   letters: [
     new MeshPhysicalMaterial({ color: 0x7dff5a, metalness: 0.2, roughness: 0.18, clearcoat: 1, emissive: 0x2cc81e, emissiveIntensity: 0.12 }),
     new MeshPhysicalMaterial({ color: 0x4a1a90, roughness: 0.25, clearcoat: 1, emissive: 0x30088a, emissiveIntensity: 0.5 }),

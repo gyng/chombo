@@ -21,9 +21,10 @@
   --size: min(30vh, 88vw / var(--letters));
   top: 12%;
   left: 50%;
-  width: calc(var(--size) * var(--letters) * 1.04);
+  /* 44 dots for the letter and 11 on every side of it, as in dragon.ts. */
+  width: calc(var(--size) * 1.5);
   height: auto;
-  margin-left: calc(var(--size) * var(--letters) * -0.52);
+  margin: calc(var(--size) * -0.25) 0 0 calc(var(--size) * (var(--at) - 0.25));
 }
 .stage .dots .dotWord[data-small="true"] {
   --size: min(11vh, 88vw / var(--letters));
@@ -60,6 +61,14 @@
   justify-items: center;
   padding: 0 var(--space-5);
   text-shadow: 0 1px 3px #000, 0 0 10px #000;
+}
+/* Below a yakuman's name as it is spelled out. */
+.stage[data-part="name"] .words {
+  inset: 62% 0 auto;
+}
+.stage[data-part="name"] .words li {
+  font-size: 17px;
+  line-height: 23px;
 }
 .stage[data-part="end"] .words {
   /* Right above the hand. */

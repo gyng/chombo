@@ -2,7 +2,7 @@ import { Color, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PlaneGeome
 import { drawn, sparks } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/serif.json";
+import { EM } from "../lettering";
 import { gradient } from "./slides";
 
 const BACKDROP = /* glsl */ `
@@ -82,10 +82,9 @@ function wolves(tier: number): Actor {
 export const wolf: MakeStyle = ({ tier, calm }) => ({
   backdrop: BACKDROP,
   uniforms: { power: { value: calm ? 0 : 0.3 + tier / 10 } },
-  font,
   letters: [
     // Chrome, the way it was painted on vans: sky above, desert below.
-    new MeshPhysicalMaterial({ map: gradient(font.unitsPerEm, [[0, "#1858c8"], [0.3, "#a8dcff"], [0.48, "#ffffff"], [0.52, "#4a2008"], [0.68, "#d88830"], [1, "#fff0c0"]], false), metalness: 0.25, roughness: 0.15, clearcoat: 1 }),
+    new MeshPhysicalMaterial({ map: gradient(EM, [[0, "#1858c8"], [0.3, "#a8dcff"], [0.48, "#ffffff"], [0.52, "#4a2008"], [0.68, "#d88830"], [1, "#fff0c0"]], false), metalness: 0.25, roughness: 0.15, clearcoat: 1 }),
     new MeshPhysicalMaterial({ color: 0x8a1010, metalness: 0.7, roughness: 0.2, clearcoat: 1, emissive: 0x500404, emissiveIntensity: 0.5 }),
   ],
   warm: 0xff7a30, warmth: 0.6, bloom: 0.1 + tier * 0.02, shake: 0.04 + tier * 0.04,

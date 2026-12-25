@@ -1,5 +1,5 @@
 import { t } from "../i18n/i18n";
-import type { Score } from "../score/types";
+import type { Score, YakumanId } from "../score/types";
 import type { Outcome } from "../rulesets";
 import { amount, doraName, limitName, lineName, plainName, yakuName } from "../look/names";
 import type { Name } from "../look/names";
@@ -108,6 +108,8 @@ export interface Beat {
 export interface Show {
   readonly tier: Tier;
   readonly call: { readonly letters: string; readonly line: Line | null };
+  /** Yakuman get their names spelled out, letter by letter, in place of being listed. */
+  readonly names: readonly { readonly letters: string; readonly line: Line }[];
   readonly beats: readonly Beat[];
   readonly limit: { readonly letters: string; readonly line: Line | null; readonly name: Name } | null;
   readonly points: number;
@@ -118,6 +120,13 @@ export interface Show {
 }
 
 const LIMIT_LETTERS = { mangan: "満貫", haneman: "跳満", baiman: "倍満", sanbaiman: "三倍満", yakuman: "役満" } as const;
+
+/** Without the kind of wait, which the list says. */
+const NAME_LETTERS: Readonly<Record<YakumanId, string>> = {
+  tenhou: "天和", chiihou: "地和", kokushi: "国士無双", kokushi13: "国士無双", suuankou: "四暗刻", suuankouTanki: "四暗刻",
+  daisangen: "大三元", shousuushii: "小四喜", daisuushii: "大四喜", tsuuiisou: "字一色", chinroutou: "清老頭", ryuuiisou: "緑一色",
+  chuuren: "九蓮宝燈", chuuren9: "九蓮宝燈", suukantsu: "四槓子",
+};
 
 const THREE_DRAGONS = [0xf2f2f2, 0x10a050, 0xd01818];
 
@@ -139,6 +148,7 @@ export function planShow(score: Scored, win: "ron" | "tsumo", honba: number, sti
   return {
     tier,
     call: win === "ron" ? { letters: "ロン", line: "ron" } : { letters: "ツモ", line: "tsumo" },
+    names: score.yakuman.map(({ id }) => ({ letters: NAME_LETTERS[id], line: id })),
     beats: [
       ...score.yakuman.map(({ id, times }): Beat => ({
         name: yakuName(id), line: id, worth: `${times === 1 ? "" : `${times}× `}${plainName(limitName("yakuman"))}`, dora: false,
@@ -164,6 +174,7 @@ export function planOutcome(rules: RulesetId, outcome: Extract<Outcome, { ok: tr
   return {
     tier, style, points: collected,
     call: { letters, line: null },
+    names: [],
     beats: lines.map(({ name, value }) => ({ name: lineName(rules, name), worth: amount(value, unit, rules), line: null, dora: /flower|season|animal/i.test(name) })),
     limit: { letters, line: null, name: { native: null, text: amount(total, unit, rules), lang: "en" } },
     cheer: MANNERS[style].cheers[tier] ?? "",

@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
+import type { CallStyle, TableStyle } from "../look/table-styles";
 import type { TileStyle } from "../look/tile-styles";
 import type { View } from "../table/table";
 import { openBoard } from "./board";
+import type { Blazing } from "./blaze";
 import type { Board, Words } from "./board";
 import type { Level } from "./light";
 
@@ -10,8 +12,9 @@ interface DeepTableProps {
   readonly words: Words;
   readonly tiles: TileStyle;
   readonly level: Level;
-  /** Whoever just declared riichi. Other calls are heard when their tiles land. */
-  readonly riichi: { readonly seat: number; readonly key: number } | null;
+  readonly table: TableStyle;
+  readonly calls: CallStyle;
+  readonly said: { readonly call: Blazing; readonly seat: number; readonly key: number; readonly sample: boolean } | null;
   /** The element whose place on the page the table takes. */
   readonly over: string;
   readonly className: string | undefined;
@@ -22,10 +25,10 @@ interface DeepTableProps {
 }
 
 /** The table drawn by the graphics chip, over the flat one. That one stays in the page for anybody who can't see this. */
-export const DeepTable = ({ view, words, tiles, level, riichi, over, className, onReady, onBroken, onSlow, onProgress }: DeepTableProps) => {
+export const DeepTable = ({ view, words, tiles, level, table, calls, said, over, className, onReady, onBroken, onSlow, onProgress }: DeepTableProps) => {
   const canvas = useRef<HTMLCanvasElement>(null), board = useRef<Board | null>(null), before = useRef(false);
-  const latest = useRef({ view, words, tiles, onReady, onBroken, onSlow, onProgress });
-  useEffect(() => { latest.current = { view, words, tiles, onReady, onBroken, onSlow, onProgress }; });
+  const latest = useRef({ view, words, tiles, table, calls, onReady, onBroken, onSlow, onProgress });
+  useEffect(() => { latest.current = { view, words, tiles, table, calls, onReady, onBroken, onSlow, onProgress }; });
 
   useEffect(() => {
     // A new one each time, because a closed context never comes back.
@@ -53,6 +56,7 @@ export const DeepTable = ({ view, words, tiles, level, riichi, over, className, 
       if (gone) return;
       board.current = ready;
       before.current = true;
+      ready.lay(latest.current.table, latest.current.calls);
       ready.show(latest.current.view, latest.current.words);
       latest.current.onReady();
     }, lost);
@@ -69,6 +73,7 @@ export const DeepTable = ({ view, words, tiles, level, riichi, over, className, 
 
   useEffect(() => board.current?.show(view, words));
   useEffect(() => { void board.current?.dress(tiles); }, [tiles]);
-  useEffect(() => { if (riichi) board.current?.strike(riichi.seat, true); }, [riichi?.key]);
+  useEffect(() => { board.current?.lay(table, calls); }, [table, calls]);
+  useEffect(() => { if (said) board.current?.called(said.call, said.seat, said.sample); }, [said?.key]);
   return <canvas ref={canvas} className={className} hidden />;
 };

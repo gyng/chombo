@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
+import { outlinesOf, solidOf } from "./lettering";
+import type { YakumanId } from "../score/types";
 import { expect, test } from "vitest";
 import { YAKU } from "../look/words";
 import { scoreHand } from "../score/score";
 import { parseTile, parseTiles } from "../score/tiles";
-import { MANNERS, SAMPLE_HANDS, sampleShow, SIZES, tierOf } from "./show";
+import { MANNERS, planShow, SAMPLE_HANDS, sampleShow, SIZES, tierOf } from "./show";
 import { VOICES } from "../sound/sound";
 
 test("4,000 is respectable, 8,000 is big, and it builds from there", () => {
@@ -19,10 +21,9 @@ test("every voice has every line, and every word has its letters", () => {
     if (voice !== "off") expect(lines.filter((line) => !existsSync(`public/sounds/${voice}/${line}.mp3`))).toEqual([]);
   }
   const effects = Object.values(MANNERS).flatMap(({ opening, closing }) => [...(opening ? [opening] : []), ...closing.map(([effect]) => effect)]);
-  for (const effect of [...effects, "sparkle", "roar"]) expect(existsSync(`public/sounds/${effect}.mp3`)).toBe(true);
-  const fonts = Object.entries(import.meta.glob<{ letters: Record<string, string> }>("./letters/*.json", { eager: true }));
-  expect(fonts.length).toBeGreaterThan(10);
-  for (const [, { letters }] of fonts) expect([..."ロンツモ満貫跳倍三役胡自摸ダブトリ流局"].filter((letter) => !letters[letter])).toEqual([]);
+  for (const effect of [...effects, "sparkle", "roar", "bang", "gong"]) expect(existsSync(`public/sounds/${effect}.mp3`)).toBe(true);
+  const words = ["ロン", "ツモ", "胡", "自摸", "満貫", "跳満", "倍満", "三倍満", "役満", "ダブロン", "トリロン", "流局"];
+  for (const word of words) for (let power = 0; power <= 5; power++) expect(outlinesOf(word, power).filter((outline) => !outline.startsWith("M")), word).toEqual([]);
 });
 
 test("the sample hands are worth what they say", () => {
@@ -43,4 +44,15 @@ test("a yakuman of all three dragons sends three dragons", () => {
   expect(sampleShow("bowling", "big")).toMatchObject({ tier: 2, cheer: "Strike!", dragons: undefined });
   expect(sampleShow("random", "big").style).not.toBe("random");
   expect(SIZES.map(([size]) => sampleShow("neon", size).tier)).toEqual([0, 2, 4, 6]);
+});
+
+test("a yakuman has its name spelled out, in letters that are all there", () => {
+  const ids: YakumanId[] = ["tenhou", "chiihou", "kokushi", "kokushi13", "suuankou", "suuankouTanki", "daisangen", "shousuushii", "daisuushii", "tsuuiisou", "chinroutou", "ryuuiisou", "chuuren", "chuuren9", "suukantsu"];
+  const { names } = planShow({ yaku: [], yakuman: ids.map((id) => ({ id, times: 1 })), dora: { dora: 0, ura: 0, red: 0 }, limit: "yakuman", total: 32000 }, "ron", 0, 0, "inferno");
+  expect(names.map(({ line }) => line)).toEqual(ids);
+  for (const { letters } of names) {
+    expect(letters.length).toBeGreaterThan(1);
+    for (const outline of outlinesOf(letters, 5)) expect(solidOf(outline).getAttribute("position").count).toBeGreaterThan(100);
+  }
+  expect(sampleShow("inferno", "huge").names).toEqual([]);
 });

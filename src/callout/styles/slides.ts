@@ -3,7 +3,7 @@ import type { Texture } from "three";
 import { drawn, tileBurst } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/dela.json";
+import { EM } from "../lettering";
 
 const BACKDROP = /* glsl */ `
   vec3 slide(float n, vec2 p) {
@@ -106,9 +106,8 @@ export function gradient(em: number, stops: readonly (readonly [at: number, colo
 export const slides: MakeStyle = ({ tier, face }) => ({
   backdrop: BACKDROP,
   uniforms: {},
-  font,
   letters: [
-    new MeshPhysicalMaterial({ map: gradient(font.unitsPerEm, [[0, "#ff2020"], [0.2, "#ff9a00"], [0.4, "#ffee00"], [0.6, "#20d040"], [0.8, "#2070ff"], [1, "#b030ff"]], true), roughness: 0.6 }),
+    new MeshPhysicalMaterial({ map: gradient(EM, [[0, "#ff2020"], [0.2, "#ff9a00"], [0.4, "#ffee00"], [0.6, "#20d040"], [0.8, "#2070ff"], [1, "#b030ff"]], true), roughness: 0.6 }),
     new MeshPhysicalMaterial({ color: 0x5a5a78, roughness: 0.7 }),
   ],
   warm: 0xffffff, warmth: 0.6, bloom: 0.04, shake: 0.02 + tier * 0.02, reels: true,

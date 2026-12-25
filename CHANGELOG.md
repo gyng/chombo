@@ -31,7 +31,8 @@ The first public version. Point your phone at a winning mahjong hand and see who
 ### Play a game
 
 - **Riichi against three computer players.** Tap **Play mahjong** on the home screen for an East-only or an East and South game. They only know what a player at the table would.
-- **Calls hit the table.** Pon, chi and kan snap the tiles together and slam them into the caller's corner, a kan hardest of all. The call comes up in big lettering beside whoever made it, and a riichi cuts right across the table.
+- **Calls hit the table.** Pon, chi and kan snap the tiles together and slam them into the caller's corner, a kan hardest of all. The call is stamped down one brush-painted character at a time beside whoever made it, and a riichi cuts right across the table.
+- **Pick how it all looks.** Calls go up in fire, a storm, sakura petals, neon or ink. The table comes in six colors, and any tile style can go on it. It's all in the game's menu, and picking a call style shows it off.
 - **A real-looking table.** Tiles fly, land, slide and knock their neighbours, with a click that depends on how hard they hit. Light bounces between the tiles and the felt.
 - **Hear the table.** Players call chi, pon, kan and riichi out loud, in the voice you chose. Soft wooden notes tell you when it’s your turn, when you can call or win, and when the tiles are running out.
 - **See it too.** Sparks fly for riichi and kan, new dora flip over, and point sticks slide across after each hand. Turn on **Flat** graphics or reduced motion for a calmer table.
@@ -52,6 +53,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 ### Win loudly
 
 - **Bigger hands get wilder effects,** called out by an anime girl or a yakuza, with your winning hand on show.
+- **A yakuman is spelled out.** Its name comes down one brush-painted character at a time, each with a drum and cymbals, then 役満 lands on a gong. The bigger the win, the heavier the brush and the harder it hits.
 - **Sixteen styles.** Cool ones like Inferno and Neon city, daft ones like Bowling alley, Giant duck and Cow abduction, and a few your uncle would forward: Slideshow, Airbrushed wolves and Good morning.
 - **Three tell a tiny story,** and the ending depends on the size of the win: Vault heist, Monster attack and Soap opera.
 - **Playing somewhere quiet?** One tap on the speaker button silences everything, even halfway through a win.

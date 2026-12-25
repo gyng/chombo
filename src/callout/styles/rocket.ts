@@ -7,7 +7,6 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { sparks, tileBurst, tileShape, tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/tech.json";
 
 /** `climb` runs from the launch pad at 0 to deep space at 1. */
 const BACKDROP = /* glsl */ `
@@ -209,7 +208,6 @@ export const rocket: MakeStyle = ({ tier, calm, face }) => {
   return {
     backdrop: BACKDROP,
     uniforms: sky,
-    font,
     letters: [
       new MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.4, roughness: 0.2, clearcoat: 1, emissive: 0x4060ff, emissiveIntensity: 0.14 }),
       new MeshPhysicalMaterial({ color: 0xff3a1c, roughness: 0.25, clearcoat: 1, emissive: 0xd01800, emissiveIntensity: 0.45 }),

@@ -5,7 +5,6 @@ import type { Texture } from "three";
 import { drawn } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/dots.json";
 
 const BACKDROP = /* glsl */ `
   void main() {
@@ -147,7 +146,6 @@ function cascade(face: Texture, tier: number, calm: boolean): Actor {
 export const desktop: MakeStyle = ({ tier, calm, face }) => ({
   backdrop: BACKDROP,
   uniforms: {},
-  font,
   letters: [
     new MeshPhysicalMaterial({ color: 0xffee10, roughness: 0.4, clearcoat: 0.6, emissive: 0xffc800, emissiveIntensity: 0.3 }),
     new MeshPhysicalMaterial({ color: 0xff10a0, roughness: 0.4, clearcoat: 0.6, emissive: 0xc00080, emissiveIntensity: 0.6 }),

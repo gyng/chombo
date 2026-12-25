@@ -6,7 +6,6 @@ import type { Texture } from "three";
 import { sparks, tileShape, tileSkin } from "../actors";
 import type { Actor } from "../actors";
 import type { MakeStyle } from "../stage";
-import font from "../letters/rock.json";
 
 const BACKDROP = /* glsl */ `
   uniform float power;
@@ -179,7 +178,6 @@ function rampage(face: Texture, tier: number, calm: boolean): Actor {
 export const duck: MakeStyle = ({ tier, calm, face }) => ({
   backdrop: BACKDROP,
   uniforms: { power: { value: calm ? 0 : 0.3 + tier / 9 } },
-  font,
   letters: [
     new MeshPhysicalMaterial({ color: 0xfff2d8, metalness: 0.1, roughness: 0.3, clearcoat: 1, emissive: 0xff5a10, emissiveIntensity: 0.18 }),
     new MeshPhysicalMaterial({ color: 0xc01010, roughness: 0.3, clearcoat: 1, emissive: 0x900400, emissiveIntensity: 0.6 }),

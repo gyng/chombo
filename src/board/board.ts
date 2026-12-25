@@ -15,6 +15,11 @@ import { bounceOf, clayOf, clothOf, newPaint } from "./light";
 import type { Level } from "./light";
 import { HAND, MIDDLE, placesOf, TILE } from "./places";
 import { sparksOf } from "./sparks";
+import { blazeOf } from "./blaze";
+import type { Blazing } from "./blaze";
+import { TABLE_COLORS } from "../look/table-styles";
+import type { CallStyle, TableStyle } from "../look/table-styles";
+import type { MeldType } from "../score/types";
 import { dropped, knock, lying, move, pushed, slammed, LIFTED, thrown } from "./motion";
 import { SLAMS } from "./slams";
 import type { Body, Rest } from "./motion";
@@ -38,7 +43,9 @@ export interface Board {
   readonly show: (view: View, words: Words) => void;
   readonly dress: (style: TileStyle) => Promise<void>;
   /** Something was called out: light runs across the table from there. */
-  readonly strike: (seat: number, hard: boolean) => void;
+  /** Somebody called. A sample is only for show, and nothing hits the table. */
+  readonly called: (what: Blazing, seat: number, sample: boolean) => void;
+  readonly lay: (table: TableStyle, calls: CallStyle) => void;
   readonly resize: () => void;
   /** Once the tiles are painted. */
   readonly ready: Promise<void>;
@@ -141,6 +148,9 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
 
   const sparks = calm || !rich ? null : sparksOf(level === "high" ? 46 : 24);
   if (sparks) scene.add(sparks.points);
+  const blaze = calm ? null : blazeOf(rich);
+  if (blaze) scene.add(...blaze.things);
+  let burns: CallStyle = "fire";
 
   // The tiles.
   const paint = newPaint(), clay = clayOf(level, paint, bounce);
@@ -176,12 +186,13 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
   };
 
   /** The tiles that lead a set on its way to the corner. The table shakes when they land. */
-  const slams = new Set<Body>();
-  function impact(at: Vector3, force: number, now: number) {
+  const slams = new Map<Body, MeldType>();
+  function impact(what: Blazing, at: Vector3, force: number, now: number) {
     struck = now;
     hardness = force * 0.42;
     strikeAt = at.clone();
-    if (force > 0.9) sparks?.burst(at, now);
+    blaze?.landed(what, burns, at, now, camera);
+    if (force > 0.9) sparks?.burst(at, now, blaze?.move(now)?.color);
     if (force > 0.8) clack("table", force);
   }
   const matrix = new Matrix4(), one = new Vector3(1, 1, 1), leaning = new Quaternion();
@@ -194,7 +205,8 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
       if (move(body, now, gap, (hit) => {
         if (hit.force > 0) clack("tile", hit.force);
         if (hit.force > 0.3) knock(all.values(), hit, body);
-        if (slams.delete(body)) impact(hit.at, hit.force, now);
+        const what = slams.get(body);
+        if (what) { slams.delete(body); impact(what, hit.at, hit.force, now); }
       })) busy = true;
       if (i < MOST) { tiles.setMatrixAt(i, matrix.compose(body.at, body.turn, one.setScalar(body.size))); faces.setX(i, body.face); }
       i++;
@@ -219,7 +231,21 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
     }
     if (sparks?.move(now)) busy = true;
     camera.position.set(base.x + shake, base.y + shake * 0.6, base.z);
-    if (lamp.position.distanceTo(lampTo) > 0.05 || Math.abs(lamp.intensity - lampOn) > 0.3) {
+    // Fire lights the table around it.
+    const burning = blaze?.move(now);
+    if (burning) {
+      busy = true;
+      lamp.color.copy(burning.color);
+      lamp.position.copy(burning.at).setY(2.4);
+      lamp.distance = 13;
+      lamp.intensity = burning.power * (60 + 14 * Math.sin(now * 0.05) * Math.sin(now * 0.031));
+    } else if (lamp.distance !== 5) {
+      busy = true;
+      lamp.color.set(0xffb040);
+      lamp.distance = 5;
+      lamp.position.copy(lampTo);
+      lamp.intensity = 0;
+    } else if (lamp.position.distanceTo(lampTo) > 0.05 || Math.abs(lamp.intensity - lampOn) > 0.3) {
       busy = true;
       lamp.position.lerp(lampTo, calm ? 1 : 0.2);
       lamp.intensity += (lampOn - lamp.intensity) * (calm ? 1 : 0.2);
@@ -327,7 +353,13 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
   resize();
   return {
     // Everything is prepared before it is shown, off to the side where the phone allows it.
-    ready: Promise.all([dress(style), renderer.compileAsync(scene, camera).then(() => onProgress(0.95))]).then(() => {}),
+    ready: Promise.all([dress(style), renderer.compileAsync(scene, camera).then(() => onProgress(0.95))]).then(() => {
+      // Some phones only finish preparing a thing when it is first drawn, which would hold up the first call.
+      const rare = [ring, ...(sparks ? [sparks.points] : []), ...(blaze?.things ?? [])];
+      for (const thing of rare) thing.visible = true;
+      renderer.render(scene, camera);
+      for (const thing of rare) thing.visible = false;
+    }),
     show(view, words) {
       const now = performance.now(), first = all.size === 0, still = calm || (first && settled), there = new Set<string>(), places = placesOf(view);
       for (const { key } of places) there.add(key);
@@ -345,7 +377,7 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
           const meet = restOf({ seat: place.seat, x: 2.4 + (place.x - x) * LIFTED, z: HAND - 3.1 + (place.z - z) * LIFTED, pose: "up", sideways: place.sideways });
           meet.at.y = 3.4 + n * 0.01;
           const body = slammed(face, place.sideways && !added && taken ? { at: taken.at.clone(), turn: taken.turn.clone() } : from, meet, to, now, how, Boolean(place.leads));
-          if (place.leads) slams.add(body);
+          if (place.leads) slams.set(body, type);
           all.set(place.key, body);
           continue;
         }
@@ -366,11 +398,19 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
       wake();
     },
     dress,
-    strike(seat, hard) {
-      struck = performance.now();
-      hardness = hard ? 0.3 : 0.08;
-      strikeAt = new Vector3(0, 0, HAND - 3).applyQuaternion(turnOf(seat));
-      if (hard) sparks?.burst(strikeAt, struck);
+    called(what, seat, sample) {
+      const now = performance.now();
+      blaze?.called(what, burns, seat, now, camera);
+      if (what === "riichi" && !sample) impact(what, new Vector3(0, 0, HAND - 3).applyQuaternion(turnOf(seat)), 0.72, now);
+      wake();
+    },
+    lay(table, calls) {
+      const { cloth: color, sheen } = TABLE_COLORS[table];
+      burns = calls;
+      cloth.color.set(color);
+      if ("sheenColor" in cloth) (cloth.sheenColor as typeof cloth.color).set(sheen);
+      // The undersides of tiles pick up some of it.
+      paint.cloth.value.set(color).multiplyScalar(2.2);
       wake();
     },
     resize,
@@ -380,6 +420,7 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
       canvas.removeEventListener("webglcontextlost", broken);
       scene.traverse((thing) => { if (thing instanceof Mesh) { thing.geometry.dispose(); for (const material of [thing.material].flat()) material.dispose(); } });
       sparks?.close();
+      blaze?.close();
       tiles.dispose();
       key.shadow.dispose();
       paint.atlas.value?.dispose();

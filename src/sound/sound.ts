@@ -9,7 +9,7 @@ export type Line =
   | "mangan" | "haneman" | "baiman" | "sanbaiman" | "yakuman"
   | "chi" | "pon" | "kan" | "doubleRon" | "tripleRon" | "ryuukyoku" | "tenpai" | "noten";
 export type Effect =
-  | "slam" | "fire" | "lightning" | "sparkle" | "blast"
+  | "slam" | "bang" | "gong" | "fire" | "lightning" | "sparkle" | "blast"
   | "roar" | "synth" | "murmur" | "sting" | "rolling" | "strike" | "fanfare" | "jackpot"
   | "beam" | "moo" | "quack" | "launch" | "chime" | "applause" | "howl" | "harp" | "sneak" | "vault" | "slap";
 
@@ -92,7 +92,7 @@ async function start(path: string, volume: number, wait = 0): Promise<number> {
   return sound.duration;
 }
 
-export const say = (voice: Voice, line: Line) => (voice === "off" ? Promise.resolve(0) : start(`${voice}/${line}`, 1));
+export const say = (voice: Voice, line: Line, /** In seconds. */ wait = 0) => (voice === "off" ? Promise.resolve(0) : start(`${voice}/${line}`, 1, wait));
 export const sound = (voice: Voice, effect: Effect, volume = 0.55, /** In seconds. */ wait = 0) =>
   voice === "off" ? Promise.resolve(0) : start(effect, volume, wait);
 export function prepare(voice: Voice, lines: readonly Line[], effects: readonly Effect[]) {

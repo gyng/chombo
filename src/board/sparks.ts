@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, PointsMaterial, Vector3 } from "three";
+import type { Color } from "three";
 
 const LASTS = 0.75, GRAVITY = 26;
 
@@ -11,7 +12,8 @@ export function sparksOf(count: number) {
   let started = -1e9;
   return {
     points,
-    burst(at: Vector3, now: number) {
+    burst(at: Vector3, now: number, tint?: Color) {
+      if (tint) material.color.copy(tint);
       from.copy(at).setY(0.3);
       started = now;
       for (const speed of speeds) {

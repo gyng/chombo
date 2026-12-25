@@ -9,7 +9,7 @@
   min-height: 100dvh;
   color: #cfe0d6;
   font-size: 14px;
-  background: radial-gradient(circle at 50% 42%, #12573f, #06261d 85%);
+  background: radial-gradient(circle at 50% 42%, var(--near), var(--far) 85%);
   transition: opacity 420ms, visibility 420ms;
 }
 .opening[data-done="true"] {
