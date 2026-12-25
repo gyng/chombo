@@ -92,10 +92,11 @@ const FuTable = () => {
 };
 
 /** What riichi players look up: the yaku, what they are worth, and how fu are counted. */
-export const Reference = ({ onClose }: { readonly onClose: () => void }) => {
+export type ReferenceTab = (typeof TABS)[number][0];
+export const Reference = ({ first, onClose }: { readonly first: ReferenceTab; readonly onClose: () => void }) => {
   "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("yaku");
+  const [tab, setTab] = useState(first);
   return (
     <Sheet title={t("Reference")} onClose={onClose}>
       <div className={s.reference}>

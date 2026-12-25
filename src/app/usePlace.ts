@@ -3,7 +3,7 @@ import { clack } from "../look/feel";
 
 export const BUSY_KEY = "chombo.busy";
 /** Straight to the table when there is something on it, or when that is what the app was opened for. index.html decides the same way. */
-const startsAtHome = () => !/[?&]do=/.test(location.search) && !sessionStorage.getItem(BUSY_KEY)
+const startsAtHome = () => !/[?&](do|hand)=/.test(location.search) && !sessionStorage.getItem(BUSY_KEY)
   && (localStorage.getItem("chombo.game") ?? "[]") === "[]";
 type Place = "home" | "table" | "play";
 /** What this step of the browser's history shows. */
@@ -14,7 +14,7 @@ const here = (): Place => {
 
 /** Which screen is open. The phone's own back button leads home from any other. */
 export function usePlace() {
-  const [place, setPlace] = useState<Place>(() => (here() === "play" ? "play" : startsAtHome() ? "home" : "table"));
+  const [place, setPlace] = useState<Place>(() => (here() === "play" || /[?&]do=play\b/.test(location.search) ? "play" : startsAtHome() ? "home" : "table"));
   useEffect(() => {
     const moved = () => { setPlace(here()); window.scrollTo({ top: 0 }); };
     addEventListener("popstate", moved);

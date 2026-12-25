@@ -14,10 +14,12 @@ import type { Outcome, RulesetId, Settings } from "../rulesets";
 import { planOutcome, planShow } from "../callout/show";
 import { say, sound, unlockSound } from "../sound/sound";
 import {
-  addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, throwTile, toHand,
+  addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, savedDraftRules, throwTile, toHand,
   chooseWinning, insertTile, moveTile, toSituation, toWin, underRules, winningIndex,
 } from "../hand/draft";
 import type { Draft, Target } from "../hand/draft";
+import { handIn, linkTo } from "../hand/link";
+import type { ReferenceTab } from "./Reference";
 import type { ScanTarget } from "../scan/scan";
 import type { Deal } from "../scan/guide";
 import type { Shot } from "./Camera";
@@ -129,7 +131,7 @@ export function App() {
     setDragon(next);
   };
   const windOptions = windsIn(look);
-  const [chosen, setChosen] = useState(savedRuleset);
+  const [chosen, setChosen] = useState(() => savedDraftRules() ?? savedRuleset());
   const [entered, setDraft] = useState(() => savedDraft(chosen) ?? underRules(EMPTY, chosen));
   const { game, hands, canUndo, start, play, undo, end } = useGame();
   useAwake(game !== null);
@@ -192,6 +194,8 @@ export function App() {
   /** A scan is not scored until somebody has looked it over. */
   const [reviewing, setReviewing] = useState(false);
   /** Asked for again after scoring, when the photo makes way for how the hand was won. */
+  /** A hand from a link. The address stays until something changes, so that loading the page again shows the same. */
+  const [linked, setLinked] = useState<{ draft: Draft; settings: Settings } | null>(null);
   const [photoOpen, setPhotoOpen] = useState(false);
   const latestScan = useRef(0);
   /** Addresses of every photo still in memory. */
@@ -283,6 +287,8 @@ export function App() {
   const clear = () => {
     // Also makes a scan still running count for nothing.
     latestScan.current++;
+    if (linked) history.replaceState(history.state, "", location.pathname);
+    setLinked(null);
     setCleared(null);
     setPhotos({});
     setReplayed(null);
@@ -483,7 +489,7 @@ export function App() {
   };
   /** Scored: just the hand, how it was won and what it is worth. */
   // Not a win? Then a tile may have been misread, so the photo stays for comparing.
-  const canFold = photos.hand?.state === "done" && !reviewing && left === 0 && crowded === null && wins(draft);
+  const canFold = (photos.hand?.state === "done" || linked !== null) && !reviewing && left === 0 && crowded === null && wins(draft);
   const folded = canFold && !photoOpen;
   const photoView = (type: ScanTarget) => photos[type] && (
     <PhotoView
@@ -620,7 +626,7 @@ export function App() {
   const install = useInstall();
   const [stepsOpen, setStepsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState<ReferenceTab | null>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
   const add = (tile: Tile, from: Element) => {
@@ -640,10 +646,50 @@ export function App() {
   );
   const missing = photos.hand?.state === "reading" ? t("Reading your photo…") : left < 0 ? t("Remove {count} tiles", { count: -left, one: "Remove 1 tile" }) : t("Add {count} more tiles", { count: left, one: "Add 1 more tile" });
 
+  const [note, setNote] = useState<string | null>(null);
+  const openLinked = () => {
+    const shared = handIn(location.search);
+    if (game || !shared) {
+      history.replaceState(history.state, "", location.pathname);
+      return setNote(game ? t("Finish your game first, then open the link again.") : t("That link doesn’t have a whole hand in it."));
+    }
+    clear();
+    setChosen(shared.rules);
+    setSettings(shared.settings);
+    setDraft(shared.draft);
+    setLinked({ draft: shared.draft, settings: shared.settings });
+  };
+  const moved = linked !== null && (entered !== linked.draft || settings !== linked.settings || game !== null || atHome || atPlay);
+  useEffect(() => {
+    if (moved) history.replaceState(history.state, "", location.pathname);
+  }, [moved]);
+  useEffect(() => {
+    if (note === null) return;
+    const gone = setTimeout(() => setNote(null), 5000);
+    return () => clearTimeout(gone);
+  }, [note]);
+  const link = !byCount && !hidden && (outcome?.ok || (result?.ok && left === 0)) ? linkTo({ rules, draft, settings }) : null;
+  const share = async () => {
+    const url = `${location.origin}${location.pathname}?${link}`;
+    // On a computer, a copied link is quicker than the system's own list of apps.
+    if ("share" in navigator && matchMedia("(pointer: coarse)").matches) {
+      try { return await navigator.share({ title: t("A mahjong hand"), url }); }
+      catch (error) { if ((error as Error).name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(url); setNote(t("Link copied")); }
+    catch { setNote(t("The link could not be copied.")); }
+  };
+
   const opened = useEffectEvent(() => {
     const wanted = openedFor();
     if (wanted === "scan" && canShowCamera() && rules !== "american") setCameraOpen(true);
-    if (wanted === "guide") setGuideOpen(true);
+    if (wanted === "guide") setGuideOpen("yaku");
+    if (wanted === "hands" || wanted === "points" || wanted === "fu") setGuideOpen(wanted);
+    if (wanted === "wins") setGalleryOpen(true);
+    if (wanted === "themes") setThemesOpen(true);
+    if (wanted === "settings") setSettingsOpen(true);
+    if (wanted === "score" && !game) start(newGame(1));
+    if (/[?&]hand=/.test(location.search)) openLinked();
     if (wanted === "shared" && rules !== "american") void sharedPhoto().then((photo) => { if (photo) void takePhoto(photo, "hand"); });
   });
   useEffect(() => opened(), []);
@@ -668,7 +714,7 @@ export function App() {
     : { label: game ? t("Back to the game") : t("Score a hand"), onSelect: toTable, onCamera: game ? undefined : openCamera, onPlay: toPlay, playing: atHome && isPlaying() };
   const tabs: HomeTab[] = [
     ...(riichiOnly && !game ? [{ label: t("Keep score"), icon: "score", choices: newGames } as const] : []),
-    ...(riichiOnly ? [{ label: t("Reference"), icon: "book", onSelect: () => setGuideOpen(true) } as const] : []),
+    ...(riichiOnly ? [{ label: t("Reference"), icon: "book", onSelect: () => setGuideOpen("yaku") } as const] : []),
     { label: t("Wins"), icon: "star", onSelect: () => setGalleryOpen(true) },
     { label: t("Dragon"), icon: "dragon", onSelect: () => setTaming(true) },
     { label: t("Settings"), icon: "settings", onSelect: () => setSettingsOpen(true) },
@@ -680,7 +726,7 @@ export function App() {
       <Home
         start={main} tabs={tabs}
         dragon={dragon} onDragon={changeDragon} voice={voice} taming={taming} onTaming={setTaming}
-        covered={cameraOpen || guideOpen || galleryOpen || won !== null || results !== null}
+        covered={cameraOpen || guideOpen !== null || galleryOpen || won !== null || results !== null}
       />
     ) : atPlay ? (
       <Suspense fallback={<main aria-busy="true"><Opening part={0.05} /></main>}>
@@ -702,10 +748,11 @@ export function App() {
             ...(game || rules !== "riichi" ? [] : [
               { label: t("Keep score"), items: newGames },
             ]),
-            ...(rules === "riichi" ? [{ label: t("Reference"), onSelect: () => setGuideOpen(true) }] : []),
+            ...(rules === "riichi" ? [{ label: t("Reference"), onSelect: () => setGuideOpen("yaku") }] : []),
             // Taiwan's hands are longer, and American ones come from a card.
             ...(game === null && rules !== "taiwan" && rules !== "american"
               ? [{ label: t("Example hands"), onSelect: () => { if (!blank) clearByHand(); setExamples("asked"); window.scrollTo({ top: 0 }); } }] : []),
+            ...(link ? [{ label: t("Share hand"), onSelect: () => void share() }] : []),
             { label: t("Themes"), onSelect: () => setThemesOpen(true) },
             { label: t("Settings"), onSelect: () => setSettingsOpen(true) },
           ]}
@@ -754,7 +801,7 @@ export function App() {
             <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>{t("Choose photo")}</PhotoButton>
           </div>}
           {/* Stays while a hand is typed, or the tiles would jump from under the finger. */}
-          {examples && !photos.hand && game === null && rules !== "taiwan" && <Examples asked={examples === "asked"} onPick={(picture) => void tryExample(picture)} />}
+          {examples && !folded && !photos.hand && game === null && rules !== "taiwan" && <Examples asked={examples === "asked"} onPick={(picture) => void tryExample(picture)} />}
           {!folded && photoView("hand")}
           {canFold && photoOpen && <Button className={s.hidePhoto} onClick={() => { setPhotoOpen(false); setTarget("hand"); }}>{t("Hide photo")}</Button>}
           {!folded && inPhoto([...draft.concealed, ...calledTiles]) && (
@@ -800,7 +847,7 @@ export function App() {
           </div>}
           {draft.melds.map((meld, index) => <div key={index}>{swapFor(meld.tiles)}</div>)}
 
-          {folded && <Button className={s.showPhoto} onClick={() => { setPhotoOpen(true); setTarget("hand"); }}>{t("Show photo")}</Button>}
+          {folded && photos.hand && <Button className={s.showPhoto} onClick={() => { setPhotoOpen(true); setTarget("hand"); }}>{t("Show photo")}</Button>}
           {!folded && <div className={s.targets}>
             <Choice
               label={t("Add to")}
@@ -943,6 +990,7 @@ export function App() {
               side={modeChoice}
             />
           )}
+          {link && <div><Button onClick={() => void share()}>{t("Share hand")}</Button></div>}
           {replayed && <ReplayView key={photos.hand?.url} {...replayed} />}
         </div>
       </div>}
@@ -1047,7 +1095,7 @@ export function App() {
         </Suspense>
       )}
 
-      {guideOpen && <Suspense><Reference onClose={() => setGuideOpen(false)} /></Suspense>}
+      {guideOpen && <Suspense><Reference first={guideOpen} onClose={() => setGuideOpen(null)} /></Suspense>}
 
       {stepsOpen && (
         <Sheet title={t("Install Chombo")} onClose={() => setStepsOpen(false)}>
@@ -1060,7 +1108,8 @@ export function App() {
         </Sheet>
       )}
 
-      {install.update && (
+      {note !== null && <div className={s.notice} role="status">{note}</div>}
+      {note === null && install.update && (
         <div className={s.notice} role="status">
           <span>
             <span>{t("A new version is ready")}</span>

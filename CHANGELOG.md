@@ -14,6 +14,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **Learn why.** Assistant mode gives just the answer. Scholar mode explains every yaku and where the fu came from.
 - **Not a win yet?** Chombo suggests what to throw to get ready fastest.
 - **No tiles handy?** Try one of the four example hands.
+- **Send a hand to a friend.** Tap **Share hand** under the score, and the link opens the same hand with the same points on their phone, whatever rules it was scored under.
 
 ### Run a whole game
 
