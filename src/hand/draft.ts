@@ -1,7 +1,7 @@
 import { countKinds, isHonor, rankOf } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
 import type { RegionalId, RegionalWin, RulesetId } from "../rulesets";
-import { firstTurnName, REGIONAL } from "../rulesets";
+import { firstTurnName, REGIONAL, RULESETS } from "../rulesets";
 import type { Hand, Meld, MeldType, Situation } from "../score/types";
 
 /** What the next tile tapped in the picker becomes. */
@@ -223,6 +223,14 @@ export function saveDraft(id: RulesetId, draft: Draft | null) {
     if (draft) sessionStorage.setItem(KEY, JSON.stringify({ id, draft }));
     else sessionStorage.removeItem(KEY);
   } catch { /* Private windows may refuse. The app works without it. */ }
+}
+
+/** The rules of the kept hand, which may have come from a link instead of being chosen. */
+export function savedDraftRules(): RulesetId | null {
+  try {
+    const { id } = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { id: RulesetId };
+    return RULESETS.some(([known]) => known === id) ? id : null;
+  } catch { return null; }
 }
 
 export function savedDraft(id: RulesetId): Draft | null {

@@ -114,10 +114,12 @@ export function watchInstall() {
   });
 }
 
-/** What the app was opened to do, by a home screen shortcut or a shared photo. Forgotten once read. */
+/** What the app was opened to do, by a link, a home screen shortcut or a shared photo. Forgotten once read. docs/links.md lists them. */
 export function openedFor(): string | null {
   const wanted = new URLSearchParams(location.search).get("do");
   if (wanted) history.replaceState(null, "", location.pathname);
+  // The back button then leads home, as it does from a game opened there.
+  if (wanted === "play") history.pushState({ play: true }, "");
   return wanted;
 }
 /** A photo shared from another app, left here by the service worker. */

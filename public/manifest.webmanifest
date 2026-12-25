@@ -61,6 +61,17 @@
       ]
     },
     {
+      "name": "Play mahjong",
+      "url": "./?do=play",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
       "name": "Yaku and points",
       "url": "./?do=guide",
       "icons": [
