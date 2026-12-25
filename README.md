@@ -20,15 +20,17 @@ Your photos are read on your phone and never uploaded.
 Sixteen win screens, called out by an anime girl or a yakuza. The bigger the hand, the wilder it gets.
 See them all under **Wins** on the home screen.
 
-| Bowling alley | Vault heist | Monster attack | Cow abduction |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/images/win-bowling.gif" width="200" alt="A bowling ball scatters the tiles: Perfect game!"> | <img src="docs/images/win-heist.gif" width="200" alt="A masked tile on a rope cracks a vault full of gold: Crime of the century!!"> | <img src="docs/images/win-kaiju.gif" width="200" alt="A giant tile punches a monster out of the city: Hero of the tiles!!"> | <img src="docs/images/win-cows.gif" width="200" alt="A flying saucer lifts a field of cows: Holy cow!!"> |
+| Bowling alley | Vault heist |
+|:---:|:---:|
+| <img src="docs/images/win-bowling.gif" width="220" alt="A bowling ball scatters the tiles: Perfect game!"> | <img src="docs/images/win-heist.gif" width="220" alt="A masked tile on a rope cracks a vault full of gold: Crime of the century!!"> |
+| **Monster attack** | **Cow abduction** |
+| <img src="docs/images/win-kaiju.gif" width="220" alt="A giant tile punches a monster out of the city: Hero of the tiles!!"> | <img src="docs/images/win-cows.gif" width="220" alt="A flying saucer lifts a field of cows: Holy cow!!"> |
 
 ## And more
 
 | Play the computer | Keep score | Pick a theme |
 |:---:|:---:|:---:|
-| <img src="docs/images/play.gif" width="240" alt="A game of riichi on a green 3D table, with tiles thrown in from every side"> | <img src="docs/images/game.jpg" width="240" alt="The scoreboard for four players, in dark mode"> | <img src="docs/images/themes.gif" width="240" alt="The theme picker changing from light to dark, iPhone, Sakura, Arcade and Terminal"> |
+| <img src="docs/images/play.gif" width="180" alt="A game of riichi on a green 3D table, with tiles thrown in from every side"> | <img src="docs/images/game.jpg" width="180" alt="The scoreboard for four players, in dark mode"> | <img src="docs/images/themes.gif" width="180" alt="The theme picker changing from light to dark, iPhone, Sakura, Arcade and Terminal"> |
 
 ## How to use it
 
