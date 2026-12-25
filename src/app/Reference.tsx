@@ -1,31 +1,29 @@
 import { useState } from "react";
 import { basePoints, canBe, groupFu, payments } from "../score/points";
 import { TENHOU } from "../score/types";
-import type { Situation, YakuId, YakumanId } from "../score/types";
+import type { Situation } from "../score/types";
 import { Choice, Grid, Muted, Sheet, Title } from "../ui";
 import s from "./app.module.css";
 import { Guide } from "./Guide";
 import { RIICHI_GUIDE } from "./guide-hands";
-import { Named } from "./Named";
-import { amount, limitName, plainName, romaji, useLook, yakuName } from "./names";
+import { Named, YakuNamed } from "./Named";
+import { amount, limitName, plainName, useLook } from "./names";
 import { formatPoints } from "./words";
 
 const TABS = [["yaku", "Yaku"], ["hands", "Hands"], ["points", "Points"], ["fu", "Fu"]] as const;
 
-/** The romaji is what is said at the table, so it is here whatever language names are in. */
-const YakuCell = ({ id }: { readonly id: YakuId | YakumanId }) => {
-  const name = yakuName(id), said = romaji(id);
-  return <><Named name={name} />{name.text !== said && <small lang="ja-Latn">{said}</small>}</>;
-};
 const YakuTable = () => (
+  <>
+  <Muted>Han for a closed hand (menzen: nothing called) and an open one.</Muted>
   <Grid
     label="Yaku" columns={["", "Closed", "Open"]}
     rows={RIICHI_GUIDE.flatMap(([, entries]) => entries).map(({ id, closed, open }) => [
-      <YakuCell key={id} id={id} />,
+      <YakuNamed key={id} id={id} />,
       // A yakuman is one whether or not anything is called, if it can be made that way at all.
       ...(closed === undefined ? [plainName(limitName("yakuman")), ""] : [closed, open ?? "–"]),
     ])}
   />
+  </>
 );
 
 const FU = [20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 110];

@@ -185,9 +185,3 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.grid small {
-  display: block;
-  color: var(--gray-11);
-  font-size: var(--font-size-1);
-  font-weight: 400;
-}

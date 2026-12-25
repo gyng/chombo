@@ -29,6 +29,7 @@ try {
     const pick = (name) => sheet.getByRole("radio", { name, exact: true }).click();
     expect(`${width}: every yaku`, await sheet.getByRole("rowheader").count(), 45);
     expect(`${width}: romaji beside other names, once`, await sheet.getByRole("rowheader").evaluateAll((all) => all.slice(0, 4).map((e) => e.querySelector("small")?.textContent ?? "")), ["", "Ippatsu", "Menzen tsumo", "Pinfu"]);
+    expect(`${width}: only Riichi needs none`, await sheet.locator("small").count(), 44);
     expect(`${width}: yaku fit`, await fits(), true);
     await page.screenshot({ path: `${out}/reference-yaku-${width}.png` });
     await pick("Points");
@@ -49,6 +50,7 @@ try {
     await pick("Hands");
     await sheet.getByText("Tanyao").or(sheet.getByText("All simples")).first().waitFor();
     await page.waitForLoadState("networkidle");
+    expect(`${width}: romaji with every example too`, await sheet.locator("small").count(), 44);
     expect(`${width}: example hands`, await sheet.getByRole("img", { name: /^Example/ }).count(), 35);
     // Rows of tiles that stick out of the sheet, or wrap.
     expect(`${width}: tiles fit`, await sheet.evaluate((el) => [...el.querySelectorAll('[aria-label^="Example"]')]

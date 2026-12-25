@@ -3,8 +3,8 @@ import { Muted, Title } from "../ui";
 import s from "./app.module.css";
 import { handOf, RIICHI_GUIDE } from "./guide-hands";
 import type { Entry } from "./guide-hands";
-import { Named } from "./Named";
-import { amount, limitName, plainName, useLook, yakuName } from "./names";
+import { YakuNamed } from "./Named";
+import { amount, limitName, plainName, useLook } from "./names";
 import { spokenName, TileFace } from "./TileFace";
 import { YAKU } from "./words";
 
@@ -47,7 +47,7 @@ export const Guide = () => {
           {entries.map((entry) => (
             <div key={entry.id} className={s.guideEntry}>
               <div>
-                <span><Named name={yakuName(entry.id)} /></span>
+                <span><YakuNamed id={entry.id} /></span>
                 <span>{worth(entry)}</span>
               </div>
               <Muted>{YAKU[entry.id][1]}</Muted>

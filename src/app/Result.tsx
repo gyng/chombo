@@ -4,7 +4,7 @@ import type { Outcome } from "../rulesets";
 import { Muted, Title } from "../ui";
 import s from "./app.module.css";
 import { amount, doraName, limitName, lineName, plainName, useLook, yakuName } from "./names";
-import { Named } from "./Named";
+import { Named, YakuNamed } from "./Named";
 import type { RulesetId } from "../rulesets";
 import { formatPoints, fuName, paymentLines, WAITS, YAKU } from "./words";
 
@@ -66,7 +66,7 @@ export const Breakdown = ({ score, mode, side }: { score: Score; mode: Mode; sid
         {[...score.yakuman, ...score.yaku].map((entry) => (
           <li key={entry.id} className={s.line}>
             <div>
-              <p><Named name={yakuName(entry.id)} /></p>
+              <div>{scholar ? <YakuNamed id={entry.id} /> : <Named name={yakuName(entry.id)} />}</div>
               {scholar && <Muted>{YAKU[entry.id][1]}</Muted>}
             </div>
             <span>{"han" in entry ? amount(entry.han, "han") : entry.times === 1 ? plainName(limitName("yakuman")) : `${entry.times}×`}</span>
