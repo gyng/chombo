@@ -24,5 +24,4 @@
 /* For browsers that can't draw it live. */
 .behind[data-still="true"] {
   background: #05070c url("/dragon/still.webp") 50% 15% / cover no-repeat;
-  image-rendering: pixelated;
 }

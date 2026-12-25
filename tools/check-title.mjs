@@ -13,7 +13,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, reducedMotion });
     await page.goto("http://localhost:4400/?do=hand");
     const title = page.getByRole("heading", { name: "Chombo" });
-    const running = () => title.evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+    const running = () => title.evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.playState === "running" && a.id !== "jolt").length); // It also jolts by itself now and then.
     // Hold the arrival still at a few moments, so the pictures don't depend on timing.
     const at = (ms) => title.evaluate((e, ms) => e.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = ms; }), ms);
     const moving = reducedMotion === "no-preference";

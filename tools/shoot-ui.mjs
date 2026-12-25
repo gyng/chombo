@@ -11,7 +11,7 @@ async function shoot(name, width, height, colorScheme, game, scholar) {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto("http://localhost:4393/?do=hand");
-  if (game) { await page.getByRole("button", { name: "Menu" }).click(); await page.screenshot({ path: `${out}/${name}-menu.png` }); await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click(); }
+  if (game) { await page.getByRole("button", { name: "Menu" }).click(); await page.screenshot({ path: `${out}/${name}-menu.png` }); await page.getByRole("menuitem", { name: "Keep score" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click(); }
   const picker = page.locator("section[aria-label=Hand] > div").last();
   for (const t of ["2 man","3 man","4 man","5 man","6 man","7 man","6 pin","7 pin","8 pin","3 sou","4 sou","8 sou","8 sou","Red 5 sou"]) await picker.getByRole("button", { name: t, exact: true }).click();
   if (game) await page.locator("[aria-label=Winner]").getByRole("radio", { name: "South" }).click();

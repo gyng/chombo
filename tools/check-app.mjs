@@ -83,7 +83,7 @@ async function table(name, inGame) {
   const label = `table ${name}`;
   if (inGame) {
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
+    await page.getByRole("menuitem", { name: "Keep score" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
     // Whoever is picked here, the table knows better.
     await page.getByRole("button", { name: "Win", exact: true }).click();
     await page.getByRole("button", { name: "Won", exact: true }).first().click();
@@ -165,7 +165,7 @@ async function game() {
   for (const width of [320, 390]) {
     const page = await open(width, 700, null);
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
+    await page.getByRole("menuitem", { name: "Keep score" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
     expect(`game at ${width}: fits the screen`, await overflow(page), 0);
     await page.getByRole("button", { name: "Draw", exact: true }).click();
     expect(`game at ${width}: a draw fits too`, await overflow(page), 0);

@@ -84,7 +84,7 @@ async function audit(colorScheme) {
   }
   await page.getByRole("button", { name: "Done" }).tap();
   await page.getByRole("button", { name: "Clear", exact: true }).tap();
-  await menu("New game"); await page.getByRole("menuitem", { name: "East only" }).tap();
+  await menu("Keep score"); await page.getByRole("menuitem", { name: "East only" }).tap();
   await look("a scored game");
   const press = (name) => page.getByRole("button", { name, exact: true }).first().tap();
   await press("Riichi"); await press("Win"); await look("asking who won");

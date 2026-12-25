@@ -29,7 +29,6 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: "runs/screens/whats-new.png" });
   await page.getByRole("button", { name: "Done" }).click();
-  const fancy = async () => { await settings(); await page.getByRole("button", { name: "Change" }).click(); };
   const choose = async (label, option) => {
     await page.getByRole("combobox", { name: label }).click();
     await page.getByRole("option", { name: option, exact: true }).click();
@@ -46,13 +45,13 @@ try {
     await show.waitFor({ state: "detached" });
     return got;
   };
-  for (const [name, style] of [["Neon city", "neon"], ["Inferno", "inferno"], ["Pixel dragon", "dragon"], ["Anime showdown", "showdown"], ["Bowling alley", "bowling"], ["Pachinko fever", "fever"], ["Surprise me", null]]) {
-    await fancy();
+  for (const [name, style] of [["Neon city", "neon"], ["Inferno", "inferno"], ["Dragon", "dragon"], ["Anime showdown", "showdown"], ["Bowling alley", "bowling"], ["Pachinko fever", "fever"], ["Surprise me", null]]) {
+    await settings();
     await choose("Win style", name);
     const [got] = await play("Big win");
     check(name, style === null || got === style);
   }
-  await fancy();
+  await settings();
   check("yakuman preview", (await play("Yakuman"))[1], "6");
   check("style remembered", await page.evaluate(() => localStorage.getItem("chombo.style")), "random");
 

@@ -232,7 +232,8 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
     out.set(Math.cos(th) * R + near * Math.sin(t * 0.53) * 0.42 + Math.sin(t * 2.1 - k * 17) * 0.13 * Math.min(1, k * 5) - near * near * mood * face * 1.25, 1.05 + near * mood * 0.25 + Math.sin(t * 0.9) * 0.16 - 1.15 * ease(0, 0.17, k) - 4.3 * k + Math.sin(t * 1.7 - k * 13) * 0.15 * Math.min(1, k * 5), Math.sin(th) * R * 0.95 + near * 1.25);
     { const n2 = near * near; out.x += n2 * act.x * 0.75; out.y -= n2 * act.y * 0.5; out.y -= act.sleep * n2 * 0.75; out.z += n2 * act.lunge * 0.6; if (act.loop > 0) { const q = ease(0, 1, act.loop * 1.9 - k * 2.2) * TAU, w = 1 - ease(0.2, 0.75, k); out.x += Math.sin(q) * 1.15 * w * pose.way; out.y += (Math.cos(q) - 1) * 0.62 * w; out.z += (1 - Math.cos(q)) * 0.5 * w; } }
     if (enter < 1) { const e = (1 - enter) ** 2, h = Math.max(0, 1 - enter * 1.6 + k * 0.9); out.x += Math.sin(h * 5) * 3 * h * e * pose.way; out.y -= 9 * e * (0.4 + h); out.z -= 7 * e; } return out; }
-  const pre = V(); const moonXY = new T.Vector2(), act = { phase: 0, x: 0, y: 0, sleep: 0, lunge: 0, loop: 0, jaw: 0, pet: 0, charge: 0 }, prey = { i: -1, t: 0, from: V(), done: null }; let clock = 0, odd = false, thrifty = false, before = 0, mood = 0, face = 1;
+  const held = { i: -1, x: 0, y: 0 };
+  const pre = V(); const moonXY = new T.Vector2(), act = { phase: 0, x: 0, y: 0, sleep: 0, lunge: 0, loop: 0, jaw: 0, pet: 0, charge: 0 }, prey = { i: -1, t: 0, pace: 0.75, from: V(), done: null }; let clock = 0, odd = false, thrifty = false, before = 0, mood = 0, face = 1;
   function frame(t, look, { move = {}, roar = 0, glitch = 0, flash = 0, enter = 1, show = 1 } = {}) {
     if (roar < 0.03) face = Math.cos(pose.turn + pose.way * t * 0.62) > 0 ? -1 : 1; mood = roar; const step = Math.min(0.06, Math.max(0, t - clock)); clock = t; Object.assign(act, move); U.time.value = t; U.roar.value = Math.max(roar, act.charge * 0.45); U.wind.value.set(act.wx || 0, act.wy || 0, 0); U.flash.value = flash; gl.info.reset();
     fine.forEach((p, i) => raw(i / (fine.length - 1), t, enter, p)); let total = 0; for (let i = 1; i < fine.length; i++) total += fine[i].distanceTo(fine[i - 1]); const gap = total / LINKS;
@@ -245,9 +246,18 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
     head.position.copy(at[0]).add(a.set(0, 0.22, 0.28)); const sway = Math.sin(t * 0.43 + 0.8) * 0.62 + Math.sin(t * 1.1) * 0.07, yaw = sway + (face * 0.82 - sway) * roar; a.set(head.position.x + Math.sin(yaw + look.x * 0.5) * 10, head.position.y - 1.3 - look.y * 3.6 + Math.sin(t * 0.8) * 0.8 + roar * 0.6, head.position.z + Math.cos(yaw) * 10); head.up.set(Math.sin(t * 0.7) * 0.16, 1, 0); head.lookAt(a); head.scale.setScalar(0.7);
     const talk = Math.max(0, Math.sin(t * 0.8)) ** 6; const bite = prey.i >= 0 ? ease(0.15, 0.7, prey.t) * (1 - ease(0.9, 1, prey.t)) * 0.75 : 0; head.rotateZ(act.pet * Math.sin(t * 5) * 0.12 - act.sleep * 0.15); head.rotateX(act.sleep * 0.35 - bite * 0.25); jaw.rotation.x = (0.13 - act.sleep * 0.1) + bite + act.charge * 0.22 + Math.sin(t * 1.6) * 0.04 + talk * 0.2 * (1 - act.sleep) + roar * 0.5; eyes.uniforms.look.value.set(look.x, -look.y); eyes.uniforms.lid.value = Math.max(act.sleep, act.pet * 0.8, 0, 1 - Math.abs(((t + 1) % 4.3) - 0.12) * 9);
     head.updateMatrixWorld(true); U.mouth.value.set(0, -0.25, 2.2).applyMatrix4(head.matrixWorld); shoot.set(0, -0.12, 1).transformDirection(head.matrixWorld); if (t - U.breath.value < 0.05) U.aim.value.copy(shoot); U.aim.value.lerp(shoot, 0.2); fire.position.copy(U.mouth.value).addScaledVector(shoot, 0.8 + roar * 1.4); fire.intensity = (2.2 + Math.sin(t * 13) + Math.sin(t * 7.7)) * (1 + roar * (U.rich.value ? 6 : 14));
-    drift.forEach((l, i) => { l.ox ??= 0; l.oy ??= 0; l.vx ??= 0; l.vy ??= 0; l.sp ??= 0; l.vx += ((act.wx || 0) * 7 - l.ox * 2.2 - l.vx * 1.6) * step; l.vy += ((act.wy || 0) * 7 - l.oy * 2.2 - l.vy * 1.6) * step; l.ox += l.vx * step; l.oy += l.vy * step; l.sp += Math.hypot(l.vx, l.vy) * step * 1.6;
-      dummy.position.set(l.x + l.ox + Math.sin(t * 0.4 + i) * 0.3, 6.5 - ((l.y + t * l.v) % 13) + l.oy, l.z); dummy.rotation.set(l.q[0] + t * 0.7 * l.v + l.sp, l.q[1] + t * l.v + l.sp * 0.7, l.q[2]); let sz = l.s;
-      if (prey.i === i) { prey.t += step / 0.75; const e = Math.min(1, prey.t), g = e * e * (3 - 2 * e); a.set(0, -0.1, 1.9).applyMatrix4(head.matrixWorld); dummy.position.lerpVectors(prey.from, a, g); dummy.position.y += Math.sin(g * Math.PI) * 1.3; dummy.rotation.x += e * 9; sz = 0.62 * (1 - ease(0.93, 1, e)); if (prey.t >= 1) { prey.i = -1; l.y = -t * l.v + 13 * 50; l.y = ((l.y % 13) + 13) % 13; l.ox = l.oy = l.vx = l.vy = 0; U.burst.value.set(a.x, a.y, a.z, t); U.pulse.value = t; prey.done?.(); } }
+    if (held.i >= 0) {
+      // Under the finger, brought forward so it passes in front.
+      const l = drift[held.i];
+      l.oz = (l.oz ?? 0) + (3.5 - l.z - (l.oz ?? 0)) * Math.min(1, step * 9);
+      spot(held.x, held.y, l.z + l.oz);
+      l.ox = a.x - l.x - Math.sin(t * 0.4 + held.i) * 0.3;
+      l.oy = a.y - 6.5 + ((l.y + t * l.v) % 13);
+      l.vx = l.vy = 0;
+    }
+    drift.forEach((l, i) => { l.oz ??= 0; if (i !== held.i) l.oz *= Math.exp(-step * 1.5); l.ox ??= 0; l.oy ??= 0; l.vx ??= 0; l.vy ??= 0; l.sp ??= 0; l.vx += ((act.wx || 0) * 7 - l.ox * 2.2 - l.vx * 1.6) * step; l.vy += ((act.wy || 0) * 7 - l.oy * 2.2 - l.vy * 1.6) * step; l.ox += l.vx * step; l.oy += l.vy * step; l.sp += Math.hypot(l.vx, l.vy) * step * 1.6;
+      dummy.position.set(l.x + l.ox + Math.sin(t * 0.4 + i) * 0.3, 6.5 - ((l.y + t * l.v) % 13) + l.oy, l.z + l.oz); dummy.rotation.set(l.q[0] + t * 0.7 * l.v + l.sp, l.q[1] + t * l.v + l.sp * 0.7, l.q[2]); let sz = l.s;
+      if (prey.i === i) { prey.t += step / prey.pace; const e = Math.min(1, prey.t), g = e * e * (3 - 2 * e); a.set(0, -0.1, 1.9).applyMatrix4(head.matrixWorld); dummy.position.lerpVectors(prey.from, a, g); dummy.position.y += Math.sin(g * Math.PI) * 2.3 * prey.pace ** 2; dummy.rotation.x += e * 9; sz = 0.62 * (1 - ease(0.93, 1, e)); if (prey.t >= 1) { prey.i = -1; l.y = -t * l.v + 13 * 50; l.y = ((l.y % 13) + 13) % 13; l.ox = l.oy = l.oz = l.vx = l.vy = 0; U.burst.value.set(a.x, a.y, a.z, t); U.pulse.value = t; prey.done?.(); } }
       dummy.scale.setScalar(sz); dummy.updateMatrix(); loose.setMatrixAt(i, dummy.matrix); }); loose.instanceMatrix.needsUpdate = true;
     eye.position.set(look.x * 4.6 + Math.sin(t * 0.3) * 0.7, 0.5 - look.y * 2.4, 16.6 + roar * 0.5 + (Math.random() - 0.5) * roar * 0.1); eye.lookAt((Math.random() - 0.5) * roar * 0.2, -0.45 + (Math.random() - 0.5) * roar * 0.2, 0);
     last.uniforms.show.value = kind === "sprite" || kind === "crt" ? 1 : show; veil.value = show; gl.setRenderTarget(full); gl.clear(); gl.render(scene, eye); const tris = gl.info.render.triangles, calls = gl.info.render.calls;
@@ -274,10 +284,25 @@ float nearer=min(min(ZZ(vec2(d.x,0.)),ZZ(-vec2(d.x,0.))),min(ZZ(vec2(0.,d.y)),ZZ
     if (off(a.copy(head.position).addScaledVector(shoot, 0.7)) < 0.1) return { what: "head" };
     let best = 0.065, k = -1; at.forEach((p, i) => { const d = off(p); if (d < best && p.z > -1.2) { best = d; k = i; } }); return k >= 0 ? { what: "body", k: k / LINKS } : { what: "sky" }; }
   const spot = (x, y, z) => { a.set(x * 2 - 1, 1 - y * 2, 0.5).unproject(eye).sub(eye.position); return a.multiplyScalar((z - eye.position.z) / a.z).add(eye.position); };
-  const feed = (from, i, done) => { if (prey.i >= 0) return false; prey.i = i ?? Math.floor(Math.random() * LOOSE); prey.t = 0; prey.done = done; if (i != null) { loose.getMatrixAt(i, m4); prey.from.setFromMatrixPosition(m4); } else prey.from.copy(from); return true; };
+  const feed = (from, i, done, pace = 0.75) => { if (prey.i >= 0) return false; prey.pace = pace; prey.i = i ?? Math.floor(Math.random() * LOOSE); prey.t = 0; prey.done = done; if (i != null) { loose.getMatrixAt(i, m4); prey.from.setFromMatrixPosition(m4); } else prey.from.copy(from); return true; };
+  /** Carry loose tile i at x, y, or let go with -1. */
+  const hold = (i, x, y) => { held.i = i; held.x = x; held.y = y; };
+  /** How far x, y is from the mouth, as a part of the height. */
+  const fromMouth = (x, y) => { const [mx, my] = onScreen(U.mouth.value); return Math.hypot((x - mx) * eye.aspect, y - my); };
+  /** Snap at whichever loose tile is near the mouth, as seen from here. */
+  const snap = (done) => {
+    if (prey.i >= 0) return false;
+    let best = 0.13, found = -1;
+    for (let i = 0; i < LOOSE; i++) {
+      loose.getMatrixAt(i, m4);
+      const d = fromMouth(...onScreen(a.setFromMatrixPosition(m4)));
+      if (d < best) { best = d; found = i; }
+    }
+    return found >= 0 && feed(null, found, done, 0.42);
+  };
   /** Compile what this look needs without holding anything up, as far as the browser can. */
   async function warm() { const tube = kind === "sprite" || kind === "crt"; gl.setRenderTarget(full); await gl.compileAsync(scene, eye);
     const one = new T.Scene(), passes = [bright, blur, ...(kind === "real" || kind === "sprite" ? [] : [linger]), ...(tube ? [bounce, settle, relight, last, paint] : [])]; for (const m of passes) one.add(new T.Mesh(plate.geometry, m));
     gl.setRenderTarget(small[0]); await gl.compileAsync(one, flat); gl.setRenderTarget(null); one.clear(); one.add(new T.Mesh(plate.geometry, tube ? blow : last)); await gl.compileAsync(one, flat); await sky.ready(); }
-  return { warm, pick, spot, feed, poke: (k, t, wide = 9) => U.poke.value.set(k, t, wide), spark: (x, y, t) => { const p = spot(x, y, 2.2); U.burst.value.set(p.x, p.y, p.z, t); }, pulse: (t) => { U.pulse.value = t; }, close: () => { gl.dispose(); gl.forceContextLoss(); sky.close(); }, grow, dye, frame, size, look, breathe: (t) => { U.breath.value = U.pulse.value = t; }, strike: () => { bolt[0] = (Math.random() - 0.5) * 0.42; bolt[1] = Math.random() * 40; } };
+  return { warm, pick, spot, feed, snap, hold, fromMouth, poke: (k, t, wide = 9) => U.poke.value.set(k, t, wide), spark: (x, y, t) => { const p = spot(x, y, 2.2); U.burst.value.set(p.x, p.y, p.z, t); }, pulse: (t) => { U.pulse.value = t; }, close: () => { gl.dispose(); gl.forceContextLoss(); sky.close(); }, grow, dye, frame, size, look, breathe: (t) => { U.breath.value = U.pulse.value = t; }, strike: () => { bolt[0] = (Math.random() - 0.5) * 0.42; bolt[1] = Math.random() * 40; } };
 }

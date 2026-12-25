@@ -19,12 +19,13 @@ export interface DragonStyle {
   readonly seed: number;
 }
 const KEY = "chombo.dragon";
-const FIRST: DragonStyle = { look: "sprite", colors: "jade", energy: "lively", seed: 7 };
+const FIRST: DragonStyle = { look: "real", colors: "jade", energy: "lively", seed: 7 };
 export function savedDragon(): DragonStyle {
   try {
-    const { look, colors, energy, seed } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<DragonStyle>;
+    const { look, colors, energy, seed, chosen } = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<DragonStyle & { chosen: boolean }>;
     return {
-      look: LOOKS.find(([id]) => id === look)?.[0] ?? FIRST.look,
+      // Pixel art used to be saved without anyone choosing it.
+      look: LOOKS.find(([id]) => id === look && (chosen || id !== "sprite"))?.[0] ?? FIRST.look,
       colors: COLORS.find(([id]) => id === colors)?.[0] ?? FIRST.colors,
       energy: ENERGIES.find(([id]) => id === energy)?.[0] ?? FIRST.energy,
       seed: Number.isInteger(seed) ? seed! : FIRST.seed,
@@ -33,12 +34,12 @@ export function savedDragon(): DragonStyle {
     return FIRST;
   }
 }
-export const saveDragon = (style: DragonStyle) => localStorage.setItem(KEY, JSON.stringify(style));
+export const saveDragon = (style: DragonStyle) => localStorage.setItem(KEY, JSON.stringify({ ...style, chosen: true }));
 
 /** What it tells the page, for sound, touch and testing. */
 export type News =
   | ["shown"] | ["broken", reason?: string] | ["pace", frames: number, quality: number] | ["grown", seed: number]
-  | ["tile"] | ["gulp"] | ["purr"] | ["startle"] | ["rattle", tiles: number] | ["roar", force: number];
+  | ["tile"] | ["held"] | ["gulp"] | ["bite"] | ["purr"] | ["startle"] | ["rattle", tiles: number] | ["roar", force: number];
 
 export interface Dragon {
   readonly set: (wants: Partial<DragonStyle> & { readonly paused?: boolean }) => void;

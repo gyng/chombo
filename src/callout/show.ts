@@ -18,7 +18,7 @@ export function tierOf(points: number, yakuman: boolean): Tier {
 
 /** From cool to silly. The last one picks for you. */
 export const STYLES = [
-  ["neon", "Neon city"], ["inferno", "Inferno"], ["dragon", "Pixel dragon"], ["showdown", "Anime showdown"], ["bowling", "Bowling alley"],
+  ["neon", "Neon city"], ["inferno", "Inferno"], ["dragon", "Dragon"], ["showdown", "Anime showdown"], ["bowling", "Bowling alley"],
   ["fever", "Pachinko fever"], ["random", "Surprise me"],
 ] as const;
 export type StyleName = (typeof STYLES)[number][0];

@@ -123,6 +123,8 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
   const [dragon, setDragon] = useState(savedDragon);
+  /** Its options are open on the home screen. */
+  const [taming, setTaming] = useState(false);
   const changeDragon = (next: DragonStyle) => {
     saveDragon(next);
     setDragon(next);
@@ -575,6 +577,7 @@ export function App() {
   const newGames = [
     { label: "East and South", onSelect: () => { start(newGame(1)); toTable(); } },
     { label: "East only", onSelect: () => { start(newGame(0)); toTable(); } },
+    { label: "Past games", onSelect: showPast },
   ];
   const openCamera = () => {
     if (canShowCamera()) {
@@ -589,7 +592,7 @@ export function App() {
   const riichiOnly = rules === "riichi";
   const entries: HomeEntry[] = [
     rules === "american" ? { label: "Score a win", onSelect: toTable } : { label: "Score a hand", onSelect: toTable, onCamera: openCamera },
-    ...(game ? [{ label: "Back to the game", onSelect: toTable }] : riichiOnly ? [{ label: "Keep score", choices: [...newGames, { label: "Past games", onSelect: showPast }] }] : []),
+    ...(game ? [{ label: "Back to the game", onSelect: toTable }] : riichiOnly ? [{ label: "Keep score", choices: newGames }] : []),
   ];
 
   return (
@@ -599,10 +602,10 @@ export function App() {
         entries={entries}
         more={[
           ...(riichiOnly ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
+          { label: "Dragon", onSelect: () => setTaming(true) },
           { label: "Settings", onSelect: () => setSettingsOpen(true) },
-          ...(install.how ? [{ label: "Install app", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
         ]}
-        dragon={dragon} onDragon={changeDragon} voice={voice}
+        dragon={dragon} onDragon={changeDragon} voice={voice} taming={taming} onTaming={setTaming}
         covered={cameraOpen || guideOpen || won !== null || results !== null}
       />
     ) : (
@@ -617,14 +620,13 @@ export function App() {
         <Menu
           items={[
             ...(game || rules !== "riichi" ? [] : [
-              { label: "New game", items: newGames },
+              { label: "Keep score", items: newGames },
             ]),
             ...(rules === "riichi" ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
             // Taiwan's hands are longer, and American ones come from a card.
             ...(game === null && rules !== "taiwan" && rules !== "american"
               ? [{ label: "Example hands", onSelect: () => { if (!blank) clearByHand(); setExamples(true); window.scrollTo({ top: 0 }); } }] : []),
             { label: "Settings", onSelect: () => setSettingsOpen(true) },
-            ...(install.how ? [{ label: "Install app", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
           ]}
         >
           <Button>Menu</Button>
@@ -967,7 +969,8 @@ export function App() {
       {settingsOpen && (
         <Suspense>
         <SettingsSheet
-          rules={game ? null : rules} onRules={changeRules} dragon={dragon} onDragon={changeDragon}
+          rules={game ? null : rules} onRules={changeRules} onTame={() => { setSettingsOpen(false); if (!atHome) goHome(); setTaming(true); }}
+          onInstall={install.how ? () => { if (install.how === "ask") askToInstall(); else { setSettingsOpen(false); setStepsOpen(true); } } : null}
           style={style} onStyle={changeStyle} voice={voice} onVoice={changeVoice}
           onPreview={(yakuman) => { setSettingsOpen(false); preview(style, yakuman); }}
           onClose={() => setSettingsOpen(false)}

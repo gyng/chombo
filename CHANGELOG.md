@@ -33,7 +33,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 ### Win loudly
 
 - **Bigger hands get wilder effects,** in six styles from Inferno to Bowling alley, called out by an anime girl or a yakuza.
-- **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and likes to be poked.
+- **There is a dragon.** It lives on the home screen, is made of mahjong tiles, and eats any that drift past its mouth. Poke it, or drag it a tile. Choose its look, colors and mood under More → Dragon. It takes a moment to wake up, but the menu works right away.
 
 ### Take it to the table
 

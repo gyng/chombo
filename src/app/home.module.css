@@ -9,6 +9,9 @@
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
+.home[data-held] {
+  cursor: grabbing;
+}
 .title {
   position: absolute;
   inset: calc(4.5dvh + env(safe-area-inset-top)) 0 auto;
@@ -20,6 +23,67 @@
 }
 .home:is([data-look="vector"], [data-look="cockpit"]) .title {
   text-shadow: 0 0 5px var(--cyan, #22d3ff), 0 0 22px var(--cyan, #22d3ff);
+}
+/* While the dragon gets ready: a small one of plain tiles. Only moves and fades, so it runs smoothly beside the work. */
+.waking {
+  position: absolute;
+  inset: 44% 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 28px;
+  color: var(--gray-11);
+  font-size: 14px;
+  line-height: 20px;
+  pointer-events: none;
+  /* Not worth showing for a moment. */
+  animation: appear 300ms 300ms backwards;
+  transition: opacity 500ms, visibility 500ms;
+}
+.home:not([data-dragon="coming"]) .waking {
+  visibility: hidden;
+  opacity: 0;
+}
+.waking span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.waking i {
+  width: 14px;
+  height: 18px;
+  border-radius: 3px;
+  background: linear-gradient(170deg, #fffefa 30%, #e9e0c9);
+  box-shadow: 0 3px 0 #2e7d57, 0 5px 8px #000;
+  animation: slither 1200ms calc(var(--i) * 110ms - 1200ms) ease-in-out infinite alternate;
+}
+/* In steps, like a sprite. */
+.home[data-pixels="true"] .waking i {
+  border-radius: 0;
+  background: #f3ecd8;
+  box-shadow: inset 0 -4px 0 #2e7d57, 0 0 0 2px #000;
+  animation-timing-function: steps(5);
+}
+.waking i:last-child,
+.home[data-pixels="true"] .waking i:last-child {
+  width: 20px;
+  height: 24px;
+  background: var(--accent);
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes slither {
+  from { transform: translateY(-14px) rotate(-9deg); }
+  to { transform: translateY(14px) rotate(9deg); }
+}
+/* Gone once it is here, so nothing moves unseen. */
+.home:not([data-dragon="coming"]) .waking i {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .waking i {
+    animation: none;
+  }
 }
 .menu {
   position: absolute;
@@ -76,6 +140,33 @@
   justify-self: center;
   min-width: 120px;
 }
+/* The dragon's own options, low enough to watch it. */
+.taming {
+  position: absolute;
+  inset: auto 0 0;
+  width: min(100%, 460px);
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
+  background: #0d121ceb;
+  touch-action: pan-y;
+}
+.moves {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.moves button {
+  padding: 0 4px;
+  font-size: 14px;
+}
+@media (max-width: 440px) {
+  .moves {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (hover: hover) {
   .menu :is(.entry, .more):hover {
     --edge: #ffffffaa;
@@ -86,6 +177,14 @@
   .title {
     right: auto;
     left: max(24px, env(safe-area-inset-left));
+  }
+  .waking {
+    right: 46%;
+  }
+  .taming {
+    inset: 0 0 0 auto;
+    width: 46%;
+    margin: 0;
   }
   .menu {
     inset: 0 0 0 auto;

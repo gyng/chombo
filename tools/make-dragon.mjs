@@ -33,11 +33,9 @@ if (process.argv[2] === "faces") {
   save("still", await page.evaluate(async (shot) => {
     const picture = Object.assign(new Image(), { src: `data:image/png;base64,${shot}` });
     await picture.decode();
-    // One dot for each of its pixels.
-    const small = Object.assign(document.createElement("canvas"), { width: 195, height: 422 }), pen = small.getContext("2d");
-    pen.imageSmoothingEnabled = false;
-    pen.drawImage(picture, 0, 0, 195, 422);
-    return small.toDataURL("image/webp", 1);
+    const small = Object.assign(document.createElement("canvas"), { width: 390, height: 844 }), pen = small.getContext("2d");
+    pen.drawImage(picture, 0, 0, 390, 844);
+    return small.toDataURL("image/webp", 0.8);
   }, shot));
   server.httpServer.close();
 }

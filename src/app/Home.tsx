@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
 import type { Voice } from "../callout/sound";
 import { sound, unlockSound } from "../callout/sound";
-import { ACCENTS, MOVES, openDragon } from "../dragon/dragon";
+import { ACCENTS, COLORS, ENERGIES, LOOKS, MOVES, openDragon } from "../dragon/dragon";
 import type { Dragon, DragonStyle, News } from "../dragon/dragon";
 import d from "../dragon/dragon.module.css";
-import { Button, Dark, IconAction, Menu } from "../ui";
+import { Button, Dark, IconAction, Menu, Pick, Row, Title } from "../ui";
 import type { MenuEntry } from "../ui";
 import { rock, Wordmark } from "../ui/Wordmark";
 import { clack } from "./feel";
@@ -29,6 +29,9 @@ interface HomeProps {
   readonly dragon: DragonStyle;
   readonly onDragon: (style: DragonStyle) => void;
   readonly voice: Voice;
+  /** The dragon's options are open, in place of the menu, so it can be seen. */
+  readonly taming: boolean;
+  readonly onTaming: (open: boolean) => void;
   /** Something is open on top, so there is no need to draw. */
   readonly covered: boolean;
 }
@@ -47,7 +50,16 @@ function react(news: News, home: HTMLElement, voice: Voice) {
   switch (news[0]) {
     case "tile": return clack("tile", 0.6);
     case "purr": return clack("key", 0.12);
+    case "held":
+      home.dataset["held"] = "true";
+      return clack("tile", 0.6);
+    case "bite":
+      // Often, so quieter than when it is fed.
+      home.dataset["bites"] = String(Number(home.dataset["bites"] ?? 0) + 1);
+      clack("tile", 0.3);
+      return rock(title, 0.12);
     case "gulp":
+      home.dataset["fed"] = String(Number(home.dataset["fed"] ?? 0) + 1);
       clack("table", 0.7);
       rock(title, 0.25);
       return shake(0.2);
@@ -66,7 +78,7 @@ function react(news: News, home: HTMLElement, voice: Voice) {
   }
 }
 
-export const Home = ({ entries, more, dragon, onDragon, voice, covered }: HomeProps) => {
+export const Home = ({ entries, more, dragon, onDragon, voice, taming, onTaming, covered }: HomeProps) => {
   const look = useLook();
   const home = useRef<HTMLElement>(null), behind = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null);
   const live = useRef<Dragon | null>(null);
@@ -108,7 +120,8 @@ export const Home = ({ entries, more, dragon, onDragon, voice, covered }: HomePr
     const { left, top, width, height } = home.current!.getBoundingClientRect();
     return [(event.clientX - left) / width, (event.clientY - top) / height, event.timeStamp];
   };
-  const onControl = (event: PointerEvent) => (event.target as Element).closest("button, h1") !== null;
+  // Lists open outside the page, but their events still arrive here.
+  const onControl = (event: PointerEvent) => !event.currentTarget.contains(event.target as Element) || (event.target as Element).closest("button, h1, section") !== null;
 
   return (
     <Dark>
@@ -125,11 +138,15 @@ export const Home = ({ entries, more, dragon, onDragon, voice, covered }: HomePr
           live.current?.touch("point", at[0], at[1]);
           if (event.buttons > 0) live.current?.touch("drag", ...at);
         }}
-        onPointerUp={(event) => live.current?.touch("up", event.timeStamp)}
-        onPointerCancel={() => live.current?.touch("cancel")}
+        onPointerUp={(event) => { delete event.currentTarget.dataset["held"]; live.current?.touch("up", event.timeStamp); }}
+        onPointerCancel={(event) => { delete event.currentTarget.dataset["held"]; live.current?.touch("cancel"); }}
         onPointerLeave={() => live.current?.touch("cancel")}
       >
         <div ref={behind} className={d.behind} data-still={state === "broken"} data-shakes />
+        <div className={s.waking} data-waking aria-hidden="true">
+          <span>{Array.from({ length: 9 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</span>
+          Waking the dragon
+        </div>
         <div className={s.title}>
           <Wordmark
             big shape={look.title}
@@ -141,7 +158,19 @@ export const Home = ({ entries, more, dragon, onDragon, voice, covered }: HomePr
           />
         </div>
         <div ref={front} className={d.front} data-shakes />
-        <nav className={s.menu} aria-label="Home" data-shakes>
+        {taming ? (
+          <section className={s.taming} aria-label="Dragon">
+            <Title side={<Button look="primary" onClick={() => onTaming(false)}>Done</Button>}>Dragon</Title>
+            <Row label="Look"><Pick label="Look" value={dragon.look} options={LOOKS} onChange={(next) => onDragon({ ...dragon, look: next })} /></Row>
+            <Row label="Colors"><Pick label="Colors" value={dragon.colors} options={COLORS} onChange={(colors) => onDragon({ ...dragon, colors })} /></Row>
+            <Row label="Mood"><Pick label="Mood" value={dragon.energy} options={ENERGIES} onChange={(energy) => onDragon({ ...dragon, energy })} /></Row>
+            <div className={s.moves} role="group" aria-label="Tell it to">
+              {MOVES.map(([move, label]) => (
+                <Button key={move} disabled={state !== "shown"} onClick={() => { unlockSound(); live.current?.move(move); }}>{label}</Button>
+              ))}
+            </div>
+          </section>
+        ) : <nav className={s.menu} aria-label="Home" data-shakes>
           {entries.map(({ label, onSelect, onCamera, choices }, index) => {
             const button = <Button key={label} big look={index === 0 ? "primary" : "plain"} className={s.entry} onClick={onSelect}>{label}</Button>;
             if (onCamera) return (
@@ -152,15 +181,10 @@ export const Home = ({ entries, more, dragon, onDragon, voice, covered }: HomePr
             );
             return choices ? <Menu key={label} items={choices}>{button}</Menu> : button;
           })}
-          <Menu
-            items={[
-              ...(state === "shown" ? [{ label: "Dragon", items: MOVES.map(([move, label]) => ({ label, onSelect: () => { unlockSound(); live.current?.move(move); } })) }] : []),
-              ...more,
-            ]}
-          >
+          <Menu items={more}>
             <Button className={s.more}>More</Button>
           </Menu>
-        </nav>
+        </nav>}
       </main>
     </Dark>
   );

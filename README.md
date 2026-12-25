@@ -34,8 +34,8 @@ Chombo can be installed like an app: open **More → Install app**. It then open
 - **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks. Enter a win by its tiles, or just its han and fu. There is a timer, and a tally across games.
 - **Suggests a discard** when your hand isn't finished, going for the fastest way to ready.
 - **Has a reference:** every yaku with an example, a points table by han and fu, and how fu add up. It is under **More**.
-- **Celebrates:** six win styles, from Inferno to Bowling alley to a pixel dragon, called out by an anime girl or a yakuza.
-- **Has a dragon.** Poke it, stroke it, throw it around or feed it. Give it orders in **More → Dragon**, and change its look, colors and mood in Settings.
+- **Celebrates:** six win styles, from Inferno to Bowling alley to the dragon, called out by an anime girl or a yakuza.
+- **Has a dragon.** Poke it, stroke it, throw it around, or drag it a tile to eat. Change its look, colors and mood, or give it orders, in **More → Dragon**.
 - **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
 
 | Every yaku and fu explained | Keeping score |

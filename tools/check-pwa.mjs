@@ -55,16 +55,17 @@ const checks = {
   },
   async offered() {
     const page = await open(plain.url);
-    await page.getByRole("button", { name: "Menu" }).tap();
-    expect("not offered until it can be", await page.getByRole("menuitem", { name: "Install app" }).count(), 0);
-    await page.keyboard.press("Escape");
+    await menu(page, "Settings");
+    await page.getByRole("dialog", { name: "Settings" }).waitFor();
+    expect("not offered until it can be", await page.getByRole("button", { name: "Install app" }).count(), 0);
     await page.evaluate(() => dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: async () => { window.asked = true; } })));
-    await menu(page, "Install app");
+    await page.getByRole("button", { name: "Install app" }).tap();
     expect("Install app asks the browser", await page.evaluate(() => window.asked), true);
   },
   async apple() {
     const page = await open(plain.url, { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1" });
-    await menu(page, "Install app");
+    await menu(page, "Settings");
+    await page.getByRole("button", { name: "Install app" }).tap();
     await page.getByRole("dialog", { name: "Install Chombo" }).waitFor();
     expect("an iPhone gets the steps", await page.getByRole("dialog").getByRole("listitem").count(), 3);
     await page.waitForTimeout(400);
@@ -96,7 +97,7 @@ const checks = {
       navigator.wakeLock.request = async () => { window.locks++; return { release: async () => { window.locks--; } }; };
     });
     expect("the screen may sleep", await page.evaluate(() => window.locks), 0);
-    await menu(page, "New game"); await page.getByRole("menuitem", { name: "East only" }).tap();
+    await menu(page, "Keep score"); await page.getByRole("menuitem", { name: "East only" }).tap();
     await page.getByText("East 1").waitFor();
     expect("the screen stays on in a game", await page.evaluate(() => window.locks), 1);
   },

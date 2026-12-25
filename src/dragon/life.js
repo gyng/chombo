@@ -26,7 +26,7 @@ export function live({ front, back, glass }, faces, night, tell) {
   const want = { x: 0, y: 0 }, at = { x: 0, y: 0 };
   let now = 0, last = 0, born = 0, show = 0, ready = false, drawn = false;
   let roar = 0, breath = 0, flash = 0, glitch = 0, spin = 0, petting = 0, charging = 0, looping = 0, idle = 0;
-  let watched = -9e9, nextMove = 6, nextFlash = 5, nextTear = 3, finger = null;
+  let watched = -9e9, nextMove = 6, nextBite = 2.5, nextFlash = 5, nextTear = 3, finger = null;
   let quality = 0, late = 0, count = 0, since = 0, warming = 0;
 
   const fit = () => {
@@ -114,6 +114,15 @@ export function live({ front, back, glass }, faces, night, tell) {
       Object.assign(finger, { lastX: x, lastY: y, was: stamp });
       if (finger.far <= 0.05) return;
       charging = 0;
+      if (finger.on.what === "tile" && wants.energy !== "still") {
+        if (!finger.carrying) {
+          finger.carrying = true;
+          wake();
+          tell("held");
+        }
+        return dragon.hold(finger.on.i, x, y);
+      }
+      if (finger.on.what === "fed") return;
       if (dragon.pick(x, y).what === "head") {
         petting = Math.min(1.4, petting + moved * 2.2);
         if (Math.random() < 0.15) tell("purr");
@@ -128,8 +137,9 @@ export function live({ front, back, glass }, faces, night, tell) {
       const { far, on, x, y, stamp: from } = finger, held = (stamp - from) / 1000;
       finger = null;
       charging = 0;
-      if (far > 0.05) return;
-      if (held > 0.32) return bellow(Math.min(1, held / 1.5));
+      dragon.hold(-1);
+      if (far > 0.05 || on.what === "fed") return;
+      if (held > 0.32 && on.what !== "tile") return bellow(Math.min(1, held / 1.5));
       if (on.what === "head") return bellow(0.4);
       wake();
       if (on.what === "body") {
@@ -145,6 +155,7 @@ export function live({ front, back, glass }, faces, night, tell) {
       } else dragon.feed(dragon.spot(x, y, 3).clone(), null, gulp);
     },
     cancel() {
+      dragon.hold(-1);
       finger = null;
       charging = 0;
     },
@@ -170,9 +181,14 @@ export function live({ front, back, glass }, faces, night, tell) {
       nextFlash = now + between(4, 9) / (still ? 0.5 : speed);
       strike(between(0.5, 1));
     }
-    if (finger && finger.far <= 0.05 && now - finger.t > 0.18) {
+    if (finger && finger.on.what !== "tile" && finger.far <= 0.05 && now - finger.t > 0.18) {
       charging = Math.min(1, (now - finger.t) / 1.5);
       wake();
+    }
+    // It doesn't wait to be handed one.
+    if (finger?.carrying && finger.on.what === "tile" && dragon.fromMouth(finger.lastX, finger.lastY) < 0.13 && dragon.feed(null, finger.on.i, gulp, 0.3)) {
+      dragon.hold(-1);
+      finger.on = { what: "fed" };
     }
     if (petting > 0.05) idle = 0;
     const near = (key, to, rate) => { pose[key] += (to - pose[key]) * Math.min(1, dt * rate); };
@@ -199,6 +215,10 @@ export function live({ front, back, glass }, faces, night, tell) {
         MOVES[["snack", "loop", "scatter", "snack", "whirl"][Math.floor(Math.random() * 5)]](true);
         idle = 5;
       }
+    }
+    // Anything that drifts past its mouth is food, unless it is asleep or busy.
+    if (now > nextBite && !finger && !still && !wants.tame && pose.sleep < 0.3 && now > breath && !charging && !looping) {
+      if (dragon.snap(() => tell("bite"))) nextBite = now + wait * between(0.1, 0.25);
     }
     at.x += (want.x - at.x) * Math.min(1, dt * 4.5);
     at.y += (want.y - at.y) * Math.min(1, dt * 4.5);

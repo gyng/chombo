@@ -46,7 +46,7 @@ const checks = {
       await page.waitForTimeout(250);
     };
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East only" }).click();
+    await page.getByRole("menuitem", { name: "Keep score" }).click(); await page.getByRole("menuitem", { name: "East only" }).click();
     await page.getByRole("button", { name: "Draw", exact: true }).click();
     expect("tenpai buttons", await page.getByRole("button", { name: "Tenpai" }).count(), 4);
     await more("Aborted hand");
@@ -59,7 +59,7 @@ const checks = {
     const points = async () => { await page.waitForTimeout(1600); return page.locator("section[aria-label=Game] li button[aria-haspopup]").allInnerTexts(); };
     const done = async () => { await page.locator("[data-part=end]").waitFor(); await tap("Done"); };
     await tap("Menu");
-    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East only" }).click();
+    await page.getByRole("menuitem", { name: "Keep score" }).click(); await page.getByRole("menuitem", { name: "East only" }).click();
     const seat = (n) => page.locator(`[data-player="${n}"]`);
     const bar = () => page.locator("footer").evaluate((e) => [Math.round(e.getBoundingClientRect().top), Math.round(innerHeight - e.getBoundingClientRect().bottom)]);
     expect("the bar is at the bottom", (await bar())[1], 0);
@@ -105,7 +105,7 @@ const checks = {
     const points = async () => { await page.waitForTimeout(1600); return page.locator("section[aria-label=Game] li button[aria-haspopup]").allInnerTexts(); };
     const more = async (name) => { await tap("Game options"); await page.getByRole("menuitem", { name }).click(); };
     await tap("Menu");
-    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East only" }).click();
+    await page.getByRole("menuitem", { name: "Keep score" }).click(); await page.getByRole("menuitem", { name: "East only" }).click();
     expect("one dealer", await page.locator("[data-player]").filter({ hasText: "Dealer" }).count(), 1);
     // The timer.
     await page.getByRole("button", { name: /^Start the timer, 0:02/ }).click();

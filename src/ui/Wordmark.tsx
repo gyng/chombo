@@ -11,7 +11,7 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 
 /** Throw every letter about, differently each time, and let them settle. */
-function spike(title: HTMLElement, strength = 1) {
+function spike(title: HTMLElement, strength = 1, id = "spike") {
   if (still()) return;
   for (const letter of title.children) {
     const frames = Array.from({ length: STEPS }, (_, step): Keyframe => {
@@ -27,7 +27,7 @@ function spike(title: HTMLElement, strength = 1) {
       };
     });
     // The last frame is left open, so each letter returns to whatever it was doing.
-    letter.animate([...frames, {}], { duration: between(750, 1050), id: "spike" });
+    letter.animate([...frames, {}], { duration: between(750, 1050), id });
   }
 }
 
@@ -42,7 +42,7 @@ function simmer(title: HTMLElement) {
     if (!document.hidden && !still()) {
       if (performance.now() > jolt) {
         jolt = performance.now() + between(4000, 9000);
-        spike(title, 0.3);
+        spike(title, 0.3, "jolt");
       } else {
         for (let i = Math.random() < 0.3 ? 2 : 1; i > 0; i--) {
           const letter = pick(title.children) as HTMLElement, split = between(0.02, 0.05);
