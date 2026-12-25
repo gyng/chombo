@@ -30,14 +30,19 @@ import { Examples, hideExamples, wantsExamples } from "./Examples";
 import { Crop, Swap } from "./Swap";
 import type { Source } from "./Swap";
 import type { Photo } from "./Photo";
-import { newGame, PLAYERS, recordWin, seatWind } from "../game/game";
+import { newGame, PLAYERS, recordAbort, recordDraw, recordWin, seatWind } from "../game/game";
 import type { Game, Player } from "../game/game";
 import { Scoreboard } from "./Scoreboard";
+import type { Asking } from "./Scoreboard";
+import { Worth } from "./Worth";
+import type { Counted } from "./Worth";
+import { scoreCounted } from "../score/points";
 import { useGame } from "./useGame";
 import { AmericanForm, RegionalForm } from "./Regional";
 import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
 import type { Mode } from "./Result";
 import s from "./app.module.css";
+import board from "./board.module.css";
 import { keyOf, LooseTile, Picker, spokenName } from "./TileFace";
 import { dealt, pickedUp, stamped, swept, thrown, turned } from "./feel";
 import { warm } from "../scan/reader";
@@ -85,6 +90,7 @@ const startsAtHome = () => !/[?&]do=/.test(location.search) && !sessionStorage.g
 const atTable = () => (history.state as { table?: boolean } | null)?.table === true;
 
 const MODE_KEY = "chombo.mode";
+const BY_KEY = "chombo.by";
 const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animals">;
 
 const Camera = lazy(() => import("./Camera").then((module) => ({ default: module.Camera })));
@@ -122,7 +128,7 @@ export function App() {
   const windOptions = windsIn(look);
   const [chosen, setChosen] = useState(savedRuleset);
   const [entered, setDraft] = useState(() => savedDraft(chosen) ?? underRules(EMPTY, chosen));
-  const { game, canUndo, start, play, undo, end } = useGame();
+  const { game, hands, canUndo, start, play, undo, end } = useGame();
   useAwake(game !== null);
   // The scoreboard only knows riichi.
   const rules = game ? "riichi" : chosen;
@@ -134,6 +140,12 @@ export function App() {
   const [settings, setSettings] = useState<Settings>(() => (regional ? savedSettings(regional) : {}));
   const [winner, setWinner] = useState<Player | null>(null);
   const [discarder, setDiscarder] = useState<Player | null>(null);
+  /** How the hand is ending, once somebody says it has. */
+  const [ending, setEnding] = useState<"win" | "draw" | null>(null);
+  const [ready, setReady] = useState<readonly Player[]>([]);
+  /** A win can be given as han and fu instead of its tiles. */
+  const [byWorth, setByWorth] = useState(() => localStorage.getItem(BY_KEY) === "worth");
+  const [counted, setCounted] = useState<Counted | null>(null);
   const declared = game !== null && winner !== null && game.riichi[winner];
   // In a game, the scoreboard already knows all of this.
   const withGame = (own: Draft): Draft => game === null ? own : {
@@ -200,6 +212,7 @@ export function App() {
     const url = URL.createObjectURL(file);
     pictures.current.add(url);
     const table = shot?.layout === "table";
+    setByWorth(false);
     show({ url, state: "reading", table });
     const read = async () => {
       const { scan } = await loadScan();
@@ -225,7 +238,7 @@ export function App() {
         const missing = riichi.map(at).filter((player) => !game.riichi[player]);
         if (missing.length > 0) {
           const who = missing.map((player) => WINDS[seatWind(game, player)]).join(" and ");
-          seen.message = `${who} declared riichi on the table. Tap Riichi under their score to count it.`;
+          seen.message = `${who} declared riichi on the table. Tap Riichi under their points to count it.`;
         }
       }
       show({ url, state: "done", table, level: leveller(seen.found), ...seen });
@@ -263,6 +276,8 @@ export function App() {
     setTarget("hand");
     setWinner(null);
     setDiscarder(null);
+    setCounted(null);
+    setReady([]);
   };
 
   const clearByHand = () => {
@@ -283,6 +298,7 @@ export function App() {
     };
     swept(document.querySelectorAll("[data-loose] [data-tile]"));
     clear();
+    if (game) setEnding("win");
     setCleared({ undo, photos: shown });
   };
 
@@ -310,6 +326,7 @@ export function App() {
   const handOver = (next: Game) => {
     play(next);
     clear();
+    setEnding(null);
     window.scrollTo({ top: 0 });
   };
 
@@ -466,25 +483,38 @@ export function App() {
     && Object.keys(photos).length === 0;
   useEffect(() => sessionStorage.setItem(BUSY_KEY, settled && !blank ? "yes" : ""), [settled, blank]);
   const from = draft.win === "ron" && discarder !== winner ? discarder : null;
-  const asks = game === null || game.over || left > 0 ? null
-    : winner === null ? "Choose who won"
-    : draft.win === "ron" && from === null ? "Choose who discarded"
-    : null;
+  const entering = game !== null && !game.over && ending !== "draw" && (ending === "win" || !blank);
+  const unasked = winner === null || (draft.win === "ron" && from === null);
+  /** Who won is known, or tiles are already here, so there is something to enter below the scores. */
+  const below = entering && (!unasked || !blank);
+  const byCount = below && byWorth;
+  const asks = !entering || !unasked || (!blank && left > 0 && !byWorth) ? null
+    : winner === null ? "Who won?" : "Choose who threw the winning tile";
   // A hand from the middle of a game has no winning tile to ask for.
   const needsWinner = askWinner && left === 0 && wins(draft);
   const hidden = reviewing || needsWinner;
-  const canRecord = game !== null && !game.over && winner !== null && asks === null && !hidden && result?.ok === true;
+  const worth = byCount ? counted && scoreCounted(counted.han, counted.fu, toSituation(draft)) : result?.ok && left === 0 && !hidden ? result.score : null;
+  const canRecord = game !== null && winner !== null && below && !unasked && worth !== null;
+  const asking: Asking =
+    ending === "draw" ? { for: "tenpai", ready, onChange: setReady }
+    : entering ? {
+      for: "win", winner, source: winner === null ? null : draft.win === "tsumo" ? winner : from,
+      onWinner: (player) => { setWinner(player); setDiscarder(null); set({ win: "ron" }); },
+      onSource: (player) => { set({ win: player === winner ? "tsumo" : "ron" }); setDiscarder(player === winner ? null : player); },
+      onChange: () => { setWinner(null); setDiscarder(null); set({ win: "ron" }); },
+    }
+    : { for: "riichi" };
 
   const [voice, setVoice] = useState(savedVoice);
   const [style, setStyle] = useState(savedStyle);
   const [won, setWon] = useState<{ show: Show; tileUrl: string | null } | null>(null);
   /** Call from a tap, or the phone will not allow the sound. */
   const announce = () => {
-    if (!result?.ok && !outcome?.ok) return;
+    if (!worth && !outcome?.ok) return;
     unlockSound();
-    const tile = draft.concealed[winningIndex(draft)];
+    const tile = byCount ? undefined : draft.concealed[winningIndex(draft)];
     setWon({
-      show: result?.ok ? planShow(result.score, draft.win, draft.honba, draft.riichiSticks, style)
+      show: worth ? planShow(worth, draft.win, draft.honba, draft.riichiSticks, style)
         : planOutcome(rules, outcome as Extract<Outcome, { ok: true }>, draft.win === "tsumo", style),
       tileUrl: tile ? `tiles/${tileName(tile)}.svg` : null,
     });
@@ -568,7 +598,7 @@ export function App() {
         covered={cameraOpen || guideOpen || won !== null}
       />
     ) : (
-    <div className={s.page}>
+    <div className={s.page} data-playing={game !== null && (!below || byCount)}>
       <header className={s.header}>
         <span className={s.brand}>
           <button type="button" className={s.toHome} aria-label="Home" onClick={goHome}><HomeIcon /></button>
@@ -594,21 +624,29 @@ export function App() {
         </span>
       </header>
 
+      <main className={s.whole}>
       {game && (
         <Scoreboard
-          // Each hand starts afresh, even if a draw was half recorded.
-          key={`${game.roundWind} ${game.dealer} ${game.honba} ${game.over}`}
-          game={game}
+          game={game} hands={hands} big={!below} asking={asking} covered={won !== null}
           canUndo={canUndo}
           onPlay={play}
           onRiichi={() => { unlockSound(); void sound(voice, "slam"); void say(voice, "riichi"); }}
-          onHandOver={handOver}
-          onUndo={undo}
-          onEnd={() => { end(); clear(); }}
+          onAbort={() => handOver(recordAbort(game))}
+          onUndo={() => { undo(); setEnding(null); setReady([]); }}
+          onEnd={() => { end(); clear(); setEnding(null); }}
         />
       )}
 
-      <main className={s.main}>
+      {below && !unasked && (
+        <div className={board.by}><Choice
+          label="Score by" fill value={byWorth ? "worth" : "tiles"}
+          onChange={(by) => { localStorage.setItem(BY_KEY, by); setByWorth(by === "worth"); }}
+          options={[["tiles", "Tiles"], ["worth", "Han and fu"]]}
+        /></div>
+      )}
+      {byCount && <Worth counted={counted} win={draft.win} onChange={setCounted} />}
+
+      {(game === null || (below && !byWorth)) && <div className={s.main}>
         {rules !== "american" && <section aria-label="Hand" className={s.entry}>
           <div className={s.photoButtons}>
             <PhotoButton
@@ -732,6 +770,8 @@ export function App() {
                 </div>
               );
             })}
+            {game === null && (
+              <>
             <Row label="Won by">
               <Choice
                 label="Won by"
@@ -740,30 +780,6 @@ export function App() {
                 options={[["ron", "Ron"], ["tsumo", "Tsumo"]]}
               />
             </Row>
-            {game ? (
-              <>
-                <span data-players />
-                <Row label="Winner">
-                  <Choice
-                    label="Winner"
-                    value={winner === null ? "" : String(winner)}
-                    onChange={(player) => setWinner(Number(player) as Player)}
-                    options={bySeat(game, look)}
-                  />
-                </Row>
-                {draft.win === "ron" && (
-                  <Row label="Discarder">
-                    <Choice
-                      label="Discarded by"
-                      value={from === null ? "" : String(from)}
-                      onChange={(player) => setDiscarder(Number(player) as Player)}
-                      options={bySeat(game, look).filter(([player]) => player !== String(winner))}
-                    />
-                  </Row>
-                )}
-              </>
-            ) : (
-              <>
                 <Row label="Seat">
                   <Choice
                     label="Seat wind"
@@ -822,11 +838,35 @@ export function App() {
           )}
           {replayed && <ReplayView key={photos.hand?.url} {...replayed} />}
         </div>
+      </div>}
       </main>
 
-      <footer className={s.dock}>
+      {game && !below ? (
+        <footer className={s.dock}>
+          <div aria-live="polite" className={s.answer}>
+            <p>{game.over ? "Game over" : ending === "draw" ? "Who was tenpai?" : winner !== null && asks ? "Did they draw it, or who threw it?" : asks ?? "How did the hand end?"}</p>
+          </div>
+          <span className={s.actions}>
+            {game.over ? <Button look="primary" onClick={() => start(newGame(game.lastRound))}>New game</Button>
+              : ending === "draw" ? <>
+                <Button onClick={() => { setEnding(null); setReady([]); }}>Cancel</Button>
+                <Button look="primary" onClick={() => handOver(recordDraw(game, PLAYERS.filter((player) => game.riichi[player] || ready.includes(player))))}>Record draw</Button>
+              </>
+              : ending === "win" ? <>
+                {cleared && <Button onClick={cleared.undo}>Undo clear</Button>}
+                <Button onClick={() => { setEnding(null); setWinner(null); setDiscarder(null); setCounted(null); setCleared(null); }}>Cancel</Button>
+              </>
+              : <>
+                <Button onClick={() => setEnding("draw")}>Draw</Button>
+                <Button look="primary" onClick={() => setEnding("win")}>Win</Button>
+              </>}
+          </span>
+        </footer>
+      ) : <footer className={s.dock}>
         <div aria-live="polite" className={s.answer}>
-          {crowded !== null ? (
+          {byCount ? (
+            asks ? <p>{asks}</p> : <Answer result={worth && { ok: true, score: worth }} missing={counted ? "Choose the fu" : "Choose the han"} />
+          ) : crowded !== null ? (
             <p>More than four {spokenName({ kind: crowded, red: false })}</p>
           ) : needsWinner ? (
             <p>Which tile won? Tap it, then “Winning tile”.</p>
@@ -853,23 +893,23 @@ export function App() {
           )}
         </div>
         <span className={s.actions}>
-          {asks && !hidden && crowded === null && !discards && <Button look="primary" onClick={() => showUp("[data-players]")}>Choose</Button>}
-          {blank && cleared ? <Button onClick={cleared.undo}>Undo clear</Button> : <Button disabled={blank} onClick={clearByHand}>Clear</Button>}
-          {left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>Score</Button>}
+          {asks && !byCount && !hidden && crowded === null && !discards && <Button look="primary" onClick={() => showUp("[data-players]")}>Choose</Button>}
+          {byCount ? null : blank && cleared ? <Button onClick={cleared.undo}>Undo clear</Button> : <Button disabled={blank} onClick={clearByHand}>Clear</Button>}
+          {!byCount && left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>Score</Button>}
           {game === null && !hidden && (outcome?.ok || (result?.ok && left === 0)) && <Button look="primary" onClick={announce}>Show win</Button>}
           {canRecord && (
             <Button
               look="primary"
               onClick={() => {
                 announce();
-                handOver(recordWin(game, { winner, discarder: from, payment: result.score.payment }));
+                handOver(recordWin(game, { winner, discarder: from, payment: worth.payment }));
               }}
             >
               Record
             </Button>
           )}
         </span>
-      </footer>
+      </footer>}
     </div>
     )}
 
@@ -933,12 +973,6 @@ const showUp = (selector: string) => {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.querySelector(selector)?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
 };
-
-/** The players, named by the wind they are now, starting with the dealer. */
-const bySeat = (game: Game, _: Look) =>
-  [...PLAYERS]
-    .sort((a, b) => seatWind(game, a) - seatWind(game, b))
-    .map((player) => [String(player), windName(seatWind(game, player))] as const);
 
 const HINTS: Record<Target, string> = {
   hand: "The last tile you add is the winning tile.",

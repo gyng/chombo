@@ -36,6 +36,10 @@ const forEach = <T>(value: (player: Player) => T): PerPlayer<T> => [value(0), va
 
 export const seatWind = (game: Game, player: Player): Wind => ((player - game.dealer + 4) % 4) as Wind;
 
+/** 0 for first place. A tie goes to whoever sat earlier at the start. */
+export const placeOf = ({ points }: Game, player: Player): number =>
+  PLAYERS.filter((other) => points[other] > points[player] || (points[other] === points[player] && other < player)).length;
+
 export const canRiichi = (game: Game, player: Player): boolean =>
   !game.over && (game.riichi[player] || game.points[player] >= STICK);
 
@@ -104,3 +108,22 @@ export function recordDraw(game: Game, ready: readonly Player[]): Game {
 /** The hand was called off, such as for four riichi or nine different ones, nines and honors. */
 export const recordAbort = (game: Game): Game =>
   settle(game, [0, 0, 0, 0], { stays: true, honba: game.honba + 1, sticks: game.sticks });
+
+export interface PlayedHand extends Pick<Game, "roundWind" | "dealer" | "honba"> {
+  /** What the whole hand cost or earned, riichi sticks included. */
+  readonly change: PerPlayer<number>;
+}
+
+/** The hands behind a game's history, which is newest first and also has every riichi in it. */
+export function handsPlayed(history: readonly Game[]): PlayedHand[] {
+  const hands: PlayedHand[] = [];
+  let start = history.at(-1);
+  for (const now of history.toReversed()) {
+    const { roundWind, dealer, honba } = start!;
+    if (now.roundWind === roundWind && now.dealer === dealer && now.honba === honba && now.over === start!.over) continue;
+    const from = start!.points;
+    hands.push({ roundWind, dealer, honba, change: forEach((player) => now.points[player] - from[player]) });
+    start = now;
+  }
+  return hands;
+}

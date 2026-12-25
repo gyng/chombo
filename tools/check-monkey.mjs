@@ -86,6 +86,11 @@ async function audit(colorScheme) {
   await page.getByRole("button", { name: "Clear", exact: true }).tap();
   await menu("New game"); await page.getByRole("menuitem", { name: "East only" }).tap();
   await look("a scored game");
+  const press = (name) => page.getByRole("button", { name, exact: true }).first().tap();
+  await press("Riichi"); await press("Win"); await look("asking who won");
+  await press("Won"); await press("Drew it");
+  await page.getByRole("radio", { name: "Han and fu" }).tap(); await press("2");
+  await look("a win by han and fu");
 }
 const PLACES = [[390, 664], [320, 568], [844, 390], [390, 664, "Hong Kong"], [390, 664, "Singapore"], [320, 568, "Taiwan"], [390, 664, "China"], [390, 664, "American"]];
 const settled = (job) => job.catch((error) => report(false, "check", error.message.slice(0, 400)));

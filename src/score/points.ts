@@ -1,6 +1,7 @@
 import { EAST, isDragon, isTerminalOrHonor } from "./tiles";
+import { TENHOU } from "./types";
 import type {
-  FuItem, Group, Hand, Limit, Payment, Reading, Rules, Situation, Yakuman,
+  FuItem, Group, Hand, Limit, Payment, Reading, Rules, Score, Situation, Yakuman,
 } from "./types";
 import { isClosed, isPinfu } from "./yaku";
 
@@ -109,4 +110,11 @@ export function canBe(han: number, fu: number, win: Situation["win"]): boolean {
   if (fu === 25) return han >= (win === "tsumo" ? 3 : 2);
   // So many quads that there is always a second han.
   return !(fu === 110 && han === 1 && win === "tsumo");
+}
+
+/** What a hand pays when somebody has already counted it. The fu stop mattering at 5 han. */
+export function scoreCounted(han: number, fu: number | null, situation: Situation, rules: Rules = TENHOU): Omit<Score, "reading" | "fuItems"> | null {
+  if (han < 5 && fu === null) return null;
+  const { base, limit } = basePoints(han, fu ?? 0, rules);
+  return { yaku: [], yakuman: [], dora: { dora: 0, ura: 0, red: 0 }, han, fu: fu ?? 0, limit, ...payments(base, situation) };
 }

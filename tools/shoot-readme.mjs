@@ -73,7 +73,8 @@ const shots = {
     const page = await open({ colorScheme: "dark" });
     await button(page, "Menu").click();
     await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
-    await enter(page, TANYAO);
+    await page.getByRole("button", { name: "Riichi", exact: true }).nth(1).click();
+    await page.waitForTimeout(500);
     await page.waitForTimeout(300);
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `${out}/game.jpg`, ...jpeg });

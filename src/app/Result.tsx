@@ -1,4 +1,4 @@
-import type { Score, ScoreResult } from "../score/types";
+import type { Score } from "../score/types";
 import type { ReactNode } from "react";
 import type { Outcome } from "../rulesets";
 import { Muted, Title } from "../ui";
@@ -10,15 +10,20 @@ import { formatPoints, fuName, paymentLines, WAITS, YAKU } from "./words";
 
 export type Mode = "assistant" | "scholar";
 
-function headline({ yakuman, han, fu, limit }: Score): string {
+/** As much as the answer needs, whether the tiles are known or not. */
+export type Worthy = Pick<Score, "yakuman" | "han" | "fu" | "limit" | "payment" | "total">;
+
+function headline({ yakuman, han, fu, limit }: Worthy): string {
   const times = yakuman.reduce((sum, entry) => sum + entry.times, 0);
   const yaku = plainName(limitName("yakuman"));
   if (times > 0) return times === 1 ? yaku : `${times}× ${yaku}`;
+  // From 5 han nobody counts the fu.
+  if (limit && fu === 0) return plainName(limitName(limit));
   return `${limit ? `${plainName(limitName(limit))}, ` : ""}${amount(han, "han")} ${amount(fu, "fu")}`;
 }
 
 /** The answer: who pays what. */
-export const Answer = ({ result, missing }: { result: ScoreResult | null; missing: string }) => {
+export const Answer = ({ result, missing }: { result: { ok: true; score: Worthy } | { ok: false; message: string } | null; missing: string }) => {
   "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   if (result === null) return <Muted>{missing}</Muted>;

@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { handsPlayed } from "../game/game";
 import type { Game } from "../game/game";
 
 const KEY = "chombo.game";
-const MOST_UNDO = 50;
+/** Enough for every riichi and hand of a long game, so all of it can be listed. */
+const MOST_UNDO = 300;
 
 /** The game now, then earlier versions of it, newest first. */
 type History = readonly Game[];
@@ -33,6 +35,7 @@ export function useGame() {
   };
   return {
     game: history[0] ?? null,
+    hands: handsPlayed(history),
     canUndo: history.length > 1,
     start: (game: Game) => save([game]),
     play: (game: Game) => save([game, ...history].slice(0, MOST_UNDO)),

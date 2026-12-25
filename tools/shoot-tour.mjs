@@ -45,6 +45,9 @@ async function tour(colorScheme) {
     await menu(page, "New game"); await page.getByRole("menuitem", { name: "East and South" }).tap();
     await shoot(page, "08 game");
     await page.getByRole("button", { name: "Riichi", exact: true }).first().tap();
+    await page.getByRole("button", { name: "Win", exact: true }).tap();
+    await page.getByRole("button", { name: "Won", exact: true }).first().tap();
+    await page.getByRole("button", { name: "Drew it" }).tap();
     await type(page, WIN);
     await shoot(page, "09 game hand");
     await page.getByRole("region", { name: "Win" }).evaluate((e) => e.scrollIntoView());

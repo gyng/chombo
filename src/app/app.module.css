@@ -6,6 +6,11 @@
   margin: 0 auto;
   padding: 0 var(--right) 0 var(--left);
 }
+.page[data-playing="true"] {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
 .header {
   display: flex;
   align-items: center;
@@ -337,70 +342,6 @@
   gap: var(--space-2);
 }
 
-.board {
-  margin-bottom: 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-.boardHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 16px;
-  min-height: var(--control);
-}
-.boardHead p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-}
-.players {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.players li > p:first-child {
-  color: var(--mute);
-}
-.players li[data-dealer="true"] > p:first-child {
-  color: var(--fg);
-  font-weight: 500;
-}
-.players input {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  color: inherit;
-  /* Smaller text would make a phone zoom in when it is tapped. */
-  font: 400 16px/24px var(--default-font-family);
-  text-overflow: ellipsis;
-}
-.players input:focus {
-  box-shadow: 0 1px 0 var(--fg);
-}
-.points {
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 24px;
-}
-.points[data-best="true"] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.players button {
-  width: 100%;
-  margin-top: var(--space-1);
-  padding: 0;
-}
-.players + .boardHead {
-  margin-top: 12px;
-}
 .camera {
   flex: 1;
   display: flex;
@@ -893,4 +834,10 @@
   border-radius: var(--round);
   background: var(--color-panel-solid);
   box-shadow: var(--shadow-5);
+}
+/* The scores fill the screen, so the bar stays at the bottom. */
+.page[data-playing="true"] .whole {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }

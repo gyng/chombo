@@ -84,6 +84,11 @@ async function table(name, inGame) {
   if (inGame) {
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
+    // Whoever is picked here, the table knows better.
+    await page.getByRole("button", { name: "Win", exact: true }).click();
+    await page.getByRole("button", { name: "Won", exact: true }).first().click();
+    await page.getByRole("button", { name: "Drew it" }).click();
+    await page.getByRole("radio", { name: "Tiles" }).click();
   }
   await page.getByRole("button", { name: "Scan hand" }).click();
   await page.getByRole("radio", { name: "Whole table" }).click();
@@ -100,7 +105,7 @@ async function table(name, inGame) {
   expect(`${label}: hand`, await labels(page, "Hand"),
     "2 man; 3 man; 4 man; 5 man; 6 man; 7 man; 6 pin; 7 pin; 8 pin; 3 sou; 4 sou; 8 sou; 8 sou; 5 sou, winning tile");
   expect(`${label}: says`, await page.locator("p[role=status]").first().innerText(), inGame
-    ? "South declared riichi on the table. Tap Riichi under their score to count it." : "Check the hand and how it was won.");
+    ? "South declared riichi on the table. Tap Riichi under their points to count it." : "Check the hand and how it was won.");
   if (inGame) await page.locator("section[aria-label=Game]").getByRole("button", { name: "Riichi" }).nth(1).click();
   await page.getByRole("button", { name: "Score", exact: true }).click();
   // Riichi, tanyao and pinfu off a discard.
@@ -113,9 +118,11 @@ async function table(name, inGame) {
     await page.locator("[data-tier='1'][data-part=end]").waitFor();
     await page.getByRole("button", { name: "Done" }).click();
     // 3,900 from West, and the riichi stick comes back.
+    // The points only start moving now.
+    await page.waitForTimeout(1500);
     expect(`${label}: recorded`, (await page.locator("section[aria-label=Game] li").allInnerTexts()).map((t) => t.match(/\d\d,\d{3}/)[0]).join(" "),
       "25,000 28,900 21,100 25,000");
-    expect(`${label}: ready for the next hand`, await labels(page, "Hand"), "");
+    expect(`${label}: ready for the next hand`, await page.getByRole("button", { name: "Win", exact: true }).count(), 1);
     await page.context().close();
     return;
   }
@@ -159,9 +166,9 @@ async function game() {
     const page = await open(width, 700, null);
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
-    await page.getByRole("button", { name: "Game options" }).click();
-    await page.getByRole("menuitem", { name: "Draw" }).click();
     expect(`game at ${width}: fits the screen`, await overflow(page), 0);
+    await page.getByRole("button", { name: "Draw", exact: true }).click();
+    expect(`game at ${width}: a draw fits too`, await overflow(page), 0);
     await page.context().close();
   }
 }

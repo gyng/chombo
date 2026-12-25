@@ -1,0 +1,300 @@
+/* The score keeper: four seats around a display, or one row while a win is entered. */
+.board {
+  margin-bottom: 16px;
+}
+.board[data-big="true"] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.seats {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.seats ol {
+  display: contents;
+}
+.board[data-big="true"] .seats {
+  grid-template-areas: ". north ." "west centre east" ". south .";
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  align-items: center;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.board[data-big="true"] li:nth-child(1) { grid-area: south; }
+.board[data-big="true"] li:nth-child(2) { grid-area: east; }
+.board[data-big="true"] li:nth-child(3) { grid-area: north; }
+.board[data-big="true"] li:nth-child(4) { grid-area: west; }
+.board[data-big="false"] .seats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.board[data-big="false"] {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.seat {
+  position: relative;
+  min-width: 0;
+  text-align: center;
+}
+.board[data-big="true"] .seat {
+  padding: 8px 6px 6px;
+  border-radius: var(--round);
+  background: var(--fill);
+}
+.seat[data-dealer="true"] {
+  box-shadow: inset 0 2px 0 var(--fg);
+}
+.seat[data-won="true"] {
+  animation: win 900ms var(--firm);
+}
+@keyframes win {
+  30% { transform: scale(1.07); }
+}
+.wind {
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.seat[data-dealer="true"] .wind {
+  color: var(--fg);
+  font-weight: 700;
+}
+.seat input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  text-align: center;
+  /* Smaller text would make a phone zoom in when it is tapped. */
+  font: 400 16px/24px var(--default-font-family);
+  text-overflow: ellipsis;
+}
+.seat input:focus {
+  box-shadow: 0 1px 0 var(--fg);
+}
+.points {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 32px;
+}
+.board[data-big="true"] .points {
+  font-size: 22px;
+}
+.points[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.note {
+  min-height: 20px;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.note[data-strong="true"] {
+  color: var(--fg);
+  font-weight: 700;
+}
+.note > span {
+  display: inline-block;
+  animation: pop 500ms var(--bouncy) backwards;
+}
+@keyframes pop {
+  from { transform: translateY(12px) scale(0.6); opacity: 0; }
+}
+.seat > button:last-child {
+  width: 100%;
+  margin-top: 4px;
+  padding: 0;
+}
+
+/* A 1,000 point stick: white, with one red dot. */
+.stick {
+  display: block;
+  width: 56px;
+  height: 7px;
+  border-radius: 2px;
+  background: radial-gradient(circle at center, #d3202a 0 2.2px, transparent 2.7px), linear-gradient(#fffdf5, #e4dcc6);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 40%), 0 2px 3px rgb(0 0 0 / 35%);
+}
+.flying {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+}
+.note .stick {
+  margin: 6px auto 0;
+  animation: slam 420ms cubic-bezier(.3, 0, .4, 1);
+}
+@keyframes slam {
+  0% { transform: translateY(-46px) rotate(-38deg) scale(1.7); opacity: 0; }
+  45% { transform: none; opacity: 1; }
+  60% { transform: translateY(-5px) rotate(5deg); }
+  80% { transform: none; }
+  90% { transform: translateY(-1px) rotate(-1deg); }
+}
+
+.centre {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.centre strong {
+  color: var(--fg);
+  font-size: 16px;
+}
+.board[data-big="true"] .centre {
+  grid-area: centre;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 120px;
+  padding: 8px 4px;
+  border-radius: var(--round);
+  background: #15181a;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%), inset 0 0 28px rgb(0 0 0 / 80%), 0 3px 0 rgb(0 0 0 / 25%);
+  color: #a9b3b0;
+  text-align: center;
+}
+.board[data-big="true"] .centre strong {
+  color: #ffc46b;
+  font-size: 20px;
+  line-height: 28px;
+  text-shadow: 0 0 12px rgb(255 160 40 / 55%);
+}
+.board[data-big="false"] .centre {
+  order: -1;
+  grid-column: 1 / -1;
+  min-height: var(--control);
+  padding-right: 56px;
+}
+.centre strong > span {
+  display: inline-block;
+  animation: pop 500ms var(--bouncy) backwards;
+}
+.pot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pot .stick {
+  width: 28px;
+  height: 5px;
+}
+.options {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--control);
+  margin-top: 8px;
+}
+
+.hint {
+  min-height: 40px;
+  margin-top: 8px;
+  text-align: center;
+}
+
+/* A short screen: two rows with the display between them. */
+@media (max-height: 640px) {
+  .hint {
+    display: none;
+  }
+  .board[data-big="true"] .seats {
+    grid-template-areas: "west north" "centre centre" "south east";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .board[data-big="true"] .centre {
+    flex-direction: row;
+    min-height: 48px;
+  }
+  .board[data-big="true"] .options {
+    position: static;
+    grid-area: centre;
+    justify-self: end;
+    align-self: center;
+    margin-right: 4px;
+    border-radius: var(--round);
+    background: #a9b3b0;
+    z-index: 1;
+  }
+  .board[data-big="true"] .options button {
+    color: #111;
+  }
+  .board[data-big="true"] .centre {
+    justify-content: flex-start;
+    padding-left: 16px;
+  }
+}
+/* On its side: one row. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .board[data-big="true"] .seats {
+    grid-template-areas: "centre centre centre centre" "south east north west";
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: none;
+  }
+}
+.by {
+  margin-bottom: 12px;
+}
+
+/* A win by han and fu. */
+.worth {
+  flex: 1;
+}
+.values {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+.values button {
+  width: 100%;
+  height: auto;
+  min-height: 52px;
+  padding: 4px;
+}
+.values button > span {
+  display: grid;
+  line-height: 20px;
+}
+.values small {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.values[data-of="han"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.values[data-of="fu"] {
+  /* Clear of the bar at the bottom. */
+  scroll-margin-bottom: 128px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (prefers-reduced-motion: reduce) {
+  .seat[data-won="true"], .note > span, .note .stick, .centre strong > span { animation: none; }
+}

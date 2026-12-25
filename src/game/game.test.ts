@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { scoreHand } from "../score/score";
 import { parseTiles } from "../score/tiles";
 import type { Payment } from "../score/types";
-import { newGame, PLAYERS, recordAbort, recordDraw, recordWin, seatWind, toggleRiichi } from "./game";
+import { handsPlayed, newGame, placeOf, PLAYERS, recordAbort, recordDraw, recordWin, seatWind, toggleRiichi } from "./game";
 import type { Game, Player } from "./game";
 
 const ron = (discarder: number): Payment => ({ type: "ron", discarder });
@@ -103,4 +103,20 @@ test("sticks left at the end go to first place", () => {
   expect(end.points).toEqual([27000, 30000, 24000, 19000]);
   // With more games to play, they stay on the table.
   expect(recordDraw({ ...last, lastRound: 1 }, [0]).sticks).toBe(1);
+});
+
+test("lists each hand once, with its riichi sticks counted", () => {
+  const start = newGame(1), declared = toggleRiichi(start, 1);
+  const won = recordWin(declared, { winner: 0, discarder: 1, payment: ron(5800) }), drawn = recordDraw(won, []);
+  expect(handsPlayed([])).toEqual([]);
+  expect(handsPlayed([declared, start])).toEqual([]);
+  expect(handsPlayed([drawn, won, declared, start])).toEqual([
+    { roundWind: 0, dealer: 0, honba: 0, change: [6800, -6800, 0, 0] },
+    { roundWind: 0, dealer: 0, honba: 1, change: [0, 0, 0, 0] },
+  ]);
+});
+
+test("places players, with ties to the earlier seat", () => {
+  const game: Game = { ...newGame(0), points: [20000, 30000, 30000, 20000] };
+  expect(PLAYERS.map((player) => placeOf(game, player))).toEqual([2, 0, 1, 3]);
 });
