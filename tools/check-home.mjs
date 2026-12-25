@@ -28,7 +28,14 @@ const open = async ({ width = 390, height = 664, saved = {}, before, ...options 
 const home = (page) => page.getByRole("navigation", { name: "Home" });
 const entry = (page, name) => home(page).getByRole("button", { name });
 const dragon = (page) => page.locator("[data-dragon=shown]");
-const settings = (page) => page.getByRole("button", { name: "Rules and settings" }).tap();
+const more = async (page, ...names) => {
+  await entry(page, "More").tap();
+  for (const name of names) await page.getByRole("menuitem", { name, exact: true }).tap();
+};
+const settings = (page) => more(page, "Settings");
+const fancy = async (page) => { await settings(page); await page.getByRole("button", { name: "Change" }).tap(); };
+const done = (page) => page.getByRole("button", { name: "Done" }).tap();
+const buttons = (page) => home(page).getByRole("button").allInnerTexts();
 const pick = async (page, label, option) => {
   await page.getByRole("combobox", { name: label, exact: true }).tap();
   await page.getByRole("option", { name: option, exact: true }).tap();
@@ -51,19 +58,18 @@ const checks = {
   },
   async leadsSomewhere() {
     const page = await open({ before: () => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("no", "NotAllowedError"); }; } });
-    await entry(page, "Type a hand").tap();
+    await entry(page, "Score a hand").tap();
     await table(page).waitFor();
     await page.goBack();
     await home(page).waitFor();
-    await entry(page, "Yaku guide").tap();
+    await more(page, "Yaku guide");
     await page.getByRole("dialog", { name: "Yaku guide" }).waitFor();
     await page.getByRole("button", { name: "Done" }).tap();
-    await entry(page, "Scan a hand").tap();
-    await page.getByRole("dialog").waitFor();
+    await entry(page, "Scan with the camera").tap();
+    await page.getByRole("dialog", { name: "Scan hand" }).waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "detached" });
     expect("closing the camera leads back home", await home(page).count(), 1);
-    expect("Play waits", await entry(page, /^Play/).isDisabled());
     await entry(page, "Keep score").tap();
     await page.getByRole("menuitem", { name: "East only" }).tap();
     await page.getByText("East 1").waitFor();
@@ -80,16 +86,16 @@ const checks = {
     await settings(page);
     await pick(page, "Rules", "Hong Kong");
     await page.getByRole("button", { name: "Done" }).tap();
-    expect("Hong Kong has no scoreboard or guide yet", await home(page).locator("button span").allInnerTexts(), ["Scan a hand", "Type a hand", "Play"]);
+    expect("Hong Kong has no scoreboard or guide yet", await buttons(page), ["Score a hand", "", "More"]);
     await settings(page);
     await pick(page, "Rules", "American");
     await page.getByRole("button", { name: "Done" }).tap();
-    expect("American hands come from a card", await home(page).locator("button span").allInnerTexts(), ["Score a win", "Play"]);
+    expect("American hands come from a card", await buttons(page), ["Score a win", "More"]);
   },
   async looks() {
     const page = await open({ height: 844 });
     await dragon(page).waitFor();
-    await settings(page);
+    await fancy(page);
     for (const look of ["Realistic", "Vector tube", "Black glass", "CRT", "Pixel art"]) {
       await pick(page, "Dragon", look);
       await page.waitForTimeout(900);
@@ -100,7 +106,8 @@ const checks = {
     const shapes = [];
     for (const title of ["Circle", "Grid", "Triangle", "Line", "Mixed", "Square"]) { await pick(page, "Title pixels", title); shapes.push(await shape()); }
     expect("every title shape", shapes, ["20", "40", "60", "80", "1 20 40 60 80", "1"]);
-    await page.getByRole("button", { name: "Done" }).tap();
+    await done(page);
+    await done(page);
     await page.getByRole("heading", { name: "Chombo" }).tap();
     expect("pressing the title changes its shape", await shape(), "20");
     await page.reload();
@@ -115,8 +122,7 @@ const checks = {
     await page.screenshot({ path: "runs/screens/home/portrait.png" });
     const seed = () => page.evaluate(() => JSON.parse(localStorage["chombo.dragon"] ?? "{}").seed);
     for (const move of ["Breathe fire", "Catch a tile", "Scatter tiles", "Loop the loop", "Whirl", "Nap", "New dragon"]) {
-      await page.getByRole("button", { name: "Dragon" }).tap();
-      await page.getByRole("menuitem", { name: move }).tap();
+      await more(page, "Dragon", move);
       await page.waitForTimeout(500);
     }
     expect("a new dragon is kept", Number.isInteger(await seed()));
@@ -145,8 +151,8 @@ const checks = {
       return picture.naturalWidth;
     }), 195);
     await page.screenshot({ path: "runs/screens/home/without.png" });
-    await entry(page, "Type a hand").tap();
-    await table(page).waitFor();
+    await more(page, "Yaku guide");
+    await page.getByRole("dialog", { name: "Yaku guide" }).waitFor();
   },
   async fits() {
     for (const [width, height] of [[320, 568], [390, 664], [844, 390], [568, 320], [1280, 800]]) {
@@ -166,6 +172,14 @@ const checks = {
       });
       expect(`fits ${width} by ${height}`, faults, []);
       await page.screenshot({ path: `runs/screens/home/${width}.png` });
+      await more(page, "Dragon");
+      await page.getByRole("menuitem", { name: "Nap" }).waitFor();
+      await page.waitForTimeout(300);
+      // Where there is no room for them all, they scroll.
+      if (height < 350) await page.getByRole("menuitem").last().scrollIntoViewIfNeeded();
+      const cut = await page.getByRole("menuitem").evaluateAll((all) => all.filter((e, i) => { if (innerHeight < 350 && i < all.length - 1) return false; const { left, right, top, bottom } = e.getBoundingClientRect(); return left < 0 || top < 0 || right > innerWidth || bottom > innerHeight; }).map((e) => e.innerText));
+      expect(`the submenu fits ${width} by ${height}`, cut, []);
+      await page.screenshot({ path: `runs/screens/home/${width}-more.png` });
       await page.context().close();
     }
   },

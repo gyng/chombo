@@ -46,7 +46,7 @@ const checks = {
       await page.waitForTimeout(250);
     };
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: "New game, East only" }).click();
+    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East only" }).click();
     await more("Draw");
     expect("tenpai buttons", await page.getByRole("button", { name: "Tenpai" }).count(), 4);
     await more("Aborted hand");

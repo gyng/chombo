@@ -72,7 +72,7 @@ const shots = {
   async game() {
     const page = await open({ colorScheme: "dark" });
     await button(page, "Menu").click();
-    await page.getByRole("menuitem", { name: "New game, East and South" }).click();
+    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
     await enter(page, TANYAO);
     await page.waitForTimeout(300);
     await page.evaluate(() => scrollTo(0, 0));

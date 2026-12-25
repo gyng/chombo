@@ -35,23 +35,9 @@ export const Settings = ({ rules, onRules, dragon, onDragon, style, onStyle, voi
   "use no memo"; // The names depend on a setting the compiler cannot see.
   const look = useLook();
   const [feel, setFeel] = useState(savedFeel);
-  return (
-    <Sheet title="Settings" onClose={onClose}>
-      {rules && (
-        <Row label="Rules">
-          <Pick label="Rules" value={rules} options={RULESETS} onChange={onRules} />
-        </Row>
-      )}
-      <Row label="Names">
-        <Pick label="Names" value={look.names} options={NAMES} onChange={(names) => changeLook({ names })} />
-      </Row>
-      <Row label="Numbers on tiles">
-        <Switch label="Numbers on tiles" checked={look.marks} onChange={(marks) => changeLook({ marks })} />
-      </Row>
-      <div className={s.sample} role="group" aria-label="Example">
-        <span className={s.group}>{SAMPLE.map((tile, index) => <TileFace key={index} tile={tile} />)}</span>
-        <Muted><Named name={yakuName("tanyao")} /> · <Named name={doraName("dora")} /> {amount(2, "han")}</Muted>
-      </div>
+  const [fancy, setFancy] = useState(false);
+  if (fancy) return (
+    <Sheet key="fancy" title="Dragon, title and wins" onClose={() => setFancy(false)}>
       <Row label="Title pixels">
         <Pick label="Title pixels" value={look.title} options={TITLES} onChange={(title) => changeLook({ title })} />
       </Row>
@@ -70,14 +56,36 @@ export const Settings = ({ rules, onRules, dragon, onDragon, style, onStyle, voi
       <Row label="Win voice">
         <Pick label="Win voice" value={voice} options={VOICES} onChange={onVoice} />
       </Row>
-      <Row label="Tile clicks and buzzes">
-        <Switch label="Tile clicks and buzzes" checked={feel} onChange={(on) => { saveFeel(on); setFeel(on); }} />
-      </Row>
       <Row label="Preview">
         <span className={s.group}>
           <Button onClick={() => onPreview(false)}>Big win</Button>
           <Button onClick={() => onPreview(true)}>Yakuman</Button>
         </span>
+      </Row>
+    </Sheet>
+  );
+  return (
+    <Sheet key="all" title="Settings" onClose={onClose}>
+      {rules && (
+        <Row label="Rules">
+          <Pick label="Rules" value={rules} options={RULESETS} onChange={onRules} />
+        </Row>
+      )}
+      <Row label="Names">
+        <Pick label="Names" value={look.names} options={NAMES} onChange={(names) => changeLook({ names })} />
+      </Row>
+      <Row label="Numbers on tiles">
+        <Switch label="Numbers on tiles" checked={look.marks} onChange={(marks) => changeLook({ marks })} />
+      </Row>
+      <div className={s.sample} role="group" aria-label="Example">
+        <span className={s.group}>{SAMPLE.map((tile, index) => <TileFace key={index} tile={tile} />)}</span>
+        <Muted><Named name={yakuName("tanyao")} /> · <Named name={doraName("dora")} /> {amount(2, "han")}</Muted>
+      </div>
+      <Row label="Tile clicks and buzzes">
+        <Switch label="Tile clicks and buzzes" checked={feel} onChange={(on) => { saveFeel(on); setFeel(on); }} />
+      </Row>
+      <Row label="Dragon, title and wins">
+        <Button onClick={() => setFancy(true)}>Change</Button>
       </Row>
     </Sheet>
   );

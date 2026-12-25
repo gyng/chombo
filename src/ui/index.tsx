@@ -3,7 +3,7 @@ import {
   Switch as ThemeSwitch, Text, Theme,
 } from "@radix-ui/themes";
 import { Dialog } from "radix-ui";
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import s from "./ui.module.css";
 
@@ -36,10 +36,11 @@ const LOOKS = {
 
 interface ButtonProps extends Omit<ComponentProps<"button">, "color"> {
   readonly look?: keyof typeof LOOKS | undefined;
+  readonly big?: boolean;
 }
 
-export const Button = ({ look = "plain", ...props }: ButtonProps) => (
-  <ThemeButton type="button" size="3" {...LOOKS[look]} {...props} className={`${s.key} ${props.className ?? ""}`} data-look={look} />
+export const Button = ({ look = "plain", big = false, ...props }: ButtonProps) => (
+  <ThemeButton type="button" size={big ? "4" : "3"} {...LOOKS[look]} {...props} className={`${s.key} ${props.className ?? ""}`} data-look={look} />
 );
 
 /** A section's title, with an optional control beside it. */
@@ -160,6 +161,7 @@ export const Slider = ({ label, text, max, value, onChange }: SliderProps) => (
 
 const ICONS = {
   minus: "M3 7.5h9", plus: "M3 7.5h9M7.5 3v9", left: "M9 3.5 5 7.5l4 4", right: "m6 3.5 4 4-4 4",
+  camera: "M1.5 5a1 1 0 0 1 1-1h2l1-1.5h4L10.500 4h2a1 1 0 0 1 1 1v6.500a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1ZM7.500 5.700a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z",
   more: "M3 7.5h.01M7.5 7.5h.01M12 7.5h.01",
 } as const;
 
@@ -170,11 +172,11 @@ const Icon = ({ name }: { readonly name: keyof typeof ICONS }) => (
   </svg>
 );
 
-export const IconAction = ({ icon, ...props }: Omit<ComponentProps<"button">, "color"> & {
+export const IconAction = ({ icon, className = "", ...props }: Omit<ComponentProps<"button">, "color"> & {
   readonly icon: keyof typeof ICONS;
   readonly "aria-label": string;
 }) => (
-  <IconButton type="button" className={s.key} size="3" variant="soft" highContrast {...props}>
+  <IconButton type="button" className={`${s.key} ${className}`} size="3" variant="soft" highContrast {...props}>
     <Icon name={icon} />
   </IconButton>
 );
@@ -200,11 +202,13 @@ export const FullScreen = ({ title, children, onClose }: FullScreenProps) => (
   </Dialog.Root>
 );
 
-export interface MenuEntry {
+interface MenuAction {
   readonly label: string;
   readonly disabled?: boolean;
   readonly onSelect: () => void;
 }
+/** Something to do, or a menu of its own. */
+export type MenuEntry = MenuAction | { readonly label: string; readonly items: readonly MenuAction[] };
 
 interface MenuProps {
   /** The button that opens the menu. */
@@ -212,18 +216,33 @@ interface MenuProps {
   readonly items: readonly MenuEntry[];
 }
 
-export const Menu = ({ children, items }: MenuProps) => (
-  <DropdownMenu.Root modal={false}>
-    <DropdownMenu.Trigger>{children}</DropdownMenu.Trigger>
-    <DropdownMenu.Content size="2" variant="soft" highContrast className={s.menu} collisionPadding={8}>
-      {items.map((item) => (
-        <DropdownMenu.Item key={item.label} disabled={item.disabled ?? false} onSelect={item.onSelect}>
-          {item.label}
-        </DropdownMenu.Item>
-      ))}
-    </DropdownMenu.Content>
-  </DropdownMenu.Root>
+const menuItem = ({ label, disabled = false, onSelect }: MenuAction) => (
+  <DropdownMenu.Item key={label} disabled={disabled} onSelect={onSelect}>{label}</DropdownMenu.Item>
 );
+
+/** A menu inside it opens in its place: beside it, there is no room on a phone. */
+export const Menu = ({ children, items }: MenuProps) => {
+  const [inside, setInside] = useState<string | null>(null);
+  const inner = items.find((item) => item.label === inside);
+  const goTo = (label: string | null) => (event: Event) => { event.preventDefault(); setInside(label); };
+  return (
+    <DropdownMenu.Root modal={false} onOpenChange={(open) => open && setInside(null)}>
+      <DropdownMenu.Trigger>{children}</DropdownMenu.Trigger>
+      <DropdownMenu.Content size="2" variant="soft" highContrast className={s.menu} collisionPadding={8}>
+        {inner && "items" in inner ? (
+          <>
+            <DropdownMenu.Item key="back" ref={focusOn} onSelect={goTo(null)}><Icon name="left" />Back</DropdownMenu.Item>
+            {inner.items.map(menuItem)}
+          </>
+        ) : items.map((item) => "items" in item
+          ? <DropdownMenu.Item key={item.label} aria-haspopup="menu" onSelect={goTo(item.label)}>{item.label}<Icon name="right" /></DropdownMenu.Item>
+          : menuItem(item))}
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+  );
+};
+/** What had the focus has just gone. */
+const focusOn = (item: HTMLElement | null) => item?.focus();
 
 interface TogglesProps {
   readonly label: string;

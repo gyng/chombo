@@ -5,7 +5,7 @@ import { sound, unlockSound } from "../callout/sound";
 import { ACCENTS, MOVES, openDragon } from "../dragon/dragon";
 import type { Dragon, DragonStyle, News } from "../dragon/dragon";
 import d from "../dragon/dragon.module.css";
-import { Button, Dark, Menu } from "../ui";
+import { Button, Dark, IconAction, Menu } from "../ui";
 import type { MenuEntry } from "../ui";
 import { rock, Wordmark } from "../ui/Wordmark";
 import { clack } from "./feel";
@@ -14,8 +14,9 @@ import s from "./home.module.css";
 
 export interface HomeEntry {
   readonly label: string;
-  readonly hint: string;
   readonly onSelect?: () => void;
+  /** Gives it a companion, for going straight to the camera. */
+  readonly onCamera?: () => void;
   /** Ask which first. */
   readonly choices?: readonly MenuEntry[];
 }
@@ -23,7 +24,8 @@ export interface HomeEntry {
 interface HomeProps {
   /** The first one is what most people came for. */
   readonly entries: readonly HomeEntry[];
-  readonly footer: readonly MenuEntry[];
+  /** Everything else, behind one button. */
+  readonly more: readonly MenuEntry[];
   readonly dragon: DragonStyle;
   readonly onDragon: (style: DragonStyle) => void;
   readonly voice: Voice;
@@ -64,7 +66,7 @@ function react(news: News, home: HTMLElement, voice: Voice) {
   }
 }
 
-export const Home = ({ entries, footer, dragon, onDragon, voice, covered }: HomeProps) => {
+export const Home = ({ entries, more, dragon, onDragon, voice, covered }: HomeProps) => {
   const look = useLook();
   const home = useRef<HTMLElement>(null), behind = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null);
   const live = useRef<Dragon | null>(null);
@@ -139,26 +141,25 @@ export const Home = ({ entries, footer, dragon, onDragon, voice, covered }: Home
           />
         </div>
         <div ref={front} className={d.front} data-shakes />
-        {state === "shown" && (
-          <div className={s.moves}>
-            <Menu items={MOVES.map(([move, label]) => ({ label, onSelect: () => { unlockSound(); live.current?.move(move); } }))}>
-              <Button>Dragon</Button>
-            </Menu>
-          </div>
-        )}
         <nav className={s.menu} aria-label="Home" data-shakes>
-          {entries.map(({ label, hint, onSelect, choices }, index) => {
-            const button = (
-              <button key={label} type="button" className={s.entry} data-first={index === 0} disabled={!onSelect && !choices} onClick={onSelect}>
-                <span>{label}</span>
-                <small>{hint}</small>
-              </button>
+          {entries.map(({ label, onSelect, onCamera, choices }, index) => {
+            const button = <Button key={label} big look={index === 0 ? "primary" : "plain"} className={s.entry} onClick={onSelect}>{label}</Button>;
+            if (onCamera) return (
+              <span key={label} className={s.pair}>
+                {button}
+                <IconAction icon="camera" aria-label="Scan with the camera" className={s.entry} data-look="primary" onClick={onCamera} />
+              </span>
             );
             return choices ? <Menu key={label} items={choices}>{button}</Menu> : button;
           })}
-          <div className={s.footer}>
-            {footer.map(({ label, onSelect }) => <button key={label} type="button" onClick={onSelect}>{label}</button>)}
-          </div>
+          <Menu
+            items={[
+              ...(state === "shown" ? [{ label: "Dragon", items: MOVES.map(([move, label]) => ({ label, onSelect: () => { unlockSound(); live.current?.move(move); } })) }] : []),
+              ...more,
+            ]}
+          >
+            <Button className={s.more}>More</Button>
+          </Menu>
         </nav>
       </main>
     </Dark>

@@ -550,12 +550,8 @@ export function App() {
   };
   const riichiOnly = rules === "riichi";
   const entries: HomeEntry[] = [
-    rules === "american" ? { label: "Score a win", hint: "From your card", onSelect: toTable } : { label: "Scan a hand", hint: "Photograph it and see who pays what", onSelect: openCamera },
-    ...(rules === "american" ? [] : [{ label: "Type a hand", hint: riichiOnly ? "Or see what to throw" : "Tap in the tiles", onSelect: toTable }]),
-    ...(game ? [{ label: "Back to the game", hint: "Four players", onSelect: toTable }]
-      : riichiOnly ? [{ label: "Keep score", hint: "For four players", choices: newGames }] : []),
-    ...(riichiOnly ? [{ label: "Yaku guide", hint: "Every winning hand", onSelect: () => setGuideOpen(true) }] : []),
-    { label: "Play", hint: "Coming later" },
+    rules === "american" ? { label: "Score a win", onSelect: toTable } : { label: "Score a hand", onSelect: toTable, onCamera: openCamera },
+    ...(game ? [{ label: "Back to the game", onSelect: toTable }] : riichiOnly ? [{ label: "Keep score", choices: newGames }] : []),
   ];
 
   return (
@@ -563,9 +559,10 @@ export function App() {
     {atHome ? (
       <Home
         entries={entries}
-        footer={[
-          { label: "Rules and settings", onSelect: () => setSettingsOpen(true) },
-          ...(install.how ? [{ label: "Install", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
+        more={[
+          ...(riichiOnly ? [{ label: "Yaku guide", onSelect: () => setGuideOpen(true) }] : []),
+          { label: "Settings", onSelect: () => setSettingsOpen(true) },
+          ...(install.how ? [{ label: "Install app", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
         ]}
         dragon={dragon} onDragon={changeDragon} voice={voice}
         covered={cameraOpen || guideOpen || won !== null}
@@ -582,8 +579,7 @@ export function App() {
         <Menu
           items={[
             ...(game || rules !== "riichi" ? [] : [
-              { label: "New game, East and South", onSelect: () => start(newGame(1)) },
-              { label: "New game, East only", onSelect: () => start(newGame(0)) },
+              { label: "New game", items: newGames },
             ]),
             ...(rules === "riichi" ? [{ label: "Yaku guide", onSelect: () => setGuideOpen(true) }] : []),
             // Taiwan's hands are longer, and American ones come from a card.

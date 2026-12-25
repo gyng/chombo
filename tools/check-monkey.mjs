@@ -80,7 +80,7 @@ async function audit(colorScheme) {
   await look("the guide");
   await page.getByRole("button", { name: "Done" }).tap();
   await page.getByRole("button", { name: "Clear", exact: true }).tap();
-  await menu("New game, East only");
+  await menu("New game"); await page.getByRole("menuitem", { name: "East only" }).tap();
   await look("a scored game");
 }
 const PLACES = [[390, 664], [320, 568], [844, 390], [390, 664, "Hong Kong"], [390, 664, "Singapore"], [320, 568, "Taiwan"], [390, 664, "China"], [390, 664, "American"]];

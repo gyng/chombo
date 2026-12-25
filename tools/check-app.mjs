@@ -83,7 +83,7 @@ async function table(name, inGame) {
   const label = `table ${name}`;
   if (inGame) {
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: "New game, East and South" }).click();
+    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
   }
   await page.getByRole("button", { name: "Scan hand" }).click();
   await page.getByRole("radio", { name: "Whole table" }).click();
@@ -158,7 +158,7 @@ async function game() {
   for (const width of [320, 390]) {
     const page = await open(width, 700, null);
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: "New game, East and South" }).click();
+    await page.getByRole("menuitem", { name: "New game" }).click(); await page.getByRole("menuitem", { name: "East and South" }).click();
     await page.getByRole("button", { name: "Game options" }).click();
     await page.getByRole("menuitem", { name: "Draw" }).click();
     expect(`game at ${width}: fits the screen`, await overflow(page), 0);

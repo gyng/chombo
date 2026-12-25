@@ -96,7 +96,7 @@ const checks = {
       navigator.wakeLock.request = async () => { window.locks++; return { release: async () => { window.locks--; } }; };
     });
     expect("the screen may sleep", await page.evaluate(() => window.locks), 0);
-    await menu(page, "New game, East only");
+    await menu(page, "New game"); await page.getByRole("menuitem", { name: "East only" }).tap();
     await page.getByText("East 1").waitFor();
     expect("the screen stays on in a game", await page.evaluate(() => window.locks), 1);
   },

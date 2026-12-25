@@ -50,7 +50,7 @@ const checks = {
     const pictures = page.locator("article img");
     await pictures.first().waitFor();
     await page.waitForTimeout(2500);
-    expect("github: README pictures load", await pictures.evaluateAll((all) => [all.length, all.every((one) => one.complete && one.naturalWidth > 0)]), [5, true]);
+    expect("github: README pictures load", await pictures.evaluateAll((all) => [all.length, all.every((one) => one.complete && one.naturalWidth > 0)]), [6, true]);
     await page.screenshot({ path: "runs/live/github.png" });
   },
   async camera() {
