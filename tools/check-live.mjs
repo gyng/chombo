@@ -50,7 +50,10 @@ const checks = {
     const pictures = page.locator("article img");
     await pictures.first().waitFor();
     await page.waitForTimeout(2500);
-    expect("github: README pictures load", await pictures.evaluateAll((all) => [all.length, all.every((one) => one.complete && one.naturalWidth > 0)]), [6, true]);
+    // GitHub shows a GIF twice, once for its play button, so go by name.
+    const wanted = [...new Set(readFileSync("README.md", "utf8").match(/docs\/images\/[\w-]+\.\w+/g))].sort();
+    const shown = await pictures.evaluateAll((all) => all.filter((one) => one.complete && one.naturalWidth > 0).map((one) => one.src));
+    expect("github: README pictures load", wanted.filter((name) => !shown.some((src) => src.includes(name.split("/").pop()))), []);
     await page.screenshot({ path: "runs/live/github.png" });
   },
   async camera() {
