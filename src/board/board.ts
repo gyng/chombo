@@ -14,6 +14,7 @@ import type { View } from "../table/table";
 import { bounceOf, clayOf, clothOf, newPaint } from "./light";
 import type { Level } from "./light";
 import { HAND, MIDDLE, placesOf, TILE } from "./places";
+import { sparksOf } from "./sparks";
 import { dropped, knock, lying, move, pushed, thrown } from "./motion";
 import type { Body, Rest } from "./motion";
 import type { Place, Pose } from "./places";
@@ -26,6 +27,8 @@ import type { Place, Pose } from "./places";
 /** Words for the display in the middle, from whoever is looking: right, across, left. */
 export interface Words {
   readonly middle: readonly string[];
+  /** Hardly any tiles are left. */
+  readonly few: boolean;
   readonly seats: readonly { readonly wind: string; readonly points: string; readonly dealer: boolean; readonly riichi: boolean }[];
   /** Whose turn it is, or null. */
   readonly turn: number | null;
@@ -135,6 +138,9 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
   ring.visible = false;
   scene.add(ring);
 
+  const sparks = calm || !rich ? null : sparksOf(level === "high" ? 46 : 24);
+  if (sparks) scene.add(sparks.points);
+
   // The tiles.
   const paint = newPaint(), clay = clayOf(level, paint, bounce);
   const shape = new RoundedBoxGeometry(TILE.wide, TILE.tall, TILE.thick, 3, 0.09);
@@ -200,6 +206,7 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
       ring.scale.setScalar(1 + (1 - (1 - since / 0.7) ** 3) * (hardness > 0.1 ? 13 : 5));
       ring.material.opacity = (1 - since / 0.7) ** 2 * 0.9;
     }
+    if (sparks?.move(now)) busy = true;
     camera.position.set(base.x + shake, base.y + shake * 0.6, base.z);
     if (lamp.position.distanceTo(lampTo) > 0.05 || Math.abs(lamp.intensity - lampOn) > 0.3) {
       busy = true;
@@ -244,7 +251,7 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
     if (all.size) frame(performance.now());
   }
 
-  function write({ middle, seats, turn }: Words) {
+  function write({ middle, few, seats, turn }: Words) {
     const size = picture.width, half = size / 2, family = getComputedStyle(canvas).fontFamily;
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.fillStyle = "#07130f";
@@ -273,7 +280,7 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
     pen.setTransform(1, 0, 0, 1, half, half);
     middle.forEach((text, i) => {
       pen.font = `${i === 0 ? "700 92" : "500 56"}px ${family}`;
-      pen.fillStyle = i === 0 ? "#fff" : "#a9cbbb";
+      pen.fillStyle = i === 0 ? "#fff" : i === 1 && few ? "#ffb23f" : "#a9cbbb";
       pen.fillText(text, 0, (i - (middle.length - 1) / 2) * 74 - 8, half * 1.02);
     });
     screen.needsUpdate = true;
@@ -340,6 +347,7 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
       struck = performance.now();
       hardness = hard ? 0.3 : 0.08;
       strikeAt = new Vector3(0, 0, HAND - 3).applyQuaternion(turnOf(seat));
+      if (hard) sparks?.burst(strikeAt, struck);
       wake();
     },
     resize,
@@ -348,6 +356,7 @@ export function openBoard(canvas: HTMLCanvasElement, { calm, style, level, settl
       cancelAnimationFrame(asked);
       canvas.removeEventListener("webglcontextlost", broken);
       scene.traverse((thing) => { if (thing instanceof Mesh) { thing.geometry.dispose(); for (const material of [thing.material].flat()) material.dispose(); } });
+      sparks?.close();
       tiles.dispose();
       key.shadow.dispose();
       paint.atlas.value?.dispose();

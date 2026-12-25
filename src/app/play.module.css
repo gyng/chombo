@@ -54,6 +54,18 @@
 }
 .dora > span {
   width: 24px;
+  animation: turned 700ms var(--firm);
+}
+@keyframes turned {
+  0% {
+    rotate: y 180deg;
+    scale: 1.3;
+  }
+  45% {
+    rotate: none;
+    scale: 1.3;
+    filter: drop-shadow(0 0 9px #ffd27a);
+  }
 }
 .begin {
   display: grid;
@@ -88,6 +100,9 @@
 .middle b {
   color: #fff;
   font-size: max(11px, 3.7cqw);
+}
+.middle span[data-few="true"] {
+  color: #ffb23f;
 }
 .seat {
   position: absolute;
@@ -134,6 +149,7 @@
   height: 4px;
   border-radius: 2px;
   background: radial-gradient(circle, #d3202b 2px, #fff 2.5px);
+  animation: thrown 260ms var(--firm);
 }
 .pond {
   position: absolute;
@@ -236,6 +252,68 @@
   top: 50%;
   left: 22%;
 }
+/* On the flat table, a ring runs out from it. In 3D the table does that itself. */
+.said::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #ffd27a;
+  border-radius: inherit;
+  opacity: 0;
+  animation: rings 600ms ease-out;
+}
+.play[data-deep="on"] .said::before {
+  display: none;
+}
+.said[data-hard="true"] {
+  color: #fff;
+  font-size: 26px;
+  background: #d3202b;
+  box-shadow: 0 3px 0 #7c0d14, 0 0 22px rgb(255 120 60 / 0.6);
+}
+@keyframes rings {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+/* Which hand this is and who deals, for a moment at the start of it. */
+.round {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  min-width: 46%;
+  padding: 10px 20px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 26px;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: rgb(3 20 15 / 0.88);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: round 1500ms var(--firm) both;
+}
+.round small {
+  color: #ffd27a;
+  font-size: 14px;
+  font-weight: 500;
+}
+@keyframes round {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  78% {
+    opacity: 1;
+  }
+}
 @keyframes said {
   0% {
     opacity: 0;
@@ -274,6 +352,54 @@
   font-size: var(--font-size-2);
   line-height: 18px;
 }
+.bar p[data-warn="true"] {
+  color: #ffb23f;
+}
+/* Three ways to call and a way out need the whole row, or the hand would be pushed off the screen. */
+.bar:has(.answers > :nth-child(4)) p {
+  position: absolute;
+  opacity: 0;
+}
+.answers:has(> :nth-child(4)) {
+  flex: 1;
+  gap: 4px;
+}
+.answers:has(> :nth-child(4)) > button {
+  padding: 0 8px;
+}
+.answers:has(> :nth-child(5)) {
+  flex-wrap: nowrap;
+}
+.answers:has(> :nth-child(5)) > button {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  height: 50px;
+  padding: 0 2px;
+  font-size: var(--font-size-2);
+  line-height: 1.1;
+}
+.answers:has(> :nth-child(5)) .using {
+  margin: 0;
+}
+.answers > button {
+  animation: offered 220ms var(--firm);
+}
+.answers > button[data-win="true"] {
+  animation: offered 220ms var(--firm), winning 900ms 220ms ease-in-out infinite alternate;
+}
+@keyframes offered {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@keyframes winning {
+  to {
+    box-shadow: 0 0 0 3px #ffd27a, 0 0 20px #ffb23f;
+  }
+}
 .answers {
   display: flex;
   flex-wrap: wrap;
@@ -301,6 +427,15 @@
 .hand > button[data-lifted="true"] {
   translate: 0 -10px;
 }
+.hand > button[data-drew="true"] {
+  animation: drawn 200ms var(--firm);
+}
+@keyframes drawn {
+  from {
+    opacity: 0;
+    translate: 0 -18px;
+  }
+}
 .hand > button[data-drew="true"] [data-tile] {
   outline: 2px solid #ffd27a;
   outline-offset: 2px;
@@ -327,6 +462,29 @@
   gap: 0 var(--space-4);
   margin: 0;
   font-size: var(--font-size-3);
+}
+.result h2:has(strong) {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.result h2:has(strong) span {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.result h2 strong[data-first="true"],
+.result li[data-first="true"] b {
+  color: #ffd27a;
+}
+.result li[data-first="true"] {
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent, rgb(255 210 122 / 0.28), transparent) 0 0 / 200% 100%;
+  animation: shine 1400ms ease-out;
+}
+@keyframes shine {
+  from {
+    background-position: 200% 0;
+  }
 }
 .result ol {
   margin: 0;
@@ -386,7 +544,17 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pond li,
-  .said {
+  .who i,
+  .dora > span,
+  .said,
+  .said::before,
+  .answers > button,
+  .hand > button[data-drew="true"],
+  .result li[data-first="true"] {
     animation: none;
+  }
+  .answers > button[data-win="true"] {
+    animation: none;
+    box-shadow: 0 0 0 3px #ffd27a;
   }
 }

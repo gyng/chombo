@@ -59,6 +59,33 @@ export function clack(hit: Hit, force: number, delay = 0) {
   if (delay === 0) buzz(8);
 }
 
+/** A note on a wooden bar, the pitch it is made at, in Hz. */
+const BAR = 880;
+let bar: AudioBuffer | null = null;
+/** A few soft wooden notes, for something worth looking up for. Pitches in Hz, one after another. */
+export function chime(notes: readonly number[], force: number) {
+  if (!on() || !navigator.userActivation?.hasBeenActive) return;
+  const context = unlockSound(), rate = context.sampleRate;
+  if (!bar) {
+    bar = context.createBuffer(1, Math.round(rate * 0.5), rate);
+    const samples = bar.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate;
+      let value = 0;
+      for (const [times, loud, decay] of [[1, 0.8, 11], [3.93, 0.22, 34], [9.2, 0.08, 90]] as const) value += loud * Math.exp(-t * decay) * Math.sin(2 * Math.PI * BAR * times * t);
+      samples[i] = value * Math.min(1, t * 700) * 0.5;
+    }
+  }
+  notes.forEach((note, i) => {
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = bar;
+    source.playbackRate.value = note / BAR;
+    gain.gain.value = force;
+    source.connect(gain).connect(speakers());
+    source.start(context.currentTime + i * 0.085);
+  });
+}
+
 // ---- Movement
 
 const STEP = 1 / 60;

@@ -4,23 +4,24 @@ import type { Words } from "../board/board";
 import type { Show, StyleName } from "../callout/show";
 import { planShow } from "../callout/show";
 import type { Moment } from "../callout/moment";
-import { PLAYERS, placeOf, seatWind } from "../game/game";
+import { PLAYERS, seatWind } from "../game/game";
 import type { Player } from "../game/game";
 import { t } from "../i18n/i18n";
-import { clack, dealt } from "../look/feel";
-import { amount, useLook, windName } from "../look/names";
-import { signed } from "../look/words";
+import { chime, clack, dealt } from "../look/feel";
+import { useLook, windName } from "../look/names";
 import { keyOf, LooseTile, spokenName, TileFace } from "../look/TileFace";
 import { rankDiscards } from "../score/discard";
 import type { Tile } from "../score/tiles";
 import type { Hand } from "../score/types";
 import { Mute } from "../sound/Mute";
-import { say, sound, unlockSound } from "../sound/sound";
+import { hush, prepare, say, sound, unlockSound } from "../sound/sound";
 import type { Voice } from "../sound/sound";
 import type { Act } from "../table/table";
 import { Button, Dark, IconAction, Menu, Muted } from "../ui";
 import { Opening } from "./Opening";
-import { PLACES } from "./players";
+import { cuesOf, FEW } from "./cues";
+import type { Call } from "./cues";
+import { HandResult } from "./HandResult";
 import { changeGraphics, GRAPHICS, stepDown, useGraphics } from "./graphics";
 import { shownOf } from "./useEndings";
 import { usePlay } from "./usePlay";
@@ -45,10 +46,10 @@ const RIVALS = [t("Duck"), t("Cow"), t("Wolf")];
 const placeFrom = (me: Player, player: Player) => (player - me + 4) % 4;
 const nameOf = (me: Player, player: Player) => [t("You"), ...RIVALS][placeFrom(me, player)]!;
 
-const calledAs = (did: Act): string | null =>
-  did.do === "chi" ? t("Chi") : did.do === "pon" ? t("Pon")
-  : did.do === "openKan" || did.do === "closedKan" || did.do === "addedKan" ? t("Kan")
-  : did.do === "discard" && did.riichi ? t("Riichi") : null;
+const CALLED: Record<Call, string> = { chi: t("Chi"), pon: t("Pon"), kan: t("Kan"), riichi: t("Riichi") };
+/** Rising for something good, falling for something bad. */
+const NOTES = { win: [659, 880, 1109, 1319], call: [880, 1175], turn: [659], furiten: [392, 311], few: [587, 440] } as const;
+const LOUD = { win: 0.5, call: 0.38, turn: 0.2, furiten: 0.3, few: 0.3 } as const;
 
 export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }: PlayProps) => {
   const { tiles: tileStyle } = useLook();
@@ -68,19 +69,24 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
   }, [said]);
 
   const watch: Watcher = (before, after, by, did) => {
-    // On the table in 3D, tiles click when they land.
-    if (did.do === "discard" && deep !== "on") clack("tile", 0.5);
-    // An offer is only taken once everybody has answered, so go by what is on the table.
-    const melds = PLAYERS.find((player) => after.players[player].melds.length > before.players[player].melds.length);
-    const text = did.do === "discard" ? calledAs(did) : melds === undefined ? (did.do === "addedKan" ? t("Kan") : null)
-      : calledAs({ do: after.players[melds].melds.at(-1)!.type, using: [] } as unknown as Act) ?? t("Kan");
-    if (text) {
-      setSaid({ by: did.do === "discard" ? by : melds ?? by, text, hard: did.do === "discard", key: Date.now() });
-      if (did.do === "discard") { void sound(voice, "slam"); void say(voice, "riichi"); } else clack("tile", 1);
+    const { call, dora, drew, ask } = cuesOf(before, after, by, did), flat = deep !== "on";
+    // On the table in 3D, tiles click when they land. This player's own hand is never on it.
+    if (did.do === "discard" && flat) clack("tile", 0.5);
+    if (drew === "me") clack("tile", 0.3, 0.05); else if (drew === "other" && flat) clack("tile", 0.12, 0.05);
+    if (ask) chime(NOTES[ask], LOUD[ask]);
+    if (dora) { clack("tile", 0.7, 0.1); void sound(voice, "sparkle", 0.35); }
+    if (call) {
+      const hard = call.what === "kan" || call.what === "riichi";
+      setSaid({ by: call.by, text: CALLED[call.what], hard, key: Date.now() });
+      void say(voice, call.what);
+      if (hard) void sound(voice, "slam", call.what === "riichi" ? 0.55 : 0.35);
+      clack(hard && flat ? "table" : "tile", 1);
     }
     if (by === after.me || after.turn !== before.turn) { setLifted(null); setDeclaring(false); }
     if (!after.ending || before.ending) return;
     const { ending, shown } = after.ending, { game, me } = after;
+    // The win screen does the talking from here.
+    hush();
     if (ending.how === "win") {
       const shows = ending.wins.map(({ score }, i) => planShow(score, ending.from === null ? "tsumo" : "ron", i === 0 ? before.game.honba : 0, i === 0 ? before.game.sticks : 0, style));
       if (ending.wins.length === 1) return celebrate(shows[0]!, ending.wins[0]!.hand);
@@ -101,7 +107,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
     const timer = setTimeout(() => setPatient(false), 9000);
     return () => clearTimeout(timer);
   }, [started]);
-  const deals = (start: () => void) => { unlockSound(); dealt(); setLifted(null); setDeclaring(false); start(); };
+  const deals = (start: () => void) => { unlockSound(); prepare(voice, ["chi", "pon", "kan", "riichi"], ["slam", "sparkle"]); dealt(); setLifted(null); setDeclaring(false); start(); };
 
   const lengths = [
     { label: t("East only"), onSelect: () => deals(() => begin(0)) },
@@ -169,8 +175,8 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
     ...(game.honba > 0 ? [t("{honba} honba", { honba: game.honba })] : []),
     ...(game.sticks > 0 ? [t("{count} sticks", { count: game.sticks, one: "{count} stick" })] : []),
   ];
-  const words: Words = {
-    middle, turn: turn === null ? null : placeFrom(me, turn),
+  const few = view.left <= FEW, words: Words = {
+    middle, few, turn: turn === null ? null : placeFrom(me, turn),
     seats: PLAYERS.toSorted((a, b) => placeFrom(me, a) - placeFrom(me, b)).map((player) => ({
       wind: windName(seatWind(game, player)), points: game.points[player].toLocaleString("en"), dealer: game.dealer === player, riichi: players[player].riichi,
     })),
@@ -191,7 +197,7 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
       <div className={s.board} data-board>
         <div className={s.middle}>
           <b>{middle[0]}</b>
-          {middle.slice(1).map((text) => <span key={text}>{text}</span>)}
+          {middle.slice(1).map((text, i) => <span key={i} data-few={i === 0 && few}>{text}</span>)}
         </div>
         {PLAYERS.filter((player) => player !== me).map((player) => (
           <small key={player} className={s.name} data-place={placeFrom(me, player)} data-name aria-hidden="true">{nameOf(me, player)}</small>
@@ -229,36 +235,28 @@ export const Play = ({ style, voice, covered, celebrate, show, tileArt, onHome }
             </section>
           );
         })}
-        {said && <strong key={said.key} className={s.said} data-place={placeFrom(me, said.by)}>{said.text}</strong>}
+        {said && <strong key={said.key} className={s.said} data-hard={said.hard} data-place={placeFrom(me, said.by)}>{said.text}</strong>}
+        {!ending && !loading && (
+          <strong key={`${game.roundWind} ${game.dealer} ${game.honba}`} className={s.round} aria-hidden="true">
+            {middle[0]}<small>{game.dealer === me ? t("You deal") : t("{who} deals", { who: nameOf(me, game.dealer) })}</small>
+          </strong>
+        )}
       </div>
 
       {ending && !covered ? (
-        <section className={s.result} aria-label={t("Points")}>
-          <h2>{ending.ending.how === "win"
-            ? ending.ending.wins.map(({ winner, score }) => <span key={winner}>{nameOf(me, winner)} · {score.yakuman.length > 0 ? t("Yakuman") : `${amount(score.han, "han")} ${amount(score.fu, "fu")}`}</span>)
-            : ending.ending.how === "draw" ? t("Exhaustive draw") : t("Aborted hand")}</h2>
-          <ol>
-            {PLAYERS.toSorted((a, b) => placeOf(game, a) - placeOf(game, b)).map((player) => (
-              <li key={player} data-me={player === me}>
-                <small>{PLACES[placeOf(game, player)]}</small>
-                <span>{nameOf(me, player)}</span>
-                <em data-up={(game.change?.[player] ?? 0) > 0}>{signed(game.change?.[player] ?? 0)}</em>
-                <b>{game.points[player].toLocaleString("en")}</b>
-              </li>
-            ))}
-          </ol>
+        <HandResult game={game} ending={ending.ending} me={me} nameOf={(player) => nameOf(me, player)} voice={voice}>
           {game.over
             ? <Menu items={lengths}><Button big look="primary">{t("Play again")}</Button></Menu>
             : <Button big look="primary" onClick={() => deals(next)}>{t("Next hand")}</Button>}
-        </section>
+        </HandResult>
       ) : (
         <section className={s.mine} aria-label={t("Your hand")}>
           <div className={s.bar}>
-            <p role="status">{best && !lifted && !declaring ? t("Hint: throw {tile}", { tile: spokenName(best.tile) }) : status}</p>
+            <p role="status" data-warn={view.furiten}>{best && !lifted && !declaring ? t("Hint: throw {tile}", { tile: spokenName(best.tile) }) : status}</p>
             <div className={s.answers}>
               {canDeclare && <Button look={declaring ? "plain" : "primary"} onClick={() => { setLifted(null); setDeclaring(!declaring); }}>{declaring ? t("Cancel") : t("Riichi")}</Button>}
               {others.map((one, i) => (
-                <Button key={i} look={one.do === "pass" || one.do === "nineOrphans" ? "plain" : "primary"} onClick={() => answer(one)}>
+                <Button key={i} data-win={one.do === "ron" || one.do === "tsumo"} look={one.do === "pass" || one.do === "nineOrphans" ? "plain" : "primary"} onClick={() => answer(one)}>
                   {labelOf(one)}
                   {"using" in one && others.filter((other) => other.do === one.do).length > 1 && (
                     <span className={s.using} aria-label={one.using.map(spokenName).join(", ")}>{one.using.map((tile, at) => <span key={at}><TileFace tile={tile} /></span>)}</span>

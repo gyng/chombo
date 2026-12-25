@@ -16,18 +16,48 @@ const expect = (name, got, want) => {
 
 /** How long a game lasts is down to luck, so not every one has to. */
 let ended = 0;
-async function game(width, height, deep) {
+async function game(width, height, deep, muted) {
   const at = `${width}x${height}${deep ? " in 3D" : ""}`;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: "block", reducedMotion: "reduce", locale: "en-US" });
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript((deep) => {
-    localStorage.setItem("chombo.muted", "on");
+  await page.addInitScript(([deep, muted]) => {
+    localStorage.setItem("chombo.muted", muted ? "yes" : "no");
+    localStorage.setItem("chombo.voice", "anime");
+    // Everything that is played, by its file or as a click or a chime, and how loud it gets at the speakers.
+    window.heard = []; window.loudest = 0; window.called = []; window.offered = [];
+    const named = new WeakMap(), { fetch: get } = window;
+    window.fetch = async (...asked) => {
+      const answer = await get(...asked), name = /sounds\/(.+)\.mp3/.exec(String(asked[0]))?.[1];
+      if (name) { const read = answer.arrayBuffer.bind(answer); answer.arrayBuffer = async () => { const bytes = await read(); named.set(bytes, name); return bytes; }; }
+      return answer;
+    };
+    const { decodeAudioData } = BaseAudioContext.prototype, { start } = AudioBufferSourceNode.prototype, { connect } = AudioNode.prototype;
+    BaseAudioContext.prototype.decodeAudioData = async function (bytes) { const name = named.get(bytes), sound = await decodeAudioData.call(this, bytes); named.set(sound, name); return sound; };
+    AudioBufferSourceNode.prototype.start = function (...when) {
+      window.heard.push([performance.now(), named.get(this.buffer) ?? (this.buffer.duration > 0.3 ? "chime" : "click")]);
+      return start.apply(this, when);
+    };
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode) {
+        const ear = this.context.createAnalyser(), samples = new Float32Array(2048);
+        connect.call(this, ear);
+        setInterval(() => { ear.getFloatTimeDomainData(samples); for (const one of samples) window.loudest = Math.max(window.loudest, Math.abs(one)); }, 40);
+      }
+      return connect.call(this, to, ...rest);
+    };
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes) for (const node of addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (node.matches("[data-board] > strong[data-place]")) window.called.push([performance.now(), node.textContent.toLowerCase()]);
+        for (const one of [node, ...node.querySelectorAll("button")]) if (one.matches("[data-win=true]")) window.offered.push(performance.now());
+      }
+    }).observe(document, { childList: true, subtree: true });
     if (!localStorage.getItem("chombo.graphics")) localStorage.setItem("chombo.graphics", JSON.stringify({ chosen: deep || "flat" }));
     const real = window.setTimeout;
     window.setTimeout = (run, wait, ...rest) => real(run, wait >= 100 && wait <= 700 ? wait / 12 : wait, ...rest);
-  }, deep);
+  }, [deep, muted]);
   const shoot = (name) => page.screenshot({ path: `runs/screens/play/${width}x${height}-${name}.png` });
   await page.goto("http://localhost:4482/");
   await page.getByRole("button", { name: "Play mahjong" }).tap();
@@ -56,6 +86,17 @@ async function game(width, height, deep) {
     return [...new Set(out)];
   });
 
+  /** Everything heard since the page was last loaded. */
+  const listen = () => page.evaluate(() => {
+    const within = (from, to, ...names) => window.heard.some(([at, name]) => at >= from && at <= to && names.includes(name));
+    const wins = window.heard.filter(([, name]) => /\/(ron|tsumo)$/.test(name)).map(([at]) => at);
+    return {
+      kinds: [...new Set(window.heard.map(([, name]) => name))], loudest: window.loudest,
+      silent: window.called.filter(([at, what]) => !within(at - 200, at + 2000, `anime/${what}`)).map(([, what]) => what),
+      quiet: window.offered.filter((at) => !within(at - 400, at + 400, "chime")).length,
+      twice: wins.filter((at, i) => i > 0 && at - wins[i - 1] < 900).length, calls: window.called.length, wins: wins.length,
+    };
+  });
   const wrong = new Set(), sums = new Set(), seen = {};
   let hands = 0, reloaded = false;
   const until = Date.now() + 55000;
@@ -125,6 +166,9 @@ async function game(width, height, deep) {
   ended += await page.getByRole("button", { name: "Play again" }).count();
   expect(`${at}: ${hands} hands, and no points lost`, [hands > 1, [...sums]], [true, [100000]]);
   expect(`${at}: nothing sticks out or overlaps (${Object.keys(seen).join(", ")})`, [...wrong], []);
+  const { kinds, loudest, silent, quiet, twice, calls, wins } = await listen();
+  expect(`${at}: ${calls} calls and ${wins} wins are said once, and every chance to win chimes`, [silent, quiet, twice, calls > 0, kinds.includes("chime"), kinds.includes("click")], [[], 0, 0, true, true, true]);
+  expect(`${at}: ${muted ? "silent when muted" : "it can be heard"} (${kinds.join(", ")})`, muted ? loudest < 0.001 : loudest > 0.02, true);
   if (deep) {
     expect(`${at}: it keeps up`, await page.locator("main[data-deep=on]").count(), 1);
     await page.locator("main > canvas:not([hidden])").evaluate((canvas) => canvas.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext());
@@ -137,7 +181,7 @@ async function game(width, height, deep) {
   expect(`${at}: no errors`, errors, []);
   await context.close();
 }
-await Promise.all([game(393, 659, "high"), game(375, 553, ""), game(844, 390, ""), game(734, 340, "medium")].map((one) => one.catch((error) => expect("finished", error.message.slice(0, 300), "without errors"))));
+await Promise.all([game(393, 659, "high", false), game(375, 553, "", false), game(844, 390, "", true), game(734, 340, "medium", true)].map((one) => one.catch((error) => expect("finished", error.message.slice(0, 300), "without errors"))));
 expect("a game was played to the end", ended > 0, true);
 await browser.close();
 server.httpServer.close();

@@ -1,5 +1,5 @@
 import { t } from "../i18n/i18n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canRiichi, correct, PLAYERS, placeOf, seatWind, toggleRiichi } from "../game/game";
 import type { Game, Player, PlayedHand } from "../game/game";
 import { Button, Choice, Grid, IconAction, Menu, Muted, Row, Sheet, Stepper } from "../ui";
@@ -8,10 +8,11 @@ import { clack } from "../look/feel";
 import { useLook, windName } from "../look/names";
 import { PLACES, rename, useNames } from "./players";
 import { Points } from "./Points";
-import { LANDS, slide, still } from "./sticks";
+import { Count } from "./Count";
+import { slide } from "./sticks";
 import { TileFace } from "../look/TileFace";
 import { Clock, TimerSheet } from "./Timer";
-import { formatPoints, signed } from "../look/words";
+import { signed } from "../look/words";
 
 /** What the seats are for right now. */
 export type Asking =
@@ -112,26 +113,6 @@ const FixHand = ({ game, names, onPlay, onClose }: FixProps) => {
       </Row>
     </Sheet>
   );
-};
-
-/** Counts from the old number to the new one, as the sticks arrive. */
-const Count = ({ value }: { readonly value: number }) => {
-  const place = useRef<HTMLSpanElement>(null), before = useRef(value);
-  useLayoutEffect(() => {
-    const from = before.current, shown = place.current!;
-    before.current = value;
-    if (from === value || still()) return;
-    const start = performance.now() + (Math.abs(value - from) > 1000 ? LANDS * 0.7 : 0);
-    let frame = 0;
-    const tick = (now: number) => {
-      const done = Math.min(1, Math.max(0, (now - start) / 700));
-      shown.textContent = formatPoints(Math.round((from + (value - from) * (1 - (1 - done) ** 3)) / 100) * 100);
-      if (done < 1) frame = requestAnimationFrame(tick);
-    };
-    tick(performance.now());
-    return () => { cancelAnimationFrame(frame); shown.textContent = formatPoints(value); };
-  }, [value]);
-  return <span ref={place}>{formatPoints(value)}</span>;
 };
 
 export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo, onPlay, onRiichi, onAbort, onUndo, onEnd, onSave, onPast }: ScoreboardProps) => {
