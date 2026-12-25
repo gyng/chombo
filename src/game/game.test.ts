@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { scoreHand } from "../score/score";
 import { parseTiles } from "../score/tiles";
 import type { Payment } from "../score/types";
-import { handsPlayed, newGame, placeOf, PLAYERS, recordAbort, recordDraw, recordWin, seatWind, toggleRiichi } from "./game";
+import { correct, handsPlayed, newGame, placeOf, PLAYERS, recordAbort, recordDraw, recordWin, seatWind, toggleRiichi } from "./game";
 import type { Game, Player } from "./game";
 
 const ron = (discarder: number): Payment => ({ type: "ron", discarder });
@@ -119,4 +119,17 @@ test("lists each hand once, with its riichi sticks counted", () => {
 test("places players, with ties to the earlier seat", () => {
   const game: Game = { ...newGame(0), points: [20000, 30000, 30000, 20000] };
   expect(PLAYERS.map((player) => placeOf(game, player))).toEqual([2, 0, 1, 3]);
+});
+
+test("points, honba and the deal can be put right, without looking like a hand", () => {
+  const riichi = toggleRiichi(newGame(1), 0);
+  const fixed = correct(riichi, { points: [24000, 26000, 24000, 25000], honba: 3 });
+  expect(fixed).toMatchObject({ honba: 3, sticks: 1, riichi: [true, false, false, false], change: null });
+  const won = recordWin(fixed, { winner: 1, discarder: 2, payment: ron(1900) });
+  const moved = correct(won, { roundWind: 1, dealer: 3 });
+  const hands = handsPlayed([moved, won, fixed, riichi, newGame(1)]);
+  expect(hands.map(({ corrected, honba, change }) => [corrected ?? false, honba, change])).toEqual([
+    [true, 3, [0, 1000, -1000, 0]], [false, 3, [-1000, 2900, -1900, 0]],
+  ]);
+  expect(recordDraw(moved, []).corrected).toBeUndefined();
 });

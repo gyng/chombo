@@ -168,9 +168,10 @@ const ICONS = {
   minus: "M3 7.5h9", plus: "M3 7.5h9M7.5 3v9", left: "M9 3.5 5 7.5l4 4", right: "m6 3.5 4 4-4 4",
   camera: "M1.5 5a1 1 0 0 1 1-1h2l1-1.5h4L10.500 4h2a1 1 0 0 1 1 1v6.500a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1ZM7.500 5.700a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z",
   more: "M3 7.5h.01M7.5 7.5h.01M12 7.5h.01",
+  play: "M4.5 3v9l7-4.500Z", pause: "M5 3.500v8M10 3.500v8",
 } as const;
 
-const Icon = ({ name }: { readonly name: keyof typeof ICONS }) => (
+export const Icon = ({ name }: { readonly name: keyof typeof ICONS }) => (
   <svg width="18" height="18" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeLinecap="round"
     strokeLinejoin="round" strokeWidth={name === "more" ? 2 : 1.2} aria-hidden="true">
     <path d={ICONS[name]} />
@@ -331,17 +332,19 @@ export const Grid = ({ label, columns, rows }: GridProps) => (
 
 interface SheetProps {
   readonly title: string;
+  /** The buttons at the end, if not just "Done". */
+  readonly end?: ReactNode;
   readonly children: ReactNode;
   readonly onClose: () => void;
 }
 
 /** A panel over the page, for things that are set once. */
-export const Sheet = ({ title, children, onClose }: SheetProps) => (
+export const Sheet = ({ title, end, children, onClose }: SheetProps) => (
   <ThemeDialog.Root open onOpenChange={(open) => !open && onClose()}>
     <ThemeDialog.Content size="3" maxWidth="440px" aria-describedby={undefined}>
       <ThemeDialog.Title size="4" weight="medium">{title}</ThemeDialog.Title>
       {children}
-      <div className={s.sheetEnd}><Button look="primary" onClick={onClose}>Done</Button></div>
+      <div className={s.sheetEnd}>{end ?? <Button look="primary" onClick={onClose}>Done</Button>}</div>
     </ThemeDialog.Content>
   </ThemeDialog.Root>
 );

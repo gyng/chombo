@@ -93,6 +93,8 @@ const checks = {
     await tileAt(page, 10).click();
     expect(at("says what would complete it"), await panel(page).getByText("As 4 sou, the hand would be complete.").count(), 1);
     expect(at("fits"), await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    // It glides there, so look once the page has come to rest.
+    await page.evaluate(async () => { for (let last = NaN; last !== scrollY;) { last = scrollY; await new Promise((next) => setTimeout(next, 200)); } });
     expect(at("likely tiles are in view"), await panel(page).getByRole("group", { name: "Likely tiles" }).evaluate((el) =>
       el.getBoundingClientRect().bottom < document.querySelector("footer").getBoundingClientRect().top), true);
     await page.waitForTimeout(300);

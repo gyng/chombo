@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import s from "./Wordmark.module.css";
 
@@ -10,11 +11,11 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const between = (from: number, to: number) => from + Math.random() * (to - from);
 
 /** Throw every letter about, differently each time, and let them settle. */
-function spike(title: HTMLElement) {
+function spike(title: HTMLElement, strength = 1) {
   if (still()) return;
   for (const letter of title.children) {
     const frames = Array.from({ length: STEPS }, (_, step): Keyframe => {
-      const force = (1 - step / STEPS) ** 1.4;
+      const force = strength * (1 - step / STEPS) ** 1.4;
       const split = between(2, 9) * force;
       return {
         easing: "step-end",
@@ -28,6 +29,38 @@ function spike(title: HTMLElement) {
     // The last frame is left open, so each letter returns to whatever it was doing.
     letter.animate([...frames, {}], { duration: between(750, 1050), id: "spike" });
   }
+}
+
+const pick = <T,>(from: ArrayLike<T>): T => from[Math.floor(Math.random() * from.length)]!;
+
+/** Never quite still: a letter or two is always slipping, with a jolt now and then. By timer, because an endless animation would draw 60 times a second. */
+function simmer(title: HTMLElement) {
+  let timer = 0, jolt = performance.now() + between(3000, 6000), off: HTMLElement[] = [];
+  const tick = () => {
+    for (const letter of off) Object.assign(letter.style, { translate: "", textShadow: "", opacity: "", fontVariationSettings: "" });
+    off = [];
+    if (!document.hidden && !still()) {
+      if (performance.now() > jolt) {
+        jolt = performance.now() + between(4000, 9000);
+        spike(title, 0.3);
+      } else {
+        for (let i = Math.random() < 0.3 ? 2 : 1; i > 0; i--) {
+          const letter = pick(title.children) as HTMLElement, split = between(0.02, 0.05);
+          off.push(letter);
+          // In ems, so it looks the same large and small.
+          Object.assign(letter.style, {
+            translate: `${between(-0.05, 0.05)}em ${between(-0.03, 0.03)}em`,
+            textShadow: `${split}em 0 #ff005099, ${-split}em 0 #00e5ff99`,
+            opacity: Math.random() < 0.12 ? "0.45" : "",
+            fontVariationSettings: Math.random() < 0.6 ? `"ELSH" ${pick(ALL)}` : "",
+          });
+        }
+      }
+    }
+    timer = window.setTimeout(tick, between(70, 220));
+  };
+  timer = window.setTimeout(tick, 1200);
+  return () => clearTimeout(timer);
 }
 
 /** The letters are things too: they hop one after another when something big happens. */
@@ -50,9 +83,13 @@ interface WordmarkProps {
   readonly onPress?: () => void;
 }
 
-/** The app name. Its letters glitch in on load, keep at it under the mouse, and go wild when pressed. */
-export const Wordmark = ({ shape, big = false, onPress }: WordmarkProps) => (
+/** The app name. Its letters glitch in on load, never quite settle, and go wild when pressed. */
+export const Wordmark = ({ shape, big = false, onPress }: WordmarkProps) => {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => simmer(title.current!), []);
+  return (
   <h1
+    ref={title}
     className={s.wordmark} data-big={big} aria-label={NAME}
     onPointerDown={(event) => {
       spike(event.currentTarget);
@@ -68,4 +105,5 @@ export const Wordmark = ({ shape, big = false, onPress }: WordmarkProps) => (
       </span>
     ))}
   </h1>
-);
+  );
+};

@@ -18,7 +18,10 @@ The first public version. Point your phone at a winning mahjong hand and see who
 
 - **Keep score for four players.** Points, dealer, honba and riichi sticks look after themselves, and a mistake can be undone.
 - **Already know it's 3 han 40 fu?** Enter just that, without the tiles.
-- **See where you stand.** Tap somebody's points for the gap to everyone else, or list every hand so far.
+- **Put anything right.** Tap the points to change them and see the gaps, or tap the middle to change honba, riichi sticks, the round or the dealer.
+- **Always know the winds.** Every seat shows its wind tile, and the dealer has a red marker.
+- **Play to the clock.** Add a timer, start and pause it with a tap, and it rings when time's up.
+- **Keep a tally across games.** Save each result, or type in old ones, with points or just who came first to fourth. Totals add up by name.
 - **Photograph the whole table** after a hand to replay it, discard by discard.
 
 ### Play by your rules

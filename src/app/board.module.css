@@ -47,7 +47,7 @@
   background: var(--fill);
 }
 .seat[data-dealer="true"] {
-  box-shadow: inset 0 2px 0 var(--fg);
+  box-shadow: inset 0 0 0 2px #c62828;
 }
 .seat[data-won="true"] {
   animation: win 900ms var(--firm);
@@ -56,6 +56,11 @@
   30% { transform: scale(1.07); }
 }
 .wind {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
   color: var(--mute);
   font-size: 14px;
   line-height: 20px;
@@ -63,6 +68,30 @@
 .seat[data-dealer="true"] .wind {
   color: var(--fg);
   font-weight: 700;
+}
+.windTile {
+  flex: none;
+  width: 19px;
+}
+.windTile [data-tile] {
+  --thick: 2px;
+  border-radius: 3px;
+}
+/* On the edge of the seat, like the marker a dealer puts in front of them. */
+.dealer {
+  position: absolute;
+  z-index: 1;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  border-radius: 9px;
+  background: #c62828;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  animation: pop 500ms var(--bouncy) backwards;
 }
 .seat input {
   display: block;
@@ -95,10 +124,6 @@
 }
 .board[data-big="true"] .points {
   font-size: 22px;
-}
-.points[aria-pressed="true"] {
-  background: var(--fg);
-  color: var(--bg);
 }
 .note {
   min-height: 20px;
@@ -155,6 +180,11 @@
   display: flex;
   align-items: center;
   gap: 4px 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   color: var(--mute);
   font-size: 14px;
   line-height: 20px;
@@ -200,6 +230,27 @@
   width: 28px;
   height: 5px;
 }
+.clock {
+  position: absolute;
+  top: 0;
+  left: 0;
+  gap: 4px;
+  max-width: calc((100% - 16px) / 3);
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+}
+.clock[data-late="true"] {
+  color: #c62828;
+}
+.clock[data-up="true"] {
+  background: #c62828;
+  color: #fff;
+  animation: pop 500ms var(--bouncy) 4;
+}
+.pair .clock, [role="dialog"] .clock {
+  position: static;
+  max-width: none;
+}
 .options {
   position: absolute;
   top: 0;
@@ -220,14 +271,31 @@
   text-align: center;
 }
 
-/* A short screen: two rows with the display between them. */
-@media (max-height: 640px) {
+@media (max-height: 700px) {
   .hint {
     display: none;
   }
+}
+/* A short screen: two rows with the display between them. */
+@media (max-height: 640px) {
+  .board[data-big="true"] .centre .windTile {
+    display: none;
+  }
+  .board[data-big="true"] .seat {
+    padding-top: 6px;
+  }
+  .wind {
+    min-height: 24px;
+  }
   .board[data-big="true"] .seats {
-    grid-template-areas: "west north" "centre centre" "south east";
+    grid-template-areas: "clock clock" "west north" "centre centre" "south east";
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .board[data-big="true"] .clock {
+    position: static;
+    grid-area: clock;
+    justify-self: start;
+    max-width: none;
   }
   .board[data-big="true"] .centre {
     flex-direction: row;
@@ -254,7 +322,7 @@
 /* On its side: one row. */
 @media (max-height: 480px) and (min-width: 560px) {
   .board[data-big="true"] .seats {
-    grid-template-areas: "centre centre centre centre" "south east north west";
+    grid-template-areas: "clock clock clock clock" "centre centre centre centre" "south east north west";
     grid-template-columns: repeat(4, minmax(0, 1fr));
     max-width: none;
   }
@@ -296,5 +364,123 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 @media (prefers-reduced-motion: reduce) {
-  .seat[data-won="true"], .note > span, .note .stick, .centre strong > span { animation: none; }
+  .seat[data-won="true"], .dealer, .clock[data-up="true"], .note > span, .note .stick, .centre strong > span { animation: none; }
+}
+
+/* Four players in a sheet: changing points, or a past game. */
+.lines {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.lines[data-of="places"] {
+  margin-top: 12px;
+}
+.lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 72px;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+.lines[data-of="places"] li {
+  grid-template-columns: minmax(0, 1fr) 208px;
+}
+.lines li > p {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lines button {
+  font-variant-numeric: tabular-nums;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+input.name, .type input {
+  min-width: 0;
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: none;
+  color: inherit;
+  /* Smaller text would make a phone zoom in when it is tapped. */
+  font: 400 16px/24px var(--default-font-family);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.steps button {
+  padding: 0;
+}
+.type {
+  display: flex;
+  gap: 8px;
+}
+.type input {
+  width: 120px;
+  text-align: right;
+}
+.total {
+  margin: 4px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.total[data-off="true"] {
+  color: var(--fg);
+  font-weight: 700;
+}
+.dealers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.dealers button {
+  overflow: hidden;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.totals {
+  margin: 8px 0;
+}
+.past {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.past button {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 8px 12px;
+  text-align: left;
+  font-weight: 400;
+}
+.past button > span {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  font-size: 14px;
+  line-height: 22px;
+}
+@media (max-width: 380px) {
+  .lines[data-of="places"] li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+  }
 }

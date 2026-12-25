@@ -1,24 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { canRiichi, PLAYERS, placeOf, seatWind, toggleRiichi } from "../game/game";
+import { canRiichi, correct, PLAYERS, placeOf, seatWind, toggleRiichi } from "../game/game";
 import type { Game, Player, PlayedHand } from "../game/game";
-import { Button, Grid, IconAction, Menu, Muted, Sheet } from "../ui";
+import { Button, Choice, Grid, IconAction, Menu, Muted, Row, Sheet, Stepper } from "../ui";
 import s from "./board.module.css";
 import { clack } from "./feel";
 import { useLook, windName } from "./names";
+import { PLACES, rename, signed, useNames } from "./players";
+import { Points } from "./Points";
 import { LANDS, slide, still } from "./sticks";
+import { TileFace } from "./TileFace";
+import { Clock, TimerSheet } from "./Timer";
 import { formatPoints } from "./words";
-
-const NAMES_KEY = "chombo.names";
-const savedNames = (): string[] => {
-  try {
-    const names: unknown = JSON.parse(localStorage.getItem(NAMES_KEY) ?? "");
-    if (Array.isArray(names) && names.length === 4) return names.map(String);
-  } catch { /* Nothing saved yet. */ }
-  return ["Player 1", "Player 2", "Player 3", "Player 4"];
-};
-
-const signed = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatPoints(Math.abs(value))}`;
-const PLACES = ["1st", "2nd", "3rd", "4th"];
 
 /** What the seats are for right now. */
 export type Asking =
@@ -47,7 +39,75 @@ interface ScoreboardProps {
   readonly onAbort: () => void;
   readonly onUndo: () => void;
   readonly onEnd: () => void;
+  readonly onSave: () => void;
+  /** Show the saved games. */
+  readonly onPast: () => void;
 }
+
+/** A wind as its tile, beside its name. */
+const WindTile = ({ wind }: { readonly wind: number }) => (
+  <span className={s.windTile} aria-hidden="true"><TileFace tile={{ kind: 27 + wind, red: false }} /></span>
+);
+
+interface FixProps {
+  readonly game: Game;
+  readonly names: readonly string[];
+  readonly onPlay: (game: Game) => void;
+  readonly onClose: () => void;
+}
+
+/** Points put right by hand, with how far everyone is from whoever was tapped. */
+const FixPoints = ({ game, names, player, onPlay, onClose }: FixProps & { readonly player: Player }) => {
+  const [points, setPoints] = useState<readonly number[]>(game.points);
+  const [chosen, setChosen] = useState<number>(player);
+  return (
+    <Sheet
+      title="Points"
+      onClose={() => {
+        if (points.some((value, i) => value !== game.points[i])) onPlay(correct(game, { points: points as unknown as Game["points"] }));
+        onClose();
+      }}
+    >
+      <Points
+        names={names} points={points} chosen={chosen} onChoose={setChosen} onChange={setPoints}
+        expected={100_000 - game.sticks * 1000}
+        noteFor={(other) => (other === chosen ? "Gap" : signed(points[other]! - points[chosen]!) || "Level")}
+      />
+    </Sheet>
+  );
+};
+
+/** The round, dealer, honba and sticks put right by hand. */
+const FixHand = ({ game, names, onPlay, onClose }: FixProps) => {
+  "use no memo"; // The names of the winds depend on a setting.
+  const [right, setRight] = useState({ roundWind: game.roundWind, dealer: game.dealer, honba: game.honba, sticks: game.sticks });
+  const set = (change: Partial<typeof right>) => setRight({ ...right, ...change });
+  return (
+    <Sheet
+      title="This hand"
+      onClose={() => {
+        if (Object.entries(right).some(([key, value]) => game[key as keyof typeof right] !== value)) onPlay(correct(game, right));
+        onClose();
+      }}
+    >
+      <Row label="Honba"><Stepper label="honba" value={right.honba} onChange={(honba) => set({ honba })} /></Row>
+      <Row label="Riichi sticks"><Stepper label="riichi sticks" value={right.sticks} onChange={(sticks) => set({ sticks })} /></Row>
+      <Row label="Round">
+        <Choice
+          label="Round" fill value={String(right.roundWind)} options={PLAYERS.map((wind) => [String(wind), windName(wind)] as const)}
+          onChange={(wind) => set({ roundWind: Number(wind) as Game["roundWind"] })}
+        />
+      </Row>
+      <Row label="Dealer">
+        <span className={s.dealers} role="group" aria-label="Dealer">
+          {PLAYERS.map((player) => (
+            <Button key={player} look={right.dealer === player ? "primary" : "plain"} aria-pressed={right.dealer === player} onClick={() => set({ dealer: player })}>{names[player]}</Button>
+          ))}
+        </span>
+      </Row>
+    </Sheet>
+  );
+};
 
 /** Counts from the old number to the new one, as the sticks arrive. */
 const Count = ({ value }: { readonly value: number }) => {
@@ -69,24 +129,17 @@ const Count = ({ value }: { readonly value: number }) => {
   return <span ref={place}>{formatPoints(value)}</span>;
 };
 
-export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo, onPlay, onRiichi, onAbort, onUndo, onEnd }: ScoreboardProps) => {
+export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo, onPlay, onRiichi, onAbort, onUndo, onEnd, onSave, onPast }: ScoreboardProps) => {
   "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
-  const [names, setNames] = useState(savedNames);
-  const [listed, setListed] = useState(false);
-  /** Whose points the others are measured against. */
-  const [against, setAgainst] = useState<Player | null>(null);
+  const names = useNames();
+  const [open, setOpen] = useState<"hands" | "timer" | "hand" | Player | null>(null);
+  const close = () => setOpen(null);
   // Points move once the win has been celebrated, where they can be seen.
   const [game, setGame] = useState(latest);
   if (!covered && game !== latest) {
     setGame(latest);
-    setAgainst(null);
   }
-  const rename = (player: Player, name: string) => {
-    const next = names.map((old, i) => (i === player ? name : old));
-    localStorage.setItem(NAMES_KEY, JSON.stringify(next));
-    setNames(next);
-  };
 
   const board = useRef<HTMLElement>(null), before = useRef(game);
   useEffect(() => {
@@ -106,12 +159,11 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
     }
     const pot = old.sticks - game.sticks;
     // A riichi taken back also shrinks the pot, but nobody loses by it.
-    if (pot > 0 && game.riichi.every((declared) => !declared)) slide(board.current!.querySelector("[data-pot]")!, at(winners[0]!), Math.min(4, pot), 160);
+    if (pot > 0 && game.riichi.every((declared) => !declared)) slide(board.current!.querySelector("[data-middle]")!, at(winners[0]!), Math.min(4, pot), 160);
   }, [game]);
 
   const best = game.over ? PLAYERS.find((player) => placeOf(game, player) === 0) : null;
   const noteFor = (player: Player): { text: string; strong?: boolean } => {
-    if (against !== null) return { text: player === against ? "Gap" : signed(game.points[player] - game.points[against]) };
     if (game.over) return { text: PLACES[placeOf(game, player)]!, strong: true };
     if (asking.for === "win" && asking.winner !== null) {
       if (player === asking.winner) return { text: asking.source === null ? "Won" : asking.source === player ? "Tsumo" : "Ron", strong: true };
@@ -163,14 +215,15 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
                 key={player} className={s.seat} data-player={player} data-dealer={seatWind(game, player) === 0}
                 data-won={best === player}
               >
-                <p className={s.wind}>{windName(seatWind(game, player))}</p>
+                {seatWind(game, player) === 0 && <span className={s.dealer}>Dealer</span>}
+                <p className={s.wind}><WindTile wind={seatWind(game, player)} />{windName(seatWind(game, player))}</p>
                 <input
                   value={names[player]}
                   aria-label={`Name of player ${player + 1}`}
                   maxLength={16}
                   onChange={(event) => rename(player, event.target.value)}
                 />
-                <button type="button" className={s.points} aria-pressed={against === player} onClick={() => setAgainst(against === player ? null : player)}>
+                <button type="button" className={s.points} aria-haspopup="dialog" onClick={() => setOpen(player)}>
                   <Count value={game.points[player]} />
                 </button>
                 <p className={s.note} data-strong={note.strong ?? false}>{note.text ? <span key={note.text}>{note.text}</span> : game.riichi[player] && <i className={s.stick} aria-hidden="true" />}</p>
@@ -179,17 +232,22 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
             );
           })}
         </ol>
-        <div className={s.centre}>
+        <button type="button" className={s.centre} data-middle aria-haspopup="dialog" disabled={game.over} onClick={() => setOpen("hand")}>
+          {!game.over && <WindTile wind={game.roundWind} />}
           <strong><span key={hand}>{game.over ? "Game over" : hand}</span></strong>
           {!game.over && <span>{game.honba} honba</span>}
-          {!game.over && <span className={s.pot} data-pot><span className={s.stick} aria-hidden="true" />{game.sticks} {game.sticks === 1 ? "stick" : "sticks"}</span>}
-        </div>
+          {!game.over && <span className={s.pot}><span className={s.stick} aria-hidden="true" />{game.sticks} {game.sticks === 1 ? "stick" : "sticks"}</span>}
+        </button>
+        {big && <Clock />}
         <span className={s.options}>
           <Menu
             items={[
               { label: "Undo", disabled: !canUndo, onSelect: onUndo },
-              { label: "Hands so far", disabled: hands.length === 0, onSelect: () => setListed(true) },
+              { label: "Hands so far", disabled: hands.length === 0, onSelect: () => setOpen("hands") },
+              { label: "Timer", onSelect: () => setOpen("timer") },
               ...(game.over ? [] : [{ label: "Aborted hand", onSelect: onAbort }]),
+              { label: "Save result", disabled: hands.length === 0, onSelect: onSave },
+              { label: "Past games", onSelect: onPast },
               { label: "End game", onSelect: onEnd },
             ]}
           >
@@ -210,15 +268,18 @@ export const Scoreboard = ({ game: latest, hands, big, asking, covered, canUndo,
       {/* Always there, so the table stays put from step to step. */}
       {big && (
         <div className={s.hint}>
-          {asking.for === "riichi" && hands.length === 0 && <Muted>Tap a name to change it, or somebody’s points to see the gaps.</Muted>}
+          {asking.for === "riichi" && hands.length === 0 && <Muted>Tap a name, the points or the middle to change them.</Muted>}
         </div>
       )}
-      {listed && (
-        <Sheet title="Hands so far" onClose={() => setListed(false)}>
+      {open === "timer" && <TimerSheet onClose={close} />}
+      {open === "hand" && <FixHand game={latest} names={names} onPlay={onPlay} onClose={close} />}
+      {typeof open === "number" && <FixPoints game={latest} names={names} player={open} onPlay={onPlay} onClose={close} />}
+      {open === "hands" && (
+        <Sheet title="Hands so far" onClose={close}>
           <Grid
             label="Hands so far" columns={["", ...names]}
-            rows={hands.map(({ roundWind, dealer, honba, change }) => [
-              `${windName(roundWind)} ${dealer + 1}${honba ? `, ${honba} honba` : ""}`, ...change.map((value) => (value === 0 ? "–" : signed(value))),
+            rows={hands.map(({ roundWind, dealer, honba, change, corrected }) => [
+              corrected ? "Changed" : `${windName(roundWind)} ${dealer + 1}${honba ? `, ${honba} honba` : ""}`, ...change.map((value) => (value === 0 ? "–" : signed(value))),
             ])}
           />
         </Sheet>

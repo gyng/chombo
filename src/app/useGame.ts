@@ -37,7 +37,7 @@ export function useGame() {
     game: history[0] ?? null,
     hands: handsPlayed(history),
     canUndo: history.length > 1,
-    start: (game: Game) => save([game]),
+    start: (game: Game) => save([{ ...game, id: Date.now().toString(36) }]),
     play: (game: Game) => save([game, ...history].slice(0, MOST_UNDO)),
     undo: () => save(history.slice(1)),
     end: () => save([]),

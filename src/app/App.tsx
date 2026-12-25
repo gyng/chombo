@@ -37,6 +37,7 @@ import type { Asking } from "./Scoreboard";
 import { Worth } from "./Worth";
 import type { Counted } from "./Worth";
 import { scoreCounted } from "../score/points";
+import { usePast } from "./players";
 import { useGame } from "./useGame";
 import { AmericanForm, RegionalForm } from "./Regional";
 import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
@@ -95,6 +96,7 @@ const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animal
 
 const Camera = lazy(() => import("./Camera").then((module) => ({ default: module.Camera })));
 const Reference = lazy(() => import("./Reference").then((module) => ({ default: module.Reference })));
+const ResultsSheet = lazy(() => import("./Results").then((module) => ({ default: module.Results })));
 const SettingsSheet = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
 const loadScan = () => import("../scan/scan");
 // Three.js is large, and only needed once somebody wins.
@@ -130,6 +132,12 @@ export function App() {
   const [entered, setDraft] = useState(() => savedDraft(chosen) ?? underRules(EMPTY, chosen));
   const { game, hands, canUndo, start, play, undo, end } = useGame();
   useAwake(game !== null);
+  /** The past games are open, perhaps to save this one first. */
+  const [results, setResults] = useState<{ saving: { id: string; points: readonly number[] } | null } | null>(null);
+  const showPast = () => setResults({ saving: null });
+  const saveGame = () => { if (game) setResults({ saving: { id: game.id ?? Date.now().toString(36), points: game.points } }); };
+  const past = usePast();
+  const isSaved = game !== null && past.some(({ id }) => id === game.id);
   // The scoreboard only knows riichi.
   const rules = game ? "riichi" : chosen;
   const regional = rules === "riichi" || rules === "american" ? null : rules;
@@ -581,7 +589,7 @@ export function App() {
   const riichiOnly = rules === "riichi";
   const entries: HomeEntry[] = [
     rules === "american" ? { label: "Score a win", onSelect: toTable } : { label: "Score a hand", onSelect: toTable, onCamera: openCamera },
-    ...(game ? [{ label: "Back to the game", onSelect: toTable }] : riichiOnly ? [{ label: "Keep score", choices: newGames }] : []),
+    ...(game ? [{ label: "Back to the game", onSelect: toTable }] : riichiOnly ? [{ label: "Keep score", choices: [...newGames, { label: "Past games", onSelect: showPast }] }] : []),
   ];
 
   return (
@@ -595,7 +603,7 @@ export function App() {
           ...(install.how ? [{ label: "Install app", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
         ]}
         dragon={dragon} onDragon={changeDragon} voice={voice}
-        covered={cameraOpen || guideOpen || won !== null}
+        covered={cameraOpen || guideOpen || won !== null || results !== null}
       />
     ) : (
     <div className={s.page} data-playing={game !== null && (!below || byCount)}>
@@ -634,6 +642,7 @@ export function App() {
           onAbort={() => handOver(recordAbort(game))}
           onUndo={() => { undo(); setEnding(null); setReady([]); }}
           onEnd={() => { end(); clear(); setEnding(null); }}
+          onSave={saveGame} onPast={showPast}
         />
       )}
 
@@ -847,7 +856,10 @@ export function App() {
             <p>{game.over ? "Game over" : ending === "draw" ? "Who was tenpai?" : winner !== null && asks ? "Did they draw it, or who threw it?" : asks ?? "How did the hand end?"}</p>
           </div>
           <span className={s.actions}>
-            {game.over ? <Button look="primary" onClick={() => start(newGame(game.lastRound))}>New game</Button>
+            {game.over ? <>
+                <Button look={isSaved ? "primary" : "plain"} onClick={() => start(newGame(game.lastRound))}>New game</Button>
+                {!isSaved && <Button look="primary" onClick={saveGame}>Save result</Button>}
+              </>
               : ending === "draw" ? <>
                 <Button onClick={() => { setEnding(null); setReady([]); }}>Cancel</Button>
                 <Button look="primary" onClick={() => handOver(recordDraw(game, PLAYERS.filter((player) => game.riichi[player] || ready.includes(player))))}>Record draw</Button>
@@ -951,6 +963,7 @@ export function App() {
         </div>
       )}
 
+      {results && <Suspense><ResultsSheet saving={results.saving} onClose={() => setResults(null)} /></Suspense>}
       {settingsOpen && (
         <Suspense>
         <SettingsSheet

@@ -22,6 +22,10 @@ export interface Game {
   readonly change: PerPlayer<number> | null;
   /** The planned rounds are over, or someone is below zero. */
   readonly over: boolean;
+  /** Someone typed in what this says, rather than it being played. */
+  readonly corrected?: true | undefined;
+  /** Tells saved games apart. */
+  readonly id?: string;
 }
 
 const STICK = 1000;
@@ -51,6 +55,7 @@ export function toggleRiichi(game: Game, player: Player): Game {
     ...game,
     points: forEach((p) => game.points[p] - (p === player ? paid * STICK : 0)),
     sticks: game.sticks + paid,
+    corrected: undefined,
     riichi: forEach((p) => (p === player ? !game.riichi[p] : game.riichi[p])),
   };
 }
@@ -68,7 +73,7 @@ function settle(game: Game, paid: PerPlayer<number>, next: { stays: boolean; hon
   const change = forEach((p) => paid[p] + (p === first ? left : 0));
   const points = forEach((p) => game.points[p] + change[p]);
   return {
-    ...game, points, honba, sticks: over ? 0 : next.sticks, change, over, riichi: NOBODY,
+    ...game, points, honba, sticks: over ? 0 : next.sticks, change, over, riichi: NOBODY, corrected: undefined,
     // Keep showing the final hand once the game is over.
     dealer: over ? game.dealer : dealer,
     roundWind: roundEnds && !over ? (((game.roundWind + 1) % 4) as Wind) : game.roundWind,
@@ -109,16 +114,32 @@ export function recordDraw(game: Game, ready: readonly Player[]): Game {
 export const recordAbort = (game: Game): Game =>
   settle(game, [0, 0, 0, 0], { stays: true, honba: game.honba + 1, sticks: game.sticks });
 
+/** Put right by hand, when the table and the app disagree. */
+export const correct = (game: Game, right: Partial<Pick<Game, "points" | "roundWind" | "dealer" | "honba" | "sticks">>): Game =>
+  ({ ...game, ...right, change: null, corrected: true });
+
 export interface PlayedHand extends Pick<Game, "roundWind" | "dealer" | "honba"> {
   /** What the whole hand cost or earned, riichi sticks included. */
   readonly change: PerPlayer<number>;
+  /** Not a hand, but points that were changed by hand. */
+  readonly corrected?: boolean;
 }
 
 /** The hands behind a game's history, which is newest first and also has every riichi in it. */
 export function handsPlayed(history: readonly Game[]): PlayedHand[] {
   const hands: PlayedHand[] = [];
-  let start = history.at(-1);
+  let start = history.at(-1), before = start;
   for (const now of history.toReversed()) {
+    const last = before!;
+    before = now;
+    if (now.corrected && now !== last) {
+      const moved = forEach((player) => now.points[player] - last.points[player]);
+      if (moved.some((value) => value !== 0)) hands.push({ ...now, change: moved, corrected: true });
+      // The rest of this hand counts from the corrected points.
+      const from = start!.points;
+      start = { ...now, points: forEach((player) => from[player] + moved[player]) };
+      continue;
+    }
     const { roundWind, dealer, honba } = start!;
     if (now.roundWind === roundWind && now.dealer === dealer && now.honba === honba && now.over === start!.over) continue;
     const from = start!.points;

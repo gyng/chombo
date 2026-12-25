@@ -31,7 +31,7 @@ Chombo can be installed like an app: open **More → Install app**. It then open
 
 - **Reads the whole win:** the hand, called sets, dora and ura dora.
 - **Explains the score:** Scholar mode shows why each yaku counts and where the fu comes from.
-- **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks. Enter a win by its tiles, or just its han and fu.
+- **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks. Enter a win by its tiles, or just its han and fu. There is a timer, and a tally across games.
 - **Suggests a discard** when your hand isn't finished, going for the fastest way to ready.
 - **Has a reference:** every yaku with an example, a points table by han and fu, and how fu add up. It is under **More**.
 - **Celebrates:** six win styles, from Inferno to Bowling alley to a pixel dragon, called out by an anime girl or a yakuza.
