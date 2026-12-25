@@ -88,7 +88,7 @@ const MODE_KEY = "chombo.mode";
 const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animals">;
 
 const Camera = lazy(() => import("./Camera").then((module) => ({ default: module.Camera })));
-const Guide = lazy(() => import("./Guide").then((module) => ({ default: module.Guide })));
+const Reference = lazy(() => import("./Reference").then((module) => ({ default: module.Reference })));
 const SettingsSheet = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
 const loadScan = () => import("../scan/scan");
 // Three.js is large, and only needed once somebody wins.
@@ -560,7 +560,7 @@ export function App() {
       <Home
         entries={entries}
         more={[
-          ...(riichiOnly ? [{ label: "Yaku guide", onSelect: () => setGuideOpen(true) }] : []),
+          ...(riichiOnly ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
           { label: "Settings", onSelect: () => setSettingsOpen(true) },
           ...(install.how ? [{ label: "Install app", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
         ]}
@@ -581,7 +581,7 @@ export function App() {
             ...(game || rules !== "riichi" ? [] : [
               { label: "New game", items: newGames },
             ]),
-            ...(rules === "riichi" ? [{ label: "Yaku guide", onSelect: () => setGuideOpen(true) }] : []),
+            ...(rules === "riichi" ? [{ label: "Reference", onSelect: () => setGuideOpen(true) }] : []),
             // Taiwan's hands are longer, and American ones come from a card.
             ...(game === null && rules !== "taiwan" && rules !== "american"
               ? [{ label: "Example hands", onSelect: () => { if (!blank) clearByHand(); setExamples(true); window.scrollTo({ top: 0 }); } }] : []),
@@ -885,7 +885,7 @@ export function App() {
         </Suspense>
       )}
 
-      {guideOpen && <Suspense><Guide onClose={() => setGuideOpen(false)} /></Suspense>}
+      {guideOpen && <Suspense><Reference onClose={() => setGuideOpen(false)} /></Suspense>}
 
       {stepsOpen && (
         <Sheet title="Install Chombo" onClose={() => setStepsOpen(false)}>

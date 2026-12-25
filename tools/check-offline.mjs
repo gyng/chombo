@@ -37,9 +37,9 @@ const checks = [
     expect("no signal: opens and scans", await scan(), "5,800");
     expect("no signal: every tile is drawn", await page.locator("[data-tile] img").evaluateAll((all) => all.filter((img) => !img.naturalWidth).length), 0);
     await page.getByRole("button", { name: "Menu" }).tap();
-    await page.getByRole("menuitem", { name: "Yaku guide" }).tap();
+    await page.getByRole("menuitem", { name: "Reference" }).tap();
     // Fails here if it never opens.
-    await page.getByRole("dialog", { name: "Yaku guide" }).getByRole("heading", { name: "Yakuman" }).waitFor();
+    await page.getByRole("dialog", { name: "Reference" }).getByRole("table", { name: "Yaku" }).waitFor();
     await page.goto(site);
     await page.locator("[data-dragon=shown]").waitFor();
     expect("no signal: the dragon comes too", await page.locator("[data-dragon] canvas").count(), 3);

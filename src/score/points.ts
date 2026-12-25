@@ -4,7 +4,7 @@ import type {
 } from "./types";
 import { isClosed, isPinfu } from "./yaku";
 
-function groupFu(group: Group, situation: Situation, rules: Rules): number {
+export function groupFu(group: Group, situation: Situation, rules: Rules): number {
   const { type, kind, open } = group;
   if (type === "run") return 0;
   if (type === "pair") {
@@ -101,4 +101,12 @@ export function payments(base: number, situation: Situation): { payment: Payment
     payment: { type: "tsumo", dealer: fromDealer, others },
     total: fromDealer + others * 2 + sticks,
   };
+}
+
+/** Whether any hand under 5 han can come to this. Seven pairs is worth 2 han before anything else, and only a self-drawn pinfu has 20 fu. */
+export function canBe(han: number, fu: number, win: Situation["win"]): boolean {
+  if (fu === 20) return win === "tsumo" && han >= 2;
+  if (fu === 25) return han >= (win === "tsumo" ? 3 : 2);
+  // So many quads that there is always a second han.
+  return !(fu === 110 && han === 1 && win === "tsumo");
 }

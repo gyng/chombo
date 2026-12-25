@@ -76,8 +76,12 @@ async function audit(colorScheme) {
   await menu("Settings");
   await look("settings");
   await page.getByRole("button", { name: "Done" }).tap();
-  await menu("Yaku guide");
-  await look("the guide");
+  await menu("Reference");
+  await look("the reference");
+  for (const tab of ["Hands", "Points", "Fu"]) {
+    await page.getByRole("radio", { name: tab, exact: true }).tap();
+    await look(`the reference, ${tab}`);
+  }
   await page.getByRole("button", { name: "Done" }).tap();
   await page.getByRole("button", { name: "Clear", exact: true }).tap();
   await menu("New game"); await page.getByRole("menuitem", { name: "East only" }).tap();

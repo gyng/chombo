@@ -1,4 +1,4 @@
-// Opens the yaku guide and the discard helper on a normal and a narrow phone: node tools/check-guide.mjs
+// Opens the reference and the discard helper on a normal and a narrow phone: node tools/check-guide.mjs
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
@@ -21,8 +21,32 @@ try {
     page.on("console", (m) => { if (m.type() === "error") { failed++; console.log("FAIL", width, m.text()); } });
     await page.goto("http://localhost:4404/?do=hand");
     await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("menuitem", { name: "Yaku guide" }).click();
+    await page.getByRole("menuitem", { name: "Reference" }).click();
     const sheet = page.getByRole("dialog");
+    await sheet.getByRole("table", { name: "Yaku" }).waitFor();
+    const fits = () => sheet.evaluate((el) => el.scrollWidth <= el.clientWidth && [...el.querySelectorAll("td,th")].every((cell) => cell.getBoundingClientRect().right <= innerWidth && cell.scrollWidth <= cell.clientWidth + 1));
+    const row = (name, first) => sheet.getByRole("table", { name }).getByRole("row").filter({ has: page.getByRole("rowheader", { name: first, exact: true }) }).getByRole("cell").allInnerTexts();
+    const pick = (name) => sheet.getByRole("radio", { name, exact: true }).click();
+    expect(`${width}: every yaku`, await sheet.getByRole("rowheader").count(), 45);
+    expect(`${width}: romaji beside other names, once`, await sheet.getByRole("rowheader").evaluateAll((all) => all.slice(0, 4).map((e) => e.querySelector("small")?.textContent ?? "")), ["", "Ippatsu", "Menzen tsumo", "Pinfu"]);
+    expect(`${width}: yaku fit`, await fits(), true);
+    await page.screenshot({ path: `${out}/reference-yaku-${width}.png` });
+    await pick("Points");
+    expect(`${width}: non-dealer ron, 30 fu`, await row("Points by han and fu", "30 fu"), ["1,000", "2,000", "3,900", "7,700"]);
+    expect(`${width}: nobody wins with 20 fu by ron`, await row("Points by han and fu", "20 fu"), ["–", "–", "–", "–"]);
+    await pick("Tsumo");
+    expect(`${width}: non-dealer tsumo, 40 fu`, (await row("Points by han and fu", "40 fu")).map((t) => t.replace(/\s+/g, " ")), ["400 700", "700 1,300", "1,300 2,600", "2,000 4,000"]);
+    expect(`${width}: points fit`, await fits(), true);
+    await page.screenshot({ path: `${out}/reference-points-${width}.png` });
+    await pick("Dealer");
+    expect(`${width}: dealer tsumo, 20 fu`, (await row("Points by han and fu", "20 fu")).map((t) => t.replace(/\s+/g, " ")), ["–", "700 each", "1,300 each", "2,600 each"]);
+    await pick("Ron");
+    expect(`${width}: dealer yakuman`, (await row("Points for limit hands", "13+ han")).at(-1), "48,000");
+    await pick("Fu");
+    expect(`${width}: closed quad`, await row("Fu for sets", "Closed quad"), ["16", "32"]);
+    expect(`${width}: fu fit`, await fits(), true);
+    await page.screenshot({ path: `${out}/reference-fu-${width}.png` });
+    await pick("Hands");
     await sheet.getByText("Tanyao").or(sheet.getByText("All simples")).first().waitFor();
     await page.waitForLoadState("networkidle");
     expect(`${width}: example hands`, await sheet.getByRole("img", { name: /^Example/ }).count(), 35);

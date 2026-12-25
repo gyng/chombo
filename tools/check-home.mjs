@@ -62,8 +62,8 @@ const checks = {
     await table(page).waitFor();
     await page.goBack();
     await home(page).waitFor();
-    await more(page, "Yaku guide");
-    await page.getByRole("dialog", { name: "Yaku guide" }).waitFor();
+    await more(page, "Reference");
+    await page.getByRole("dialog", { name: "Reference" }).waitFor();
     await page.getByRole("button", { name: "Done" }).tap();
     await entry(page, "Scan with the camera").tap();
     await page.getByRole("dialog", { name: "Scan hand" }).waitFor();
@@ -151,8 +151,8 @@ const checks = {
       return picture.naturalWidth;
     }), 195);
     await page.screenshot({ path: "runs/screens/home/without.png" });
-    await more(page, "Yaku guide");
-    await page.getByRole("dialog", { name: "Yaku guide" }).waitFor();
+    await more(page, "Reference");
+    await page.getByRole("dialog", { name: "Reference" }).waitFor();
   },
   async fits() {
     for (const [width, height] of [[320, 568], [390, 664], [844, 390], [568, 320], [1280, 800]]) {

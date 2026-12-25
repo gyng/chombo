@@ -1,5 +1,5 @@
 import type { Tile } from "../score/tiles";
-import { Muted, Sheet, Title } from "../ui";
+import { Muted, Title } from "../ui";
 import s from "./app.module.css";
 import { handOf, RIICHI_GUIDE } from "./guide-hands";
 import type { Entry } from "./guide-hands";
@@ -34,12 +34,12 @@ function worth({ closed, open }: Entry): string {
   return open === closed ? amount(closed, "han") : `${amount(closed, "han")}, open ${open}`;
 }
 
-/** Every riichi yaku, cheapest first. */
-export const Guide = ({ onClose }: { readonly onClose: () => void }) => {
+/** Every riichi yaku with an example, cheapest first. */
+export const Guide = () => {
   "use no memo"; // The names depend on a setting the compiler cannot see.
   useLook();
   return (
-    <Sheet title="Yaku guide" onClose={onClose}>
+    <>
       <Muted>Each example ends with the winning tile, then any called sets. “Closed only” means it is lost once you call a tile.</Muted>
       {RIICHI_GUIDE.map(([heading, entries]) => (
         <section key={heading} aria-label={heading}>
@@ -56,6 +56,6 @@ export const Guide = ({ onClose }: { readonly onClose: () => void }) => {
           ))}
         </section>
       ))}
-    </Sheet>
+    </>
   );
 };

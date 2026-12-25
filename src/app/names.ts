@@ -120,6 +120,7 @@ const CHINESE_MELDS: Record<MeldType, Entry> = {
 };
 
 export const yakuName = (id: YakuId | YakumanId) => show(YAKU[id], "ja");
+export const romaji = (id: YakuId | YakumanId): string => YAKU[id][2];
 export const limitName = (id: Limit) => show(LIMITS[id], "ja");
 export const doraName = (id: keyof typeof DORA) => show(DORA[id], "ja");
 export const meldName = (type: MeldType, rules: RulesetId) =>

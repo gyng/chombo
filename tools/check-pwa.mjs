@@ -72,7 +72,7 @@ const checks = {
   },
   async shortcuts() {
     const page = await open(`${plain.url}?do=guide`);
-    await page.getByRole("dialog", { name: "Yaku guide" }).waitFor();
+    await page.getByRole("dialog", { name: "Reference" }).waitFor();
     expect("a shortcut is forgotten once followed", page.url(), plain.url);
   },
   async sharing() {

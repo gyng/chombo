@@ -1,6 +1,6 @@
 import {
   Button as ThemeButton, Dialog as ThemeDialog, DropdownMenu, Heading, IconButton, SegmentedControl, Select, Slider as ThemeSlider,
-  Switch as ThemeSwitch, Text, Theme,
+  Switch as ThemeSwitch, Table, Text, Theme,
 } from "@radix-ui/themes";
 import { Dialog } from "radix-ui";
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -297,6 +297,32 @@ const Dropdown = memo(({ label, value, options, onChange, prominent }: PickProps
     </Select.Content>
   </Select.Root>
 ));
+
+interface GridProps {
+  /** Read out, not shown. */
+  readonly label: string;
+  readonly columns: readonly ReactNode[];
+  /** The first cell of each names the row. */
+  readonly rows: readonly (readonly ReactNode[])[];
+}
+
+/** Figures to look up. */
+export const Grid = ({ label, columns, rows }: GridProps) => (
+  <Table.Root size="1" className={s.grid}>
+    <caption className={s.unseen}>{label}</caption>
+    <Table.Header>
+      <Table.Row>{columns.map((column, index) => <Table.ColumnHeaderCell key={index}>{column}</Table.ColumnHeaderCell>)}</Table.Row>
+    </Table.Header>
+    <Table.Body>
+      {rows.map(([name, ...cells], index) => (
+        <Table.Row key={index}>
+          <Table.RowHeaderCell>{name}</Table.RowHeaderCell>
+          {cells.map((cell, column) => <Table.Cell key={column}>{cell}</Table.Cell>)}
+        </Table.Row>
+      ))}
+    </Table.Body>
+  </Table.Root>
+);
 
 interface SheetProps {
   readonly title: string;

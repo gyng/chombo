@@ -33,7 +33,7 @@ Chombo can be installed like an app: open **More → Install app**. It then open
 - **Explains the score:** Scholar mode shows why each yaku counts and where the fu comes from.
 - **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks.
 - **Suggests a discard** when your hand isn't finished, going for the fastest way to ready.
-- **Teaches the yaku** with a guide and an example of each.
+- **Has a reference:** every yaku with an example, a points table by han and fu, and how fu add up. It is under **More**.
 - **Celebrates:** six win styles, from Inferno to Bowling alley to a pixel dragon, called out by an anime girl or a yakuza.
 - **Has a dragon.** Poke it, stroke it, throw it around or feed it. Give it orders in **More → Dragon**, and change its look, colors and mood in Settings.
 - **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
@@ -48,7 +48,7 @@ Riichi (Tenhou rules), Hong Kong, Singapore, Taiwan, Chinese official and Americ
 
 - House rules differ, above all in Singapore and Taiwan, so check a hand you know first.
 - American hands come from a yearly card, so you enter the value from your card and Chombo works out the payments.
-- The scoreboard, yaku guide, discard suggestions and whole-table photo are for riichi only.
+- The scoreboard, reference, discard suggestions and whole-table photo are for riichi only.
 - Not covered: liability payments (pao), nagashi mangan, renhou and three-player games.
 
 ## How well does it read tiles?
