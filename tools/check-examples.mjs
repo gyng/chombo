@@ -21,7 +21,7 @@ async function open(width = 390) {
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => expect("no errors", String(error), ""));
   page.on("console", (m) => m.type() === "error" && !page.offline && expect("no errors", m.text(), ""));
-  await page.goto(site);
+  await page.goto(`${site}?do=hand`);
   return page;
 }
 const strip = (page) => page.getByRole("region", { name: "Examples" });
@@ -59,7 +59,7 @@ const checks = [
     await score(page).waitFor();
     await page.getByRole("button", { name: "Clear" }).click();
     expect("own photo: examples step aside", await strip(page).count(), 0);
-    await page.reload();
+    await page.goto(`${site}?do=hand`);
     expect("own photo: and stay away", await strip(page).count(), 0);
     await page.getByRole("button", { name: "East", exact: true }).click();
     await page.getByRole("button", { name: "Menu" }).click();

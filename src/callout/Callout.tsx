@@ -4,6 +4,7 @@ import { plainName } from "../app/names";
 import { formatPoints } from "../app/words";
 import { Button, FullScreen } from "../ui";
 import s from "./callout.module.css";
+import { openDragonStage } from "./dragon";
 import { MANNERS } from "./show";
 import type { Show } from "./show";
 import { hush, prepare, say, sound } from "./sound";
@@ -45,7 +46,7 @@ const wait = (seconds: number) => new Promise<void>((done) => setTimeout(done, s
 
 /** Announce a win: the call, each yaku, then the points. Tap to skip ahead, and again to close. */
 export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), host = useRef<HTMLDivElement>(null);
   const [landed, setLanded] = useState(0);
   const [part, setPart] = useState<"call" | "list" | "end">("call");
   const [plain, setPlain] = useState(false);
@@ -55,7 +56,8 @@ export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
     const manner = MANNERS[show.style];
     let stage: Stage | null = null;
     try {
-      stage = openStage(canvas.current!, MAKERS[show.style], { tier: show.tier, tileUrl, calm: isCalm(), winds: show.dragons });
+      const options = { tier: show.tier, tileUrl, calm: isCalm(), winds: show.dragons };
+      stage = show.style === "dragon" ? openDragonStage(host.current!, options) : openStage(canvas.current!, MAKERS[show.style], options);
     } catch (error) {
       console.warn("No WebGL, so the win is shown without effects.", error);
       setPlain(true);
@@ -67,7 +69,7 @@ export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
       setLanded(show.beats.length);
       stage?.end();
       for (const [effect, from, volume] of manner.closing) if (show.tier >= from) void sound(voice, effect, volume);
-      if (show.tier >= 6) void wait(0.5).then(() => { if (mine === run) void sound(voice, "roar", 0.9); });
+      if (show.tier >= 6 && show.style !== "dragon") void wait(0.5).then(() => { if (mine === run) void sound(voice, "roar", 0.9); });
       await wait(manner.lead);
       if (mine !== run) return;
       setPart("end");
@@ -119,7 +121,7 @@ export const Callout = ({ show, voice, tileUrl, onClose }: CalloutProps) => {
   return (
     <FullScreen title={`${show.limit ? plainName(show.limit.name) : "Win"}, ${formatPoints(show.points)} points`} onClose={onClose}>
       <div className={s.stage} data-tier={show.tier} data-style={show.style} data-part={part} onClick={() => (done ? onClose() : skip.current())}>
-        <canvas ref={canvas} aria-hidden="true" />
+        {show.style === "dragon" ? <div ref={host} className={s.dragon} aria-hidden="true" /> : <canvas ref={canvas} aria-hidden="true" />}
         {plain && <p className={s.word}>{done ? show.limit?.letters ?? show.call.letters : show.call.letters}</p>}
         <div className={s.words}>
           <ol>

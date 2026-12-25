@@ -1,0 +1,137 @@
+.home {
+  position: relative;
+  height: 100dvh;
+  min-height: 300px;
+  overflow: hidden;
+  color: var(--gray-12);
+  background: #05070c;
+  user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.title {
+  position: absolute;
+  inset: calc(4.5dvh + env(safe-area-inset-top)) 0 auto;
+  display: grid;
+  justify-items: center;
+}
+.home[data-pixels="true"] .title {
+  text-shadow: 4px 4px 0 #000;
+}
+.home:is([data-look="vector"], [data-look="cockpit"]) .title {
+  text-shadow: 0 0 5px var(--cyan, #22d3ff), 0 0 22px var(--cyan, #22d3ff);
+}
+.moves {
+  position: absolute;
+  top: calc(4.5dvh + min(88px, 21.5vw, 24dvh) + 14px + env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+}
+.moves button {
+  background: #0d121cd9;
+}
+
+.menu {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  width: min(100%, 460px);
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.entry {
+  padding: 9px 12px 13px;
+  border: 0;
+  color: inherit;
+  background: #0d121c;
+  box-shadow: inset 0 0 0 2px #ffffff44, inset 0 -5px 0 #00000055, 0 0 0 2px #000, 4px 6px 0 #00000099;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 220ms var(--firm), box-shadow 120ms;
+}
+.entry span,
+.entry small {
+  display: block;
+}
+.entry small {
+  color: var(--gray-11);
+  font-size: 12px;
+  font-weight: 400;
+}
+.entry:active:not(:disabled) {
+  box-shadow: inset 0 0 0 2px #ffffff88, inset 0 -1px 0 #00000055, 0 0 0 2px #000, 1px 1px 0 #00000099;
+  transform: translate(3px, 5px);
+  transition-duration: 40ms;
+}
+.entry:disabled {
+  color: var(--gray-11);
+  cursor: default;
+}
+.entry[data-first="true"] {
+  grid-column: 1 / -1;
+  color: var(--on-accent);
+  background: var(--accent);
+  font-size: 20px;
+  text-align: center;
+}
+.entry[data-first="true"] small {
+  color: inherit;
+}
+.home button:focus-visible {
+  outline: 3px solid #4aa3ff;
+  outline-offset: 2px;
+}
+.footer {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.footer button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  color: inherit;
+  background: none;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .entry:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 2px #ffffffaa, inset 0 -5px 0 #00000055, 0 0 0 2px #000, 4px 6px 0 #00000099;
+  }
+  .footer button:hover {
+    text-decoration: underline;
+  }
+}
+/* Sideways, the title and the dragon keep the left and the menu takes the right. */
+@media (max-height: 500px) {
+  .title {
+    right: auto;
+    left: max(24px, env(safe-area-inset-left));
+  }
+  .moves {
+    right: auto;
+    left: max(24px, env(safe-area-inset-left));
+  }
+  .menu {
+    inset: 0 0 0 auto;
+    align-content: center;
+    width: 46%;
+    margin: 0;
+  }
+  .entry {
+    padding: 6px 12px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry {
+    transition: none;
+  }
+}

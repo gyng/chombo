@@ -52,6 +52,12 @@ function knock(hit: Hit, force: number, x = innerWidth / 2, delay = 0) {
   source.start(context.currentTime + delay);
 }
 const buzz = (pattern: number | number[]) => { if (on()) navigator.vibrate?.(pattern); };
+/** A click for something outside the page's own buttons. Silent until the first tap, as browsers insist. */
+export function clack(hit: Hit, force: number, delay = 0) {
+  if (!navigator.userActivation?.hasBeenActive) return;
+  knock(hit, force, undefined, delay);
+  if (delay === 0) buzz(8);
+}
 
 // ---- Movement
 

@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { rankDiscards } from "../score/discard";
 import { scoreHand } from "../score/score";
@@ -44,11 +45,19 @@ import { askToInstall, openedFor, putOff, sharedPhoto, updateNow, useAwake, useI
 import { meldName, plainName, useLook, windName, yakuName } from "./names";
 import type { Look } from "./names";
 import { Wordmark } from "../ui/Wordmark";
+import { savedDragon, saveDragon } from "../dragon/dragon";
+import type { DragonStyle } from "../dragon/dragon";
+import { Home } from "./Home";
+import type { HomeEntry } from "./Home";
 import { Discards } from "./Discards";
 import { WINDS } from "./words";
 
 const PICKER = ["1234056789m", "1234056789p", "1234056789s", "1234567z"].map(parseTiles);
 
+
+const HomeIcon = () => (
+  <svg viewBox="0 0 12 12" width="18" height="18" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true"><path d="M5 1h2v1h1v1h1v1h1v1h1v1h-1v5H7V8H5v3H2V6H1V5h1V4h1V3h1V2h1z" /></svg>
+);
 
 /** Browsers only allow this on a secure page. Without it, the phone's own camera is used. */
 const canShowCamera = () => navigator.mediaDevices?.getUserMedia !== undefined;
@@ -68,6 +77,13 @@ const flagName = (flag: (typeof FLAGS)[number], { win, seatWind }: Draft, _: Loo
   firstTurn: seatWind === 0 ? "tenhou" : "chiihou",
 } as const)[flag]));
 
+const BUSY_KEY = "chombo.busy";
+/** Straight to the table when there is something on it, or when that is what the app was opened for. index.html decides the same way. */
+const startsAtHome = () => !/[?&]do=/.test(location.search) && !sessionStorage.getItem(BUSY_KEY)
+  && (localStorage.getItem("chombo.game") ?? "[]") === "[]";
+/** Whether this step of the browser's history is the table. */
+const atTable = () => (history.state as { table?: boolean } | null)?.table === true;
+
 const MODE_KEY = "chombo.mode";
 const NO_BONUS = { flowers: [], animals: [] } as Pick<Draft, "flowers" | "animals">;
 
@@ -80,6 +96,29 @@ const Callout = lazy(() => import("../callout/Callout").then((module) => ({ defa
 
 export function App() {
   const look = useLook();
+  const [atHome, setAtHome] = useState(startsAtHome);
+  useEffect(() => {
+    const moved = () => { setAtHome(!atTable()); window.scrollTo({ top: 0 }); };
+    addEventListener("popstate", moved);
+    return () => removeEventListener("popstate", moved);
+  }, []);
+  /** The phone's own back button then leads home. */
+  const toTable = () => {
+    if (!atHome) return;
+    history.pushState({ table: true }, "");
+    setAtHome(false);
+    window.scrollTo({ top: 0 });
+  };
+  const goHome = () => {
+    if (atTable()) return history.back();
+    setAtHome(true);
+    window.scrollTo({ top: 0 });
+  };
+  const [dragon, setDragon] = useState(savedDragon);
+  const changeDragon = (next: DragonStyle) => {
+    saveDragon(next);
+    setDragon(next);
+  };
   const windOptions = windsIn(look);
   const [chosen, setChosen] = useState(savedRuleset);
   const [entered, setDraft] = useState(() => savedDraft(chosen) ?? underRules(EMPTY, chosen));
@@ -425,6 +464,7 @@ export function App() {
   const blank = draft.concealed.length + draft.melds.length + draft.dora.length + draft.ura.length + draft.flowers.length + draft.animals.length === 0
     && !(rules === "american" && (draft.jokerless || draft.cardValue !== EMPTY.cardValue))
     && Object.keys(photos).length === 0;
+  useEffect(() => sessionStorage.setItem(BUSY_KEY, settled && !blank ? "yes" : ""), [settled, blank]);
   const from = draft.win === "ron" && discarder !== winner ? discarder : null;
   const asks = game === null || game.over || left > 0 ? null
     : winner === null ? "Choose who won"
@@ -494,10 +534,49 @@ export function App() {
   });
   useEffect(() => opened(), []);
 
+  const newGames = [
+    { label: "East and South", onSelect: () => { start(newGame(1)); toTable(); } },
+    { label: "East only", onSelect: () => { start(newGame(0)); toTable(); } },
+  ];
+  const openCamera = () => {
+    if (canShowCamera()) {
+      warm(deal.bonus !== undefined);
+      setCameraOpen(true);
+      return;
+    }
+    // The phone only opens its camera from a tap, so the table has to be there before this one is over.
+    flushSync(toTable);
+    phoneCamera.current?.click();
+  };
+  const riichiOnly = rules === "riichi";
+  const entries: HomeEntry[] = [
+    rules === "american" ? { label: "Score a win", hint: "From your card", onSelect: toTable } : { label: "Scan a hand", hint: "Photograph it and see who pays what", onSelect: openCamera },
+    ...(rules === "american" ? [] : [{ label: "Type a hand", hint: riichiOnly ? "Or see what to throw" : "Tap in the tiles", onSelect: toTable }]),
+    ...(game ? [{ label: "Back to the game", hint: "Four players", onSelect: toTable }]
+      : riichiOnly ? [{ label: "Keep score", hint: "For four players", choices: newGames }] : []),
+    ...(riichiOnly ? [{ label: "Yaku guide", hint: "Every winning hand", onSelect: () => setGuideOpen(true) }] : []),
+    { label: "Play", hint: "Coming later" },
+  ];
+
   return (
+    <>
+    {atHome ? (
+      <Home
+        entries={entries}
+        footer={[
+          { label: "Rules and settings", onSelect: () => setSettingsOpen(true) },
+          ...(install.how ? [{ label: "Install", onSelect: () => (install.how === "ask" ? askToInstall() : setStepsOpen(true)) }] : []),
+        ]}
+        dragon={dragon} onDragon={changeDragon} voice={voice}
+        covered={cameraOpen || guideOpen || won !== null}
+      />
+    ) : (
     <div className={s.page}>
       <header className={s.header}>
-        <Wordmark />
+        <span className={s.brand}>
+          <button type="button" className={s.toHome} aria-label="Home" onClick={goHome}><HomeIcon /></button>
+          <Wordmark shape={look.title} />
+        </span>
         <span className={s.actions}>
         {!game && <Pick prominent label="Rules" value={rules} options={RULESETS} onChange={changeRules} />}
         <Menu
@@ -540,7 +619,7 @@ export function App() {
               primary
               camera
               inputRef={phoneCamera}
-              onOpen={canShowCamera() ? () => { warm(deal.bonus !== undefined); setCameraOpen(true); } : undefined}
+              onOpen={canShowCamera() ? openCamera : undefined}
               disabled={busy}
               onPhoto={(file) => takePhoto(file, "hand")}
             >
@@ -749,57 +828,6 @@ export function App() {
         </div>
       </main>
 
-      {cameraOpen && (
-        <Suspense>
-        <Camera
-          deal={deal}
-          onClose={() => setCameraOpen(false)}
-          seatWind={draft.seatWind}
-          onPhoto={(photo, shot) => { setCameraOpen(false); void takePhoto(photo, "hand", shot); }}
-          onFallBack={() => { setCameraOpen(false); phoneCamera.current?.click(); }}
-        />
-        </Suspense>
-      )}
-
-      {guideOpen && <Suspense><Guide onClose={() => setGuideOpen(false)} /></Suspense>}
-
-      {stepsOpen && (
-        <Sheet title="Install Chombo" onClose={() => setStepsOpen(false)}>
-          <ol className={s.steps}>
-            <li>Tap the Share button in your browser.</li>
-            <li>Choose “Add to Home Screen”.</li>
-            <li>Tap Add.</li>
-          </ol>
-          <Muted>It then opens full screen and works without a signal. Keep it open for a minute the first time, while it fetches what it needs to read photos.</Muted>
-        </Sheet>
-      )}
-
-      {install.update && (
-        <div className={s.notice} role="status">
-          <span>A new version is ready</span>
-          <span className={s.actions}>
-            <Button onClick={putOff}>Later</Button>
-            <Button look="primary" onClick={updateNow}>Update</Button>
-          </span>
-        </div>
-      )}
-
-      {settingsOpen && (
-        <Suspense>
-        <SettingsSheet
-          style={style} onStyle={changeStyle} voice={voice} onVoice={changeVoice}
-          onPreview={(yakuman) => { setSettingsOpen(false); preview(style, yakuman); }}
-          onClose={() => setSettingsOpen(false)}
-        />
-        </Suspense>
-      )}
-
-      {won && (
-        <Suspense>
-          <Callout {...won} voice={voice} onClose={() => setWon(null)} />
-        </Suspense>
-      )}
-
       <footer className={s.dock}>
         <div aria-live="polite" className={s.answer}>
           {crowded !== null ? (
@@ -847,6 +875,60 @@ export function App() {
         </span>
       </footer>
     </div>
+    )}
+
+      {cameraOpen && (
+        <Suspense>
+        <Camera
+          deal={deal}
+          onClose={() => setCameraOpen(false)}
+          seatWind={draft.seatWind}
+          onPhoto={(photo, shot) => { setCameraOpen(false); toTable(); void takePhoto(photo, "hand", shot); }}
+          onFallBack={() => { flushSync(() => { setCameraOpen(false); toTable(); }); phoneCamera.current?.click(); }}
+        />
+        </Suspense>
+      )}
+
+      {guideOpen && <Suspense><Guide onClose={() => setGuideOpen(false)} /></Suspense>}
+
+      {stepsOpen && (
+        <Sheet title="Install Chombo" onClose={() => setStepsOpen(false)}>
+          <ol className={s.steps}>
+            <li>Tap the Share button in your browser.</li>
+            <li>Choose “Add to Home Screen”.</li>
+            <li>Tap Add.</li>
+          </ol>
+          <Muted>It then opens full screen and works without a signal. Keep it open for a minute the first time, while it fetches what it needs to read photos.</Muted>
+        </Sheet>
+      )}
+
+      {install.update && (
+        <div className={s.notice} role="status">
+          <span>A new version is ready</span>
+          <span className={s.actions}>
+            <Button onClick={putOff}>Later</Button>
+            <Button look="primary" onClick={updateNow}>Update</Button>
+          </span>
+        </div>
+      )}
+
+      {settingsOpen && (
+        <Suspense>
+        <SettingsSheet
+          rules={game ? null : rules} onRules={changeRules} dragon={dragon} onDragon={changeDragon}
+          style={style} onStyle={changeStyle} voice={voice} onVoice={changeVoice}
+          onPreview={(yakuman) => { setSettingsOpen(false); preview(style, yakuman); }}
+          onClose={() => setSettingsOpen(false)}
+        />
+        </Suspense>
+      )}
+
+      {won && (
+        <Suspense>
+          <Callout {...won} voice={voice} onClose={() => setWon(null)} />
+        </Suspense>
+      )}
+    </>
   );
 }
 

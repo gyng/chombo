@@ -22,7 +22,7 @@ async function open(rules, width = 390) {
   page.setDefaultTimeout(10000);
   page.on("pageerror", (error) => problems.push(String(error)) && console.log("FAIL", error));
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()) && console.log("FAIL", m.text()));
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(`http://localhost:${PORT}/?do=hand`);
   await page.getByRole("combobox", { name: "Rules" }).filter({ hasText: "Riichi" }).click();
   if (rules === "Taiwan") await page.waitForTimeout(300), await page.screenshot({ path: `${out}/rules-list.png` });
   await page.getByRole("option", { name: rules, exact: true }).click();

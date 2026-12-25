@@ -18,7 +18,7 @@ export function tierOf(points: number, yakuman: boolean): Tier {
 
 /** From cool to silly. The last one picks for you. */
 export const STYLES = [
-  ["neon", "Neon city"], ["inferno", "Inferno"], ["showdown", "Anime showdown"], ["bowling", "Bowling alley"],
+  ["neon", "Neon city"], ["inferno", "Inferno"], ["dragon", "Pixel dragon"], ["showdown", "Anime showdown"], ["bowling", "Bowling alley"],
   ["fever", "Pachinko fever"], ["random", "Surprise me"],
 ] as const;
 export type StyleName = (typeof STYLES)[number][0];
@@ -41,6 +41,7 @@ interface Manner {
 export const MANNERS: Record<PlayedStyle, Manner> = {
   neon: { opening: null, closing: [["synth", 0, 0.7], ["lightning", 4, 0.4]], lead: 0, cheers: [] },
   inferno: { opening: null, closing: [["slam", 0, 0.55], ["fire", 2, 0.55], ["lightning", 4, 0.55], ["blast", 6, 0.8]], lead: 0, cheers: [] },
+  dragon: { opening: null, closing: [["slam", 0, 0.5], ["roar", 0, 0.6], ["fire", 1, 0.55], ["lightning", 4, 0.5], ["blast", 6, 0.7]], lead: 0, cheers: [] },
   showdown: { opening: "murmur", closing: [["sting", 0, 0.7], ["lightning", 2, 0.6]], lead: 0, cheers: [] },
   bowling: {
     opening: "rolling", closing: [["strike", 0, 0.8], ["fanfare", 2, 0.45]], lead: 0.55,

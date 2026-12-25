@@ -8,16 +8,22 @@ export const NAMES = [
 ] as const;
 export type Names = (typeof NAMES)[number][0];
 
+/** The shapes the title's pixels can take, with what the font calls them. */
+export const TITLES = [["square", "Square"], ["circle", "Circle"], ["grid", "Grid"], ["triangle", "Triangle"], ["line", "Line"], ["mixed", "Mixed"]] as const;
+export type Title = (typeof TITLES)[number][0];
+
 /** How names and tiles are shown. Kept outside React, because the win callout is planned outside it too. */
 export interface Look {
   readonly names: Names;
   /** Numbers and letters in the corners of the tiles. */
   readonly marks: boolean;
+  readonly title: Title;
 }
 
 const stored = (key: string) => (typeof localStorage === "undefined" ? null : localStorage.getItem(key));
 let look: Look = {
   names: NAMES.find(([id]) => id === stored("chombo.language"))?.[0] ?? "both", marks: stored("chombo.marks") === "on",
+  title: TITLES.find(([id]) => id === stored("chombo.title"))?.[0] ?? "square",
 };
 const watching = new Set<() => void>();
 export const currentLook = () => look;
@@ -25,6 +31,7 @@ export function changeLook(change: Partial<Look>) {
   look = { ...look, ...change };
   localStorage.setItem("chombo.language", look.names);
   localStorage.setItem("chombo.marks", look.marks ? "on" : "off");
+  localStorage.setItem("chombo.title", look.title);
   for (const changed of watching) changed();
 }
 export const useLook = () => useSyncExternalStore((changed) => {

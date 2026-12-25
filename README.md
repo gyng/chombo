@@ -6,18 +6,20 @@
 
 Your photos are read on your phone and never uploaded.
 
+<img src="docs/images/home.jpg" width="300" alt="The home screen: a pixel art dragon made of mahjong tiles in front of the moon, above a menu">
+
 | Line up the tiles | Check what it read | A yakuman |
 |:---:|:---:|:---:|
 | <img src="docs/images/camera.jpg" width="240" alt="The camera with outlines for the dora, hand, winning tile and called sets"> | <img src="docs/images/check.jpg" width="240" alt="Tiles cropped from the photo above the tiles they were read as, with two marked as unsure"> | <img src="docs/images/yakuman.jpg" width="240" alt="Golden letters, dragons and flying tiles over a 48,000 point win"> |
 
 ## How to use it
 
-1. Tap **Scan hand** and line the tiles up with the outlines. Leave a gap before the winning tile. You can also choose a photo, or tap the tiles in.
+1. Tap **Scan a hand** and line the tiles up with the outlines. Leave a gap before the winning tile. You can also choose a photo, or tap the tiles in with **Type a hand**.
 2. Compare the tiles with your photo. Any marked **?** are ones it wasn't sure of. Tap a tile to swap it.
 3. Tap **Score**, then set riichi, winds and how the hand was won.
 4. Tap **Show win** for the fireworks.
 
-No tiles handy? Tap one of the example hands on the start screen.
+No tiles handy? Tap **Type a hand** and try one of the example hands.
 
 To keep it handy, use **Add to Home Screen** in your browser's menu.
 
@@ -32,7 +34,8 @@ Chombo can be installed like an app: open **Menu → Install app**. It then open
 - **Keeps score** for a four-player riichi game: points, dealer, honba and riichi sticks.
 - **Suggests a discard** when your hand isn't finished, going for the fastest way to ready.
 - **Teaches the yaku** with a guide and an example of each.
-- **Celebrates:** five win styles, from Inferno to Bowling alley, called out by an anime girl or a yakuza.
+- **Celebrates:** six win styles, from Inferno to Bowling alley to a pixel dragon, called out by an anime girl or a yakuza.
+- **Has a dragon.** Poke it, stroke it, throw it around or feed it. Change its look, colors and mood in Settings.
 - **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
 
 | Every yaku and fu explained | Keeping score |
@@ -41,7 +44,7 @@ Chombo can be installed like an app: open **Menu → Install app**. It then open
 
 ## Rules
 
-Riichi (Tenhou rules), Hong Kong, Singapore, Taiwan, Chinese official and American. Switch with the button at the top.
+Riichi (Tenhou rules), Hong Kong, Singapore, Taiwan, Chinese official and American. Switch in **Rules and settings**, or with the button at the top of the scoring screen.
 
 - House rules differ, above all in Singapore and Taiwan, so check a hand you know first.
 - American hands come from a yearly card, so you enter the value from your card and Chombo works out the payments.

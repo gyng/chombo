@@ -17,7 +17,7 @@ async function open(options = {}, before = () => {}, argument) {
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   await page.addInitScript(before, argument);
-  await page.goto("http://localhost:4407/");
+  await page.goto("http://localhost:4407/?do=hand");
   return page;
 }
 const button = (page, name) => page.getByRole("button", { name, exact: true });

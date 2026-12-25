@@ -45,8 +45,17 @@
         .shell i { display: block; height: 40px; border-radius: 6px; background: rgb(128 128 128 / 0.14); }
         .shell div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
         .shell > i { width: 172px; margin-left: auto; }
+        /* The home screen is dark. The table shows instead when something was left on it, as App.tsx decides too. */
+        .night { position: fixed; inset: 0; background: #05070c; }
+        .night + .shell { visibility: hidden; }
         @media (max-height: 740px) and (orientation: portrait) { .shell { padding-top: 6px; } .shell div { margin-top: 6px; } }
       </style>
+      <script>
+        try {
+          if (!/[?&]do=/.test(location.search) && !sessionStorage.getItem("chombo.busy") && (localStorage.getItem("chombo.game") || "[]") === "[]")
+            document.currentScript.insertAdjacentHTML("afterend", '<div class="night"></div>');
+        } catch {}
+      </script>
       <div class="shell" aria-hidden="true"><i></i><div><i></i><i></i></div></div>
     </div>
     <noscript>Chombo is a mahjong score calculator that reads a photo of the winning hand. It needs JavaScript to run.</noscript>

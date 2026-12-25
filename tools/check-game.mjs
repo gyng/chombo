@@ -20,7 +20,7 @@ const open = async (storage = {}) => {
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("pageerror", (error) => { failed++; console.log("FAIL", error); });
-  await page.goto("http://localhost:4402/");
+  await page.goto("http://localhost:4402/?do=hand");
   return page;
 };
 const doubts = (page) => page.locator("footer [aria-live] > p").nth(1).innerText();

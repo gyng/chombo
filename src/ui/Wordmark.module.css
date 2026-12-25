@@ -10,7 +10,6 @@
 .wordmark {
   flex: none;
   font: 400 22px/28px "GeistPixelWordmark", var(--default-font-family);
-  font-variation-settings: "ELSH" 1;
   color: var(--fg);
   white-space: nowrap;
   cursor: default;
@@ -19,8 +18,15 @@
   touch-action: manipulation;
 }
 
+.wordmark[data-big="true"] {
+  font-size: min(88px, 21.5vw, 24dvh);
+  line-height: 1;
+  text-align: center;
+}
+
 .wordmark span {
   display: inline-block;
+  font-variation-settings: "ELSH" var(--shape);
 }
 
 /* Each letter starts at its own time and runs at its own speed, so they never

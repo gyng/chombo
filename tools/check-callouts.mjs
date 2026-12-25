@@ -45,7 +45,7 @@ async function play(win, options = {}) {
     const real = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type.startsWith("webgl") ? null : real.call(this, type, ...rest); };
   });
-  await page.goto(`http://localhost:${port}/`);
+  await page.goto(`http://localhost:${port}/?do=hand`);
   const picker = page.locator("section[aria-label=Hand] > div").last();
   for (const tile of names(win.hand)) await picker.getByRole("button", { name: tile, exact: true }).click();
   // The dealer would win half as much again.

@@ -19,7 +19,7 @@ try {
     page.setDefaultTimeout(15000);
     page.on("pageerror", (error) => { failed++; console.log("FAIL", width, String(error)); });
     page.on("console", (m) => { if (m.type() === "error") { failed++; console.log("FAIL", width, m.text()); } });
-    await page.goto("http://localhost:4404/");
+    await page.goto("http://localhost:4404/?do=hand");
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("menuitem", { name: "Yaku guide" }).click();
     const sheet = page.getByRole("dialog");

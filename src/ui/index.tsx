@@ -23,6 +23,11 @@ export const Design = ({ children }: { readonly children: ReactNode }) => {
   );
 };
 
+/** Part of the page that is always dark. */
+export const Dark = ({ children }: { readonly children: ReactNode }) => (
+  <Theme asChild appearance="dark" accentColor="gray" grayColor="gray" radius="medium" hasBackground={false}>{children}</Theme>
+);
+
 const LOOKS = {
   /** The main thing to do on the screen. One at a time. */
   primary: { variant: "solid", highContrast: true },

@@ -9,7 +9,7 @@ const open = async (colorScheme = "light", width = 390) => {
   const page = await (await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme })).newPage();
   page.on("pageerror", (error) => console.log("ERROR", String(error)));
   page.on("console", (m) => m.type() === "error" && console.log("ERROR", m.text()));
-  await page.goto("http://localhost:4413/");
+  await page.goto("http://localhost:4413/?do=hand");
   await page.getByRole("button", { name: "Simple" }).waitFor();
   await page.waitForTimeout(500);
   return page;

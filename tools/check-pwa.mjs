@@ -25,6 +25,7 @@ const expect = (name, got, want) => {
   failed ||= !ok;
 };
 const open = async (url, options = {}, setup) => {
+  if (!url.includes("?")) url += "?do=hand";
   const context = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
@@ -106,7 +107,7 @@ const checks = {
     await page.goto(`${weak.url}examples/simple.jpg`);
     weak.stuck = true;
     const began = Date.now();
-    await page.goto(weak.url);
+    await page.goto(`${weak.url}?do=hand`);
     await page.getByRole("button", { name: "Scan hand" }).waitFor();
     expect("opens though the network never answers", Date.now() - began < 10000, true);
   },

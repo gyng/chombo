@@ -22,7 +22,7 @@ for (const [name, table] of [["guide-portrait", false], ["table-portrait", true]
       return canvas.captureStream(10);
     };
   }, `data:image/jpeg;base64,${readFileSync(`data/${name}.jpg`, "base64")}`);
-  await page.goto(`http://localhost:${process.argv[2] ?? 4394}/`);
+  await page.goto(`http://localhost:${process.argv[2] ?? 4394}/?do=hand`);
   await page.getByRole("button", { name: "Scan hand" }).click();
   if (table) await page.getByRole("radio", { name: "Whole table" }).click();
   await page.waitForFunction(() => window.times.length >= 5, null, { timeout: 9000 }).catch(async () => console.log("  stalled", await page.evaluate(() => [window.times, document.querySelector("video").readyState, document.querySelector("video").videoWidth, document.hidden])));

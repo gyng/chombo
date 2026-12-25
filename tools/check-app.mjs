@@ -37,7 +37,7 @@ async function open(width, height, picture, options = {}) {
       return window.camera;
     };
   }, picture && `data:image/jpeg;base64,${readFileSync(picture, "base64")}`);
-  await page.goto("http://localhost:4391/");
+  await page.goto("http://localhost:4391/?do=hand");
   return page;
 }
 const labels = (page, section) =>

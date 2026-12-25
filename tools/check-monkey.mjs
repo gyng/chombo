@@ -14,7 +14,7 @@ const open = async (width, height, rules, extra = {}) => {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("no", "NotAllowedError"); }; });
-  await page.goto("http://localhost:4424/");
+  await page.goto("http://localhost:4424/?do=hand");
   if (rules) {
     await page.getByRole("combobox", { name: "Rules" }).tap();
     await page.getByRole("option", { name: rules }).tap();
@@ -49,7 +49,7 @@ async function monkey(seed, [width, height, rules]) {
       const text = document.body.innerText;
       if (/NaN|undefined|Infinity|\[object/.test(text)) odd.push(`nonsense: ${text.match(/.{0,30}(NaN|undefined|Infinity|\[object).{0,30}/)[0]}`);
       if (document.documentElement.scrollWidth > innerWidth + 1) odd.push(`wider than the screen by ${document.documentElement.scrollWidth - innerWidth}`);
-      if (!document.querySelector("header")) odd.push("the page is gone");
+      if (!document.querySelector("main")) odd.push("the page is gone");
     }
     return { taps, odd };
   }, seed);

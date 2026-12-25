@@ -34,7 +34,7 @@ async function open(name) {
     };
   }, `data:image/jpeg;base64,${readFileSync("data/guide-portrait.jpg", "base64")}`);
   const began = Date.now();
-  await page.goto(site);
+  await page.goto(`${site}?do=hand`);
   await page.getByRole("button", { name: "Scan hand" }).waitFor();
   console.log(`     ${name}: ready in ${Date.now() - began} ms`);
   return page;

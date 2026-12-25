@@ -18,7 +18,7 @@ const checks = [
     const page = await context.newPage();
     page.setDefaultTimeout(40000);
     page.on("pageerror", (error) => expect("no errors", String(error), ""));
-    await page.goto(site);
+    await page.goto(`${site}?do=hand`);
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     const scan = async () => {
@@ -33,13 +33,16 @@ const checks = [
     // Stopping the server is surer than pretending: a service worker can slip past a pretended outage.
     server.httpServer.close();
     server.httpServer.closeAllConnections();
-    await page.reload();
+    await page.goto(`${site}?do=hand`);
     expect("no signal: opens and scans", await scan(), "5,800");
     expect("no signal: every tile is drawn", await page.locator("[data-tile] img").evaluateAll((all) => all.filter((img) => !img.naturalWidth).length), 0);
     await page.getByRole("button", { name: "Menu" }).tap();
     await page.getByRole("menuitem", { name: "Yaku guide" }).tap();
     // Fails here if it never opens.
     await page.getByRole("dialog", { name: "Yaku guide" }).getByRole("heading", { name: "Yakuman" }).waitFor();
+    await page.goto(site);
+    await page.locator("[data-dragon=shown]").waitFor();
+    expect("no signal: the dragon comes too", await page.locator("[data-dragon] canvas").count(), 3);
   },
 ];
 // First, while the server is still there.
@@ -47,7 +50,7 @@ for (const [width, height] of [[390, 664], [390, 844], [320, 568], [844, 390]]) 
   const page = await (await browser.newContext({ viewport: { width, height }, serviceWorkers: "block" })).newPage();
   let release;
   await page.route("**/assets/index-*.js", async (route) => { await new Promise((go) => (release = go)); await route.continue(); });
-  await page.goto(site, { waitUntil: "commit" });
+  await page.goto(`${site}?do=hand`, { waitUntil: "commit" });
   await page.locator(".shell").waitFor();
   const boxes = (all) => all.map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round); });
   const outline = await page.locator(".shell div i").evaluateAll(boxes);

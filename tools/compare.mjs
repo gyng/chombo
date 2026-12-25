@@ -22,7 +22,7 @@ async function round(i) {
     const after = await busy();
     for (const [label, key] of [["", "TaskDuration"], [" script", "ScriptDuration"]]) (results[i][name + label] ??= []).push((after[key] - before[key]) / per);
   };
-  await time("open", () => page.goto(`http://localhost:${4414 + i}/`));
+  await time("open", () => page.goto(`http://localhost:${4414 + i}/?do=hand`));
   // Straight in the page, because finding a button takes the test longer than tapping it.
   const tap = (names) => page.evaluate(async (all) => {
     for (const name of all) {

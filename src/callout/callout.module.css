@@ -5,6 +5,37 @@
   background: #08080b;
   user-select: none;
 }
+.dragon {
+  position: absolute;
+  inset: 0;
+}
+.dots {
+  position: absolute;
+  inset: 0;
+}
+.stage .dots canvas {
+  inset: auto;
+  image-rendering: pixelated;
+}
+.stage .dots .dotWord {
+  --size: min(30vh, 88vw / var(--letters));
+  top: 12%;
+  left: 50%;
+  width: calc(var(--size) * var(--letters) * 1.04);
+  height: auto;
+  margin-left: calc(var(--size) * var(--letters) * -0.52);
+}
+.stage .dots .dotWord[data-small="true"] {
+  --size: min(11vh, 88vw / var(--letters));
+  top: 5%;
+}
+.stage .dots .dotTile {
+  top: 54%;
+  left: 50%;
+  width: 114px;
+  height: auto;
+  margin-left: -57px;
+}
 .stage canvas {
   position: absolute;
   inset: 0;

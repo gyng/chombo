@@ -42,7 +42,7 @@ async function scan(width, spoil, height = 844) {
       }
     };
   }, spoil);
-  await page.goto("http://localhost:4406/");
+  await page.goto("http://localhost:4406/?do=hand");
   await photo(page);
   return page;
 }
@@ -161,7 +161,7 @@ const checks = {
     await page.getByRole("button", { name: "Undo clear" }).click();
     expect("clear: undone, marks and all", [await hand(page), await footer(page)], before);
     expect("clear: undone with its photo", await page.locator("section[aria-label=Hand] [data-open] svg image").count(), 14);
-    await page.reload();
+    await page.goto("http://localhost:4406/?do=hand");
     expect("reload: forgets a hand nobody checked", await hand(page), []);
     await photo(page);
     await score(page);

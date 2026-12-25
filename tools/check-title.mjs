@@ -11,7 +11,7 @@ const check = (name, ok, got = "") => { console.log(ok ? "ok  " : "FAIL", name, 
 try {
   for (const reducedMotion of ["no-preference", "reduce"]) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, reducedMotion });
-    await page.goto("http://localhost:4400/");
+    await page.goto("http://localhost:4400/?do=hand");
     const title = page.getByRole("heading", { name: "Chombo" });
     const running = () => title.evaluate((e) => e.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
     // Hold the arrival still at a few moments, so the pictures don't depend on timing.
@@ -57,7 +57,7 @@ try {
   }
   // A tap spikes it too, and must not leave it flickering.
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await phone.goto("http://localhost:4400/");
+  await phone.goto("http://localhost:4400/?do=hand");
   const name = phone.getByRole("heading", { name: "Chombo" });
   await phone.waitForTimeout(1300);
   await name.tap();

@@ -6,4 +6,5 @@ import { inferno } from "./inferno";
 import { neon } from "./neon";
 import { showdown } from "./showdown";
 
-export const MAKERS: Record<PlayedStyle, MakeStyle> = { neon, inferno, showdown, bowling, fever };
+/** The dragon has a stage of its own, in dragon.ts. */
+export const MAKERS: Record<Exclude<PlayedStyle, "dragon">, MakeStyle> = { neon, inferno, showdown, bowling, fever };

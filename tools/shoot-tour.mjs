@@ -13,7 +13,7 @@ async function tour(colorScheme) {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1.5, colorScheme })).newPage();
     page.setDefaultTimeout(20000);
     page.on("pageerror", (e) => console.log("ERROR", String(e)));
-    await page.goto("http://localhost:4417/");
+    await page.goto("http://localhost:4417/?do=hand");
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
     await page.getByRole("button", { name: "Scan hand" }).waitFor();

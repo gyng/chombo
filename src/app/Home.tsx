@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent } from "react";
+import type { Voice } from "../callout/sound";
+import { sound, unlockSound } from "../callout/sound";
+import { ACCENTS, MOVES, openDragon } from "../dragon/dragon";
+import type { Dragon, DragonStyle, News } from "../dragon/dragon";
+import d from "../dragon/dragon.module.css";
+import { Button, Dark, Menu } from "../ui";
+import type { MenuEntry } from "../ui";
+import { rock, Wordmark } from "../ui/Wordmark";
+import { clack } from "./feel";
+import { changeLook, TITLES, useLook } from "./names";
+import s from "./home.module.css";
+
+export interface HomeEntry {
+  readonly label: string;
+  readonly hint: string;
+  readonly onSelect?: () => void;
+  /** Ask which first. */
+  readonly choices?: readonly MenuEntry[];
+}
+
+interface HomeProps {
+  /** The first one is what most people came for. */
+  readonly entries: readonly HomeEntry[];
+  readonly footer: readonly MenuEntry[];
+  readonly dragon: DragonStyle;
+  readonly onDragon: (style: DragonStyle) => void;
+  readonly voice: Voice;
+  /** Something is open on top, so there is no need to draw. */
+  readonly covered: boolean;
+}
+
+/** What each piece of news sounds and feels like. */
+function react(news: News, home: HTMLElement, voice: Voice) {
+  const title = home.querySelector("h1");
+  const shake = (force: number) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const steps = Array.from({ length: 7 }, (_, i) => {
+      const left = force * 7 * (1 - i / 7);
+      return { translate: `${(Math.random() * 2 - 1) * left}px ${(Math.random() * 2 - 1) * left}px` };
+    });
+    for (const part of home.querySelectorAll("[data-shakes]")) part.animate([...steps, { translate: "0 0" }], 380);
+  };
+  switch (news[0]) {
+    case "tile": return clack("tile", 0.6);
+    case "purr": return clack("key", 0.12);
+    case "gulp":
+      clack("table", 0.7);
+      rock(title, 0.25);
+      return shake(0.2);
+    case "startle":
+      clack("table", 0.5);
+      return shake(0.4);
+    case "rattle":
+      for (let i = 0; i < news[1]; i++) clack("tile", 0.4, i * 0.04);
+      return shake(0.15);
+    case "roar":
+      void sound(voice, "roar", 0.3 + news[1] * 0.5);
+      if (news[1] > 0.6) void sound(voice, "fire", 0.4);
+      navigator.vibrate?.([20, 30, 40 + 60 * news[1]]);
+      rock(title, 0.5 + news[1] * 0.6);
+      return shake(0.4 + news[1] * 0.6);
+  }
+}
+
+export const Home = ({ entries, footer, dragon, onDragon, voice, covered }: HomeProps) => {
+  const look = useLook();
+  const home = useRef<HTMLElement>(null), behind = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null);
+  const live = useRef<Dragon | null>(null);
+  const [state, setState] = useState<"coming" | "shown" | "broken">("coming");
+  // For the dragon, which reports from outside React.
+  const latest = useRef({ dragon, onDragon, voice });
+  useEffect(() => { latest.current = { dragon, onDragon, voice }; });
+
+  useEffect(() => {
+    const page = home.current!;
+    const opened = openDragon({ behind: behind.current!, front: front.current! }, latest.current.dragon, (...news) => {
+      if (news[0] === "shown" || news[0] === "broken") setState(news[0]);
+      else if (news[0] === "pace") page.dataset["pace"] = `${news[1]} ${news[2]}`;
+      else if (news[0] === "grown") latest.current.onDragon({ ...latest.current.dragon, seed: news[1] });
+      else react(news, page, latest.current.voice);
+    });
+    live.current = opened;
+    let level: { beta: number; gamma: number } | null = null;
+    const tilted = ({ beta, gamma }: DeviceOrientationEvent) => {
+      if (beta === null || gamma === null) return;
+      // However the phone is held now is straight ahead.
+      level ??= { beta, gamma };
+      opened.touch("tilt", gamma - level.gamma, beta - level.beta);
+    };
+    addEventListener("deviceorientation", tilted);
+    // The bar around the page matches the night while it shows.
+    const bar = Object.assign(document.createElement("meta"), { name: "theme-color", content: "#05070c" });
+    document.head.prepend(bar);
+    return () => {
+      removeEventListener("deviceorientation", tilted);
+      bar.remove();
+      opened.close();
+      live.current = null;
+    };
+  }, []);
+  useEffect(() => live.current?.set({ ...dragon, paused: covered }), [dragon, covered]);
+
+  const place = (event: PointerEvent): [number, number, number] => {
+    const { left, top, width, height } = home.current!.getBoundingClientRect();
+    return [(event.clientX - left) / width, (event.clientY - top) / height, event.timeStamp];
+  };
+  const onControl = (event: PointerEvent) => (event.target as Element).closest("button, h1") !== null;
+
+  return (
+    <Dark>
+      <main
+        ref={home} className={s.home} data-dragon={state} data-look={dragon.look} data-pixels={dragon.look === "sprite" || dragon.look === "crt"}
+        style={{ "--accent": ACCENTS[dragon.colors][0], "--on-accent": ACCENTS[dragon.colors][1] } as CSSProperties}
+        onPointerDown={(event) => {
+          if (onControl(event)) return live.current?.move("pulse");
+          unlockSound();
+          live.current?.touch("down", ...place(event));
+        }}
+        onPointerMove={(event) => {
+          const at = place(event);
+          live.current?.touch("point", at[0], at[1]);
+          if (event.buttons > 0) live.current?.touch("drag", ...at);
+        }}
+        onPointerUp={(event) => live.current?.touch("up", event.timeStamp)}
+        onPointerCancel={() => live.current?.touch("cancel")}
+        onPointerLeave={() => live.current?.touch("cancel")}
+      >
+        <div ref={behind} className={d.behind} data-still={state === "broken"} data-shakes />
+        <div className={s.title}>
+          <Wordmark
+            big shape={look.title}
+            onPress={() => {
+              live.current?.move("strike");
+              const next = (TITLES.findIndex(([id]) => id === look.title) + 1) % TITLES.length;
+              changeLook({ title: TITLES[next]![0] });
+            }}
+          />
+        </div>
+        <div ref={front} className={d.front} data-shakes />
+        {state === "shown" && (
+          <div className={s.moves}>
+            <Menu items={MOVES.map(([move, label]) => ({ label, onSelect: () => { unlockSound(); live.current?.move(move); } }))}>
+              <Button>Dragon</Button>
+            </Menu>
+          </div>
+        )}
+        <nav className={s.menu} aria-label="Home" data-shakes>
+          {entries.map(({ label, hint, onSelect, choices }, index) => {
+            const button = (
+              <button key={label} type="button" className={s.entry} data-first={index === 0} disabled={!onSelect && !choices} onClick={onSelect}>
+                <span>{label}</span>
+                <small>{hint}</small>
+              </button>
+            );
+            return choices ? <Menu key={label} items={choices}>{button}</Menu> : button;
+          })}
+          <div className={s.footer}>
+            {footer.map(({ label, onSelect }) => <button key={label} type="button" onClick={onSelect}>{label}</button>)}
+          </div>
+        </nav>
+      </main>
+    </Dark>
+  );
+};

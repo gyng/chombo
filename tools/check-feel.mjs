@@ -22,7 +22,7 @@ async function open({ height = 844, ...options } = {}, before = "") {
     const { start } = AudioBufferSourceNode.prototype; AudioBufferSourceNode.prototype.start = function (...a) { window.knocks++; return start.apply(this, a); };
     const { animate } = Element.prototype; Element.prototype.animate = function (...a) { if (this.closest("[data-loose]") || this.matches("[data-tile]") || this.inert) window.moves++; return animate.apply(this, a); };
     navigator.vibrate = () => { window.buzzes++; return true; };`);
-  await page.goto("http://localhost:4416/");
+  await page.goto("http://localhost:4416/?do=hand");
   await page.getByRole("button", { name: "Scan hand" }).waitFor();
   await page.waitForTimeout(500);
   return page;
@@ -89,7 +89,7 @@ const checks = [
     await page.getByRole("menuitem", { name: "Settings" }).tap();
     await page.getByRole("switch", { name: "Tile clicks and buzzes" }).tap();
     await page.getByRole("button", { name: "Done" }).tap();
-    await page.reload();
+    await page.goto("http://localhost:4416/?do=hand");
     await page.waitForTimeout(500);
     await type(page, ["2 man", "3 man"]);
     expect("switched off: silent, and still moves", await counts(page), [true, false, false]);

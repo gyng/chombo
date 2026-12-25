@@ -17,7 +17,7 @@ try {
   const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.setDefaultTimeout(8000);
-  await page.goto("http://localhost:4397/");
+  await page.goto("http://localhost:4397/?do=hand");
   const settings = async () => {
     await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("menuitem", { name: "Settings" }).click();
@@ -39,7 +39,7 @@ try {
     await show.waitFor({ state: "detached" });
     return got;
   };
-  for (const [name, style] of [["Neon city", "neon"], ["Inferno", "inferno"], ["Anime showdown", "showdown"], ["Bowling alley", "bowling"], ["Pachinko fever", "fever"], ["Surprise me", null]]) {
+  for (const [name, style] of [["Neon city", "neon"], ["Inferno", "inferno"], ["Pixel dragon", "dragon"], ["Anime showdown", "showdown"], ["Bowling alley", "bowling"], ["Pachinko fever", "fever"], ["Surprise me", null]]) {
     await settings();
     await choose("Win style", name);
     const [got] = await play("Big win");

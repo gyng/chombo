@@ -34,12 +34,12 @@ const report = async (page, label) => {
 };
 await Promise.all([(async () => {
   const page = await open(true);
-  await page.goto("http://localhost:4410/");
+  await page.goto("http://localhost:4410/?do=hand");
   await page.waitForTimeout(5000);
   await report(page, "start");
 })(), (async () => {
   const page = await open(false);
-  await page.goto("http://localhost:4410/");
+  await page.goto("http://localhost:4410/?do=hand");
   await page.waitForTimeout(2500);
   await page.evaluate(() => { window.shifts = []; window.long = []; });
   const began = Date.now();

@@ -28,7 +28,7 @@ try {
     page.on("pageerror", (error) => { failed++; console.log("FAIL", error); });
     let fetched = false;
     page.context().on("request", (request) => { if (request.url().includes("flowers.onnx")) fetched = true; });
-    await page.goto("http://localhost:4401/");
+    await page.goto("http://localhost:4401/?do=hand");
     if (rules !== "Riichi") {
       await page.getByRole("combobox", { name: "Rules" }).filter({ hasText: "Riichi" }).click();
       await page.getByRole("option", { name: rules, exact: true }).click();

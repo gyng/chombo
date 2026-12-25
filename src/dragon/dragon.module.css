@@ -1,0 +1,28 @@
+/* Everything the dragon flies through. Put the title between .behind and .front. */
+.behind,
+.front {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.behind canvas,
+.front canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.behind {
+  /* The same night the sky dissolves in from. */
+  --night: #05070c;
+  background: var(--night);
+}
+[data-pixels="true"] .behind canvas:first-child,
+[data-pixels="true"] .front canvas {
+  image-rendering: pixelated;
+}
+/* For browsers that can't draw it live. */
+.behind[data-still="true"] {
+  background: #05070c url("/dragon/still.webp") 50% 15% / cover no-repeat;
+  image-rendering: pixelated;
+}
