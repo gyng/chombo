@@ -17,7 +17,7 @@ const YakuTable = () => (
   <>
   <Muted>{t("Han for a closed hand (menzen: nothing called) and an open one.")}</Muted>
   <Grid
-    label={t("Yaku")} columns={["", t("Closed"), t("Open")]}
+    label={t("Yaku")} columns={["", t("If closed"), t("If open")]}
     rows={RIICHI_GUIDE.flatMap(([, entries]) => entries).map(({ id, closed, open }) => [
       <YakuNamed key={id} id={id} />,
       // A yakuman is one whether or not anything is called, if it can be made that way at all.

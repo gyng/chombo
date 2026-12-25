@@ -19,10 +19,20 @@
 }
 
 /* The same design, with the characters drawn the way each language writes them. */
-:lang(zh-Hans) {
+:root:lang(zh-Hans) {
+  --default-font-family: "Noto Sans SC", "Noto Sans JP", "Noto Sans TC", system-ui, sans-serif;
+}
+:root:lang(zh-Hant) {
+  --default-font-family: "Noto Sans TC", "Noto Sans JP", "Noto Sans SC", system-ui, sans-serif;
+}
+/* Only where a language is marked, or every letter of the title would lose its own font. */
+:where([lang="ja"]) {
+  font-family: "Noto Sans JP", var(--default-font-family);
+}
+:where([lang="zh-Hans"]) {
   font-family: "Noto Sans SC", var(--default-font-family);
 }
-:lang(zh-Hant) {
+:where([lang="zh-Hant"]) {
   font-family: "Noto Sans TC", var(--default-font-family);
 }
 

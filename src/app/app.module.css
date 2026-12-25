@@ -64,7 +64,8 @@
   outline-offset: 2px;
 }
 [data-tile-button][data-wins="true"]::before {
-  content: "Winning";
+  content: attr(data-note);
+  white-space: nowrap;
   position: absolute;
   top: calc(100% + 9px);
   left: 50%;

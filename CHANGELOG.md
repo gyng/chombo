@@ -33,6 +33,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 - **A riichi reference:** every yaku with its romaji and an example, points by han and fu, and how fu add up.
 - **Six tile styles:** classic, midnight, brush, big numbers, neon and pixel. The dragon wears them too. Tiles are solid blocks that tilt and tumble, or flat if you prefer.
 - **Eighteen themes.** Light, dark or whatever your phone uses, ones that look like an iPhone or Android app, six calm colors, and fun ones such as Green felt, Sakura and Terminal.
+- **日本語, 简体中文 and 繁體中文.** Chombo follows your browser's language, or choose one in Settings. These are first drafts, so tell us if something reads oddly.
 - **Your choice of names:** Japanese or Chinese, English, romanized, or native and English together.
 
 ### Win loudly

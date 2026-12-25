@@ -37,7 +37,7 @@ Chombo can be installed like an app: open **Settings → Install app**. It then 
 - **Celebrates:** sixteen win styles, from Inferno to Bowling alley to a giant duck, called out by an anime girl or a yakuza.
 - **Has a dragon.** Poke it, stroke it, throw it around, or drag it a tile to eat. Change its look, colors and mood, or give it orders, under **Dragon**.
 - **Dresses up:** six tile styles, from classic to neon, in 3D or flat.
-- **Speaks your language:** yaku names in English, Japanese or Chinese characters, or romanized.
+- **Speaks your language:** English, 日本語, 简体中文 and 繁體中文. In English, yaku names can be in English, their own characters, or romanized.
 
 | Every yaku and fu explained | Keeping score |
 |:---:|:---:|

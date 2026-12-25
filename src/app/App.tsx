@@ -2,7 +2,7 @@ import { t } from "../i18n/i18n";
 import { Picker } from "./Picker";
 import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { rankDiscards, waitsOf } from "../score/discard";
+import { rankDiscards } from "../score/discard";
 import { scoreHand } from "../score/score";
 import { parseTiles, tileName } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
@@ -11,11 +11,8 @@ import type { FoundTile } from "../scan/recognize";
 import { Button, Choice, IconAction, Menu, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
 import { REGIONAL, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
 import type { Outcome, RulesetId, Settings } from "../rulesets";
-import { planOutcome, planShow, SAMPLE_HANDS, sampleShow, savedStyle, saveStyle } from "../callout/show";
-import type { Show, Size, StyleName } from "../callout/show";
-import { savedVoice, saveVoice, say, sound, unlockSound } from "../sound/sound";
-import type { Voice } from "../sound/sound";
-import type { Moment, Shown } from "../callout/moment";
+import { planOutcome, planShow } from "../callout/show";
+import { say, sound, unlockSound } from "../sound/sound";
 import {
   addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, throwTile, toHand,
   chooseWinning, insertTile, moveTile, toSituation, toWin, underRules, winningIndex,
@@ -42,13 +39,16 @@ import type { Counted } from "./Worth";
 import { scoreCounted } from "../score/points";
 import { namesNow, usePast } from "./players";
 import { useGame } from "./useGame";
+import { BUSY_KEY, usePlace } from "./usePlace";
+import { shownOf, useEndings } from "./useEndings";
+import { Endings } from "./Endings";
 import { AmericanForm, RegionalForm } from "./Regional";
 import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
 import type { Mode } from "./Result";
 import s from "./app.module.css";
 import board from "./board.module.css";
 import { keyOf, LooseTile, spokenName } from "../look/TileFace";
-import { clack, dealt, pickedUp, stamped, swept, thrown, turned } from "../look/feel";
+import { dealt, pickedUp, stamped, swept, thrown, turned } from "../look/feel";
 import { warm } from "../scan/reader";
 import { askToInstall, NOTES, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
 import { RULESET_NAMES, meldName, plainName, useLook, windName, yakuName } from "../look/names";
@@ -64,14 +64,7 @@ import { TenpaiHandsSheet } from "./TenpaiHands";
 import type { TenpaiHands } from "./TenpaiHands";
 import { HandRow } from "./HandRow";
 import { WINDS } from "../look/words";
-import { artOf } from "../look/tile-styles";
 
-const SAMPLE_TENPAI: Partial<Record<Player, string>> = { 0: "234567m33567p78s", 2: "111222333m4455z" };
-/** Only a finished tenpai hand is worth showing. */
-function shownOf(tiles: readonly Tile[]): Shown | undefined {
-  const waits = waitsOf(tiles);
-  return waits?.length ? { tiles, waits: waits.map((kind) => ({ kind, red: false })) } : undefined;
-}
 const PICKER = ["1234056789m", "1234056789p", "1234056789s", "1234567z"].map(parseTiles);
 
 
@@ -97,13 +90,6 @@ const flagName = (flag: (typeof FLAGS)[number], { win, seatWind }: Draft, _: Loo
   firstTurn: seatWind === 0 ? "tenhou" : "chiihou",
 } as const)[flag]));
 
-const BUSY_KEY = "chombo.busy";
-/** Straight to the table when there is something on it, or when that is what the app was opened for. index.html decides the same way. */
-const startsAtHome = () => !/[?&]do=/.test(location.search) && !sessionStorage.getItem(BUSY_KEY)
-  && (localStorage.getItem("chombo.game") ?? "[]") === "[]";
-/** Whether this step of the browser's history is the table. */
-const atTable = () => (history.state as { table?: boolean } | null)?.table === true;
-
 interface Earlier {
   readonly winner: Player;
   readonly from: Player;
@@ -126,33 +112,11 @@ const ResultsSheet = lazy(() => import("./Results").then((module) => ({ default:
 const SettingsSheet = lazy(() => import("./Settings").then((module) => ({ default: module.Settings })));
 const ThemesSheet = lazy(() => import("./Themes").then((module) => ({ default: module.Themes })));
 const loadScan = () => import("../scan/scan");
-// Three.js is large, and only needed once somebody wins.
 const GallerySheet = lazy(() => import("./Gallery").then((module) => ({ default: module.Gallery })));
-const MomentScreen = lazy(() => import("../callout/MomentScreen").then((module) => ({ default: module.MomentScreen })));
-const Callout = lazy(() => import("../callout/Callout").then((module) => ({ default: module.Callout })));
 
 export function App() {
   const look = useLook();
-  const [atHome, setAtHome] = useState(startsAtHome);
-  useEffect(() => {
-    const moved = () => { setAtHome(!atTable()); window.scrollTo({ top: 0 }); };
-    addEventListener("popstate", moved);
-    return () => removeEventListener("popstate", moved);
-  }, []);
-  /** The phone's own back button then leads home. */
-  const toTable = () => {
-    if (!atHome) return;
-    // The tiles riffle into place.
-    for (let i = 0; i < 6; i++) clack("tile", 0.12 + i * 0.03, i * 0.045);
-    history.pushState({ table: true }, "");
-    setAtHome(false);
-    window.scrollTo({ top: 0 });
-  };
-  const goHome = () => {
-    if (atTable()) return history.back();
-    setAtHome(true);
-    window.scrollTo({ top: 0 });
-  };
+  const { atHome, toTable, goHome } = usePlace();
   const [dragon, setDragon] = useState(savedDragon);
   /** Its options are open on the home screen. */
   const [taming, setTaming] = useState(false);
@@ -544,7 +508,7 @@ export function App() {
   const tileButton = (tile: Tile, isWinner = false) => (
     <LooseTile
       key={keyOf(tile)} data-loose tile={tile} aria-expanded={editing === tile} note={noteFor(tile, isWinner)}
-      data-wins={isWinner} data-unsure={unsure(tile)} onClick={() => toggle(tile)}
+      data-wins={isWinner} data-note={t("Winning")} data-unsure={unsure(tile)} onClick={() => toggle(tile)}
     />
   );
   /** The same tiles as they are in the photo, in the same places. Typed ones leave a gap. */
@@ -613,24 +577,16 @@ export function App() {
     }
     : { for: "riichi" };
 
-  const [voice, setVoice] = useState(savedVoice);
-  const [style, setStyle] = useState(savedStyle);
-  const [won, setWon] = useState<{ show: Show; tileUrl: string | null; hand: Hand | null } | null>(null);
+  const { voice, style, won, moment, tileArt, celebrate, show, preview, previewEnding, changeStyle, changeVoice, close } = useEndings();
   /** Call from a tap, or the phone will not allow the sound. */
   const announce = () => {
     if (!worth && !outcome?.ok) return;
-    unlockSound();
-    const tile = byCount ? undefined : draft.concealed[winningIndex(draft)];
-    setWon({
-      show: worth ? planShow(worth, draft.win, draft.honba, draft.riichiSticks, style)
+    celebrate(
+      worth ? planShow(worth, draft.win, draft.honba, draft.riichiSticks, style)
         : planOutcome(rules, outcome as Extract<Outcome, { ok: true }>, draft.win === "tsumo", style),
-      tileUrl: tile ? artOf(look.tiles, tileName(tile)) : null,
-      hand: byCount ? null : hand,
-    });
+      byCount ? null : hand,
+    );
   };
-  const [moment, setMoment] = useState<Moment | null>(null);
-  const show = (next: Moment) => { unlockSound(); setMoment(next); };
-  const tileArt = (tile: string) => artOf(look.tiles, tile);
   const record = () => {
     if (!game || !worth || winner === null) return;
     if (earlier.length === 0) {
@@ -657,45 +613,12 @@ export function App() {
     show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: people[player]!, ready: tenpai.includes(player), change: paid[player], shown: shownBy(player) })) });
     handOver(next);
   };
-  /** Show off a style with a made-up win. */
-  const preview = (next: StyleName, size: Size) => {
-    unlockSound();
-    const concealed = parseTiles(SAMPLE_HANDS[size]), winningTile = concealed.at(-1)!;
-    setWon({ show: sampleShow(next, size), tileUrl: artOf(look.tiles, tileName(winningTile)), hand: { concealed, melds: [], winningTile } });
-  };
-  /** The same for the other endings, with made-up players. */
-  const previewEnding = (ending: "double" | "draw") => {
-    if (ending === "draw") {
-      const change = drawPayments([0, 2]);
-      return show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: namesNow()[player]!, ready: change[player] > 0, change: change[player], shown: shownOf(parseTiles(SAMPLE_TENPAI[player] ?? "")) })) });
-    }
-    const winning = (hand: string): Hand => { const concealed = parseTiles(hand); return { concealed, melds: [], winningTile: concealed.at(-1)! }; };
-    const first = sampleShow(style, "huge");
-    show({
-      for: "wins", from: namesNow()[3]!, tileUrl: tileArt("8s"),
-      winners: [
-        { name: namesNow()[0]!, show: first, hand: winning(SAMPLE_HANDS.huge) },
-        { name: namesNow()[1]!, show: sampleShow(first.style, "big"), hand: winning(SAMPLE_HANDS.big) },
-      ],
-    });
-  };
   const install = useInstall();
   const [stepsOpen, setStepsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [themesOpen, setThemesOpen] = useState(false);
-  const changeStyle = (next: StyleName) => {
-    saveStyle(next);
-    setStyle(next);
-  };
-  const changeVoice = (next: Voice) => {
-    unlockSound();
-    saveVoice(next);
-    setVoice(next);
-    void say(next, "ron");
-  };
-
   const add = (tile: Tile, from: Element) => {
     pickedUp(from);
     setDraft((current) => addTile(current, tile, adding));
@@ -1162,12 +1085,7 @@ export function App() {
           <GallerySheet style={style} onStyle={changeStyle} onPlay={preview} onEnding={previewEnding} onClose={() => setGalleryOpen(false)} />
         </Suspense>
       )}
-      {moment && <Suspense><MomentScreen moment={moment} voice={voice} onClose={() => setMoment(null)} /></Suspense>}
-      {won && (
-        <Suspense>
-          <Callout {...won} voice={voice} onClose={() => setWon(null)} />
-        </Suspense>
-      )}
+      <Endings won={won} moment={moment} voice={voice} close={close} />
     </>
   );
 }

@@ -34,6 +34,15 @@ export async function changeLanguage(id: string) {
   store?.setItem(KEY, id);
   location.reload();
 }
+/** The first time, whatever language the browser is set to. True if the page is about to load again in it. */
+export async function adoptLanguage(): Promise<boolean> {
+  if (!store || store.getItem(KEY) !== null) return false;
+  const { language: tag, script } = new Intl.Locale(navigator.language).maximize();
+  const wanted = LANGUAGES.find((id) => id === tag || id === `${tag}-${script}`);
+  if (wanted === undefined || wanted === "en") return false;
+  await changeLanguage(wanted);
+  return true;
+}
 /** A new version may have better texts. They show the next time the app opens. */
 export async function refreshTexts() {
   if (language !== "en" && language !== PSEUDO) store?.setItem(KEPT, await fetchTexts(language));

@@ -1,4 +1,4 @@
-import { language, t } from "../i18n/i18n";
+import { language, languageName, t } from "../i18n/i18n";
 import { useSyncExternalStore } from "react";
 import { RULESETS } from "../rulesets";
 import type { RulesetId } from "../rulesets";
@@ -62,8 +62,15 @@ export interface Name {
 
 type Entry = readonly [english: string, native: string, roman: string];
 
+/** Japanese and Chinese readers already see the names in their own characters, so twice would be once too many. */
+const OWN_CHARACTERS = /^(ja|zh)/.test(language);
+/** What there is to choose between. */
+export const nameChoices = (): readonly (readonly [Names, string])[] =>
+  OWN_CHARACTERS ? [["both", languageName(language)], ["roman", t("Transliterated")], ["native", t("Native")]] : NAMES;
+export const chosenNames = ({ names }: Look): Names => (OWN_CHARACTERS && names === "english" ? "both" : names);
+
 function show([english, native, roman]: Entry, lang: string): Name {
-  const { names } = look;
+  const names = OWN_CHARACTERS && look.names === "both" ? "english" : look.names;
   return {
     lang,
     native: names === "native" || names === "both" ? native : null,
@@ -181,13 +188,17 @@ export const hasNames = (rules: RulesetId, line: string) => REGIONAL.has(`${rule
 const UNITS: Record<string, readonly [native: string, roman: string]> = {
   han: ["翻", "han"], fu: ["符", "fu"], faan: ["番", "faan"], tai: ["台", "tai"], points: ["分", "fen"],
 };
+const AMOUNTS: Record<string, (count: number) => string> = {
+  han: (count) => t("{count} han", { count }), fu: (count) => t("{count} fu", { count }),
+  faan: (count) => t("{count} faan", { count }), tai: (count) => t("{count} tai", { count }),
+  points: (count) => t("{count} points", { count, one: "{count} point" }),
+};
 /** "2 han", or "2翻" when everything is native. */
 export function amount(value: number, unit: string, rules: RulesetId = "riichi"): string {
   const words = rules === "american" ? undefined : UNITS[unit];
   if (words && look.names === "native") return `${value}${words[0]}`;
   if (words && look.names === "roman") return `${value} ${words[1]}`;
-  if (unit === "points") return t("{count} points", { count: value, one: "{count} point" });
-  return `${value} ${t(unit)}`;
+  return AMOUNTS[unit]?.(value) ?? `${value} ${unit}`;
 }
 
 /** East to North. Short enough for buttons, so never two languages at once. */

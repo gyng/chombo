@@ -88,6 +88,9 @@ const worker = (SMALL: readonly string[], ALL: readonly string[]) => {
 const DRAWINGS = ["m", "p", "s"].flatMap((suit) => Array.from({ length: 10 }, (_, rank) => `tiles/${rank}${suit}.svg`))
   .concat(Array.from({ length: 7 }, (_, i) => `tiles/${i + 1}z.svg`));
 
+/** The texts and characters of one language are kept once somebody uses it. */
+const oneLanguage = (path: string) => /^assets\/((ja|zh)[\w-]*\.js|NotoSans\w+-text)/.test(path);
+
 /** Keeps the app for use without a signal: the small files on the first visit, the models and win effects once they have been used. */
 export const offline = (): Plugin => ({
   name: "offline",
@@ -101,7 +104,7 @@ export const offline = (): Plugin => ({
     const vital = new Set(files.flatMap((file) => (file.type === "chunk" && file.isEntry ? [file.fileName] : [])));
     for (const name of vital) { const file = bundle[name]; if (file?.type === "chunk") for (const needed of file.imports) vital.add(needed); }
     // The home screen has fetched its dragon, a worker, by then anyway.
-    const small = ["", "dragon/faces.webp", "dragon/still.webp", ...DRAWINGS, ...files.filter((file) => vital.has(file.fileName) || size(file) < 600_000 || /^assets\/worker-.*\.js$/.test(file.fileName)).map(({ fileName }) => fileName)];
+    const small = ["", "dragon/faces.webp", "dragon/still.webp", ...DRAWINGS, ...files.filter((file) => !oneLanguage(file.fileName) && (vital.has(file.fileName) || size(file) < 600_000 || /^assets\/worker-.*\.js$/.test(file.fileName))).map(({ fileName }) => fileName)];
     const source = `(${worker.toString()})(${JSON.stringify(small)}, ${JSON.stringify(all)});\n`;
     this.emitFile({ type: "asset", fileName: "sw.js", source: `// ${createHash("sha256").update(source).digest("hex").slice(0, 10)}\n${source}` });
   },

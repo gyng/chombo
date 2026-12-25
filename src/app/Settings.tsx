@@ -8,7 +8,7 @@ import { Button, Muted, OutLink, Pick, Row, Sheet, Switch } from "../ui";
 import { NOTES } from "./install";
 import { parseTiles } from "../score/tiles";
 import type { RulesetId } from "../rulesets";
-import { RULESET_NAMES, changeLook, doraName, NAMES, TITLES, useLook, yakuName, amount } from "../look/names";
+import { RULESET_NAMES, changeLook, doraName, chosenNames, nameChoices, TITLES, useLook, yakuName, amount } from "../look/names";
 import { TILE_STYLES } from "../look/tile-styles";
 import { savedFeel, saveFeel } from "../look/feel";
 import { Named } from "../look/Named";
@@ -60,7 +60,7 @@ export const Settings = ({ rules, onRules, onTame, onInstall, style, onStyle, vo
         </Row>
       )}
       <Row label={t("Names")}>
-        <Pick label={t("Names")} value={look.names} options={NAMES} onChange={(names) => changeLook({ names })} />
+        <Pick label={t("Names")} value={chosenNames(look)} options={nameChoices()} onChange={(names) => changeLook({ names })} />
       </Row>
       <Muted><Named name={yakuName("tanyao")} /> · <Named name={doraName("dora")} /> {amount(2, "han")}</Muted>
       <h3 className={s.part}>{t("Tiles")}</h3>
