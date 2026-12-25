@@ -34,10 +34,10 @@ test(`agrees with the reference scorer on ${cases.length} Chinese hands`, () => 
     const lines = scoreChina(winOf(c), THEIRS) ?? [];
     const theirs = Object.entries(c.fans).reduce((total, [, [points, times]]) => total + points * times, 0);
     return sum(lines) === theirs ? [] : [{ hand: JSON.stringify(c), ours: lines.map(({ name, value }) => `${name} ${value}`).join(", "), theirs }];
-  }, 30_000);
+  });
   expect(wrong.slice(0, 12)).toEqual([]);
   expect(wrong.length).toBe(0);
-});
+}, 30_000);
 
 test("refuses tiles that are not a hand", () => {
   const concealed = parseTiles("123m456p789s1234z5z");
