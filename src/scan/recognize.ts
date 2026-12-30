@@ -25,6 +25,8 @@ export interface FoundTile {
   readonly guesses: readonly { readonly tile: Tile; readonly confidence: number }[];
   /** Set when this is no part of a hand, but a tile that is laid aside. */
   readonly bonus?: Bonus;
+  /** How crisp its edges are in each direction, or nothing for a blank tile. See `blurry`. */
+  readonly edges?: readonly number[] | undefined;
 }
 
 export interface Bonus {
@@ -50,7 +52,7 @@ const rank = (likely: readonly number[]) =>
  * Say what a tile is from how likely each class is, or null when it is not a tile.
  * With `extra`, from the reader that knows flowers, that one decides what is laid aside.
  */
-export function judge(likely: readonly number[], extra?: readonly number[]): Omit<FoundTile, "quad"> | null {
+export function judge(likely: readonly number[], extra?: readonly number[]): Omit<FoundTile, "quad" | "edges"> | null {
   const ranked = rank(likely);
   const guesses = ranked
     .filter(({ index }) => index < ORDINARY).slice(0, 5)
@@ -189,6 +191,28 @@ function cropInto(target: Float32Array, offset: number, image: ImageData, quad: 
   }
 }
 
+const INSIDE = [18, 78] as const;
+/** How fast brightness changes across, down and along both diagonals, for its contrast. A shake only softens one direction. */
+export function edgesOf(crops: Float32Array, offset: number): number[] | undefined {
+  // Green carries most of the detail.
+  const from = offset + CROP * CROP, [low, high] = INSIDE;
+  const at = (x: number, y: number) => crops[from + y * CROP + x]!;
+  let sum = 0, squares = 0, count = 0;
+  const steps = [0, 0, 0, 0];
+  for (let y = low + 1; y < high - 1; y++) {
+    for (let x = low + 1; x < high - 1; x++) {
+      const value = at(x, y);
+      sum += value; squares += value * value; count++;
+      steps[0]! += Math.abs(at(x + 1, y) - at(x - 1, y));
+      steps[1]! += Math.abs(at(x, y + 1) - at(x, y - 1));
+      steps[2]! += Math.abs(at(x + 1, y + 1) - at(x - 1, y - 1));
+      steps[3]! += Math.abs(at(x - 1, y + 1) - at(x + 1, y - 1));
+    }
+  }
+  const contrast = Math.sqrt(Math.max(0, squares / count - (sum / count) ** 2));
+  return contrast < 0.055 ? undefined : steps.map((step) => step / count / contrast);
+}
+
 function softmax(logits: Float32Array): number[] {
   const top = Math.max(...logits);
   const values = Array.from(logits, (value) => Math.exp(value - top));
@@ -245,16 +269,15 @@ export function sectionsOf(width: number, height: number, tile: number): Region[
 }
 
 async function findAll(models: Models, photo: ImageBitmap, { tile, region: whole }: Area, clear: number): Promise<Quad[]> {
-  const width = whole.x + whole.width, height = whole.y + whole.height;
   const kept: Quad[] = [];
   for (const section of sectionsOf(whole.width, whole.height, tile)) {
     const region = { ...section, x: section.x + whole.x, y: section.y + whole.y };
     const right = region.x + region.width, bottom = region.y + region.height;
     for (const quad of await findIn(models, photo, region, clear / tile)) {
-      // Leave a tile cut by an inner edge to the section that has all of it.
+      // Leave a tile cut by an edge to the section that has all of it.
       const cut = quad.some(([x, y]) =>
-        (region.x > whole.x && x < region.x + 2) || (right < width && x > right - 2) ||
-        (region.y > whole.y && y < region.y + 2) || (bottom < height && y > bottom - 2));
+        (region.x > 0 && x < region.x + 2) || (right < photo.width && x > right - 2) ||
+        (region.y > 0 && y < region.y + 2) || (bottom < photo.height && y > bottom - 2));
       if (!cut && kept.every((other) => overlap(quad, other) <= 0.4)) kept.push(quad);
     }
   }
@@ -267,6 +290,39 @@ export interface Area {
   readonly region: Region;
 }
 
+const tileWidth = ([a, b]: Quad) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** Tiles that the first look may have missed can be this many tiles further out: most of a hand. */
+const FURTHER = 9;
+/** When nothing is found, look again for tiles this small a part of the photo. */
+const SMALLEST = 1 / 64;
+
+/** Where to look again, closer, because the tiles are too small in the whole photo. Null when they are clear. */
+export function closerLook(quads: readonly Quad[], width: number, height: number): Area | null {
+  const long = Math.max(width, height);
+  if (quads.length === 0) {
+    const tile = long * SMALLEST;
+    return tile < CLEAR_TILE / 2 ? null : { tile, region: { x: 0, y: 0, width, height } };
+  }
+  const widths = quads.map(tileWidth).sort((a, b) => a - b);
+  const tile = widths[Math.floor(widths.length / 2)]!;
+  // Shrinking the photo is what makes them small. If it was small to begin with, there is nothing more to see.
+  if (long <= LONG_SIDE || (tile * LONG_SIDE) / long >= CLEAR_TILE) return null;
+  const xs = quads.flatMap((quad) => quad.map(([x]) => x)), ys = quads.flatMap((quad) => quad.map(([, y]) => y));
+  const x = Math.max(0, Math.floor(Math.min(...xs) - tile * FURTHER)), y = Math.max(0, Math.floor(Math.min(...ys) - tile * FURTHER));
+  const right = Math.min(width, Math.ceil(Math.max(...xs) + tile * FURTHER)), bottom = Math.min(height, Math.ceil(Math.max(...ys) + tile * FURTHER));
+  return { tile, region: { x, y, width: right - x, height: bottom - y } };
+}
+
+/** Look at the whole photo, then closer at the part with the tiles when they are small in it. */
+async function findAnywhere(models: Models, photo: ImageBitmap): Promise<Quad[]> {
+  const { width, height } = photo;
+  const first = await findIn(models, photo, { x: 0, y: 0, width, height });
+  const closer = closerLook(first, width, height);
+  if (!closer) return first;
+  const second = await findAll(models, photo, closer, CLEAR_TILE);
+  return [...second, ...first.filter((quad) => second.every((other) => overlap(quad, other) <= 0.4))];
+}
+
 /** Only find the tiles, for the live picture, which is already as small as it can be. */
 export const find = async (photo: ImageBitmap, base: string): Promise<Quad[]> =>
   findIn(await loadModels(base), photo, { x: 0, y: 0, width: photo.width, height: photo.height }, 1);
@@ -277,7 +333,7 @@ export async function recognize(photo: ImageBitmap, area: Area | undefined, base
   const flowers = withFlowers ? await loadFlowers(models.ort, base) : null;
   const { width, height } = photo;
   const quads = area === undefined
-    ? await findIn(models, photo, { x: 0, y: 0, width, height })
+    ? await findAnywhere(models, photo)
     : await findAll(models, photo, area, CLEAR_TILE);
   // A few at a time, to keep memory down on a phone.
   const image = pixelsOf(photo, width, height);
@@ -308,6 +364,6 @@ async function name({ ort, reader }: Models, flowers: InferenceSession | null, i
   const extra = flowers && (await chances(flowers));
   return quads.flatMap((quad, i) => {
     const read = judge(likely[i]!, extra?.[i]);
-    return read ? [{ quad, ...read }] : [];
+    return read ? [{ quad, ...read, edges: edgesOf(crops, i * 2 * one) }] : [];
   });
 }

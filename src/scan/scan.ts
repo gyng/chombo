@@ -7,6 +7,8 @@ import { arrange, inOrder } from "./arrange";
 import { areaOf, readGuided, RIICHI } from "./guide";
 import type { Deal } from "./guide";
 import { recognize } from "./reader";
+import { blurry } from "./blur";
+import { withoutGhosts } from "./ghosts";
 import type { Bonus, FoundTile } from "./recognize";
 import { readTable } from "./table";
 import type { Table } from "./table";
@@ -42,9 +44,10 @@ export interface Scan {
 
 const MOST_INDICATORS = 5;
 
-/** Its place in the photo suggests an indicator, but nothing proves it, so always ask. */
+/** Always ask about this one, however sure the reader is. */
 const doubtful = (tile: FoundTile): FoundTile => ({
   ...tile, guesses: tile.guesses.map((guess) => ({ ...guess, confidence: Math.min(guess.confidence, 0.5) })),
+  ...(tile.bonus && { bonus: { ...tile.bonus, confidence: Math.min(tile.bonus.confidence, 0.5) } }),
 });
 
 /** Without red fives in the game, a five that looks red is just a five. */
@@ -79,11 +82,38 @@ export function bonusesIn(found: readonly FoundTile[], { bonus: allowed }: Deal)
   return { change, message, unsure: { flowers: unsure("flower"), animals: unsure("animal") } };
 }
 
+/** Safari refuses larger canvases than about 16.7 million pixels, and an iPhone's photos can be 24 or 48 million. */
+const MOST_PIXELS = 16_000_000;
+
+/** The size to open a photo at. */
+export function sizeFor(width: number, height: number) {
+  const scale = Math.min(1, Math.sqrt(MOST_PIXELS / (width * height)));
+  return { width: Math.floor(width * scale), height: Math.floor(height * scale) };
+}
+
+async function openPhoto(photo: Blob): Promise<ImageBitmap> {
+  const url = URL.createObjectURL(photo);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const { naturalWidth, naturalHeight } = image, size = sizeFor(naturalWidth, naturalHeight);
+    if (size.width === naturalWidth) return await createImageBitmap(photo);
+    return await createImageBitmap(image, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high" });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = RIICHI }: ScanOptions): Promise<Scan> {
-  const bitmap = await createImageBitmap(photo);
+  const bitmap = await openPhoto(photo);
   const { width, height } = bitmap;
   // This hands the picture over, so there is nothing to close.
-  const seen = await recognize(bitmap, layout && areaOf(layout, width, height, deal), deal.bonus !== undefined);
+  const read = withoutGhosts(await recognize(bitmap, layout && areaOf(layout, width, height, deal), deal.bonus !== undefined), width, height);
+  const blurred = blurry(read);
+  // A blurred tile can look just like another one, so don't claim to be sure of any.
+  const seen = blurred ? read.map(doubtful) : read;
+  const warning = blurred ? t(" The photo is blurry, so check every tile or take it again.") : "";
   // Riichi has no use for flowers. They may be in the box, or used as spare tiles.
   const found = seen.filter(({ bonus }) => !bonus).map((tile) => (deal.dora ? tile : withoutReds(tile)));
   const aside = deal.bonus ? seen.filter(({ bonus }) => bonus) : [];
@@ -94,9 +124,9 @@ export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = R
       : layout === "hand" ? { reads, ...readGuided(found, width, height, deal) }
       : interpret(found, target, deal)),
   };
-  if (target !== "hand") return scan;
+  if (target !== "hand") return { ...scan, message: scan.message + warning };
   const extra = bonusesIn(aside, deal);
-  return { ...scan, change: { ...scan.change, ...extra.change }, message: scan.message + extra.message, unsure: extra.unsure };
+  return { ...scan, change: { ...scan.change, ...extra.change }, message: scan.message + extra.message + warning, unsure: extra.unsure };
 }
 
 export function interpret(found: readonly FoundTile[], target: ScanTarget, deal = RIICHI): Pick<Scan, "change" | "reads" | "message" | "winnerClear"> {
@@ -117,6 +147,7 @@ export function interpret(found: readonly FoundTile[], target: ScanTarget, deal 
   }
   const { concealed, melds, complete, winnerClear, ...rest } = arrange(found, deal.sets);
   const dora = deal.dora ? rest.dora : [];
+  // Their place suggests indicators, but nothing proves it.
   for (const tile of dora) reads.set(tile, doubtful(reads.get(tile)!));
   const change = { concealed, melds, winning: winnerClear ? concealed.length - 1 : null, ...(dora.length > 0 && { dora }) };
   if (!complete) {
@@ -154,7 +185,7 @@ export function interpretTable(table: Table, seatWind: Wind): Pick<Scan, "change
     concealed.length === 0 ? t("No hand found in the outlines. Try again, or tap the tiles in.")
     : short !== 0 ? short > 0 ? t("The hand is {count} tiles short. Fix it below, or try again.", { count: short, one: "The hand is 1 tile short. Fix it below, or try again." })
       : t("The hand is {count} tiles over. Fix it below, or try again.", { count: -short, one: "The hand is 1 tile over. Fix it below, or try again." })
-    : unread > 0 ? "A called set could not be read, so there is no replay. Set how the hand was won below."
+    : unread > 0 ? t("A called set could not be read, so there is no replay. Set how the hand was won below.")
     : !played ? t("The discards don’t fit any order of play, so there is no replay. Set how the hand was won below.")
     : t("Check the hand and how it was won.");
   const riichi = ([0, 1, 2, 3] as const).filter((seat) => sides[seat].discards.some((discard) => discard.sideways));

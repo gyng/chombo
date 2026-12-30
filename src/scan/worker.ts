@@ -18,6 +18,8 @@ let last: Promise<unknown> = Promise.resolve();
 scope.onmessage = ({ data: { id, job, photo, area, base, flowers } }) => {
   last = last.then(async () => {
     try {
+      // Fetching the models may take minutes. Reading should not, so say when it starts.
+      if (photo) { await warm(base, flowers); scope.postMessage({ id, begun: true }); }
       scope.postMessage({ id, result: !photo ? await warm(base, flowers) : job === "find" ? await find(photo, base) : await recognize(photo, area, base, flowers) });
     } catch (error) {
       scope.postMessage({ id, error: String(error) });

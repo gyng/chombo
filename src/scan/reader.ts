@@ -6,7 +6,11 @@ import type { Ask } from "./worker";
 interface Waiting {
   readonly done: (result: never) => void;
   readonly fail: (error: Error) => void;
+  timer?: ReturnType<typeof setTimeout>;
 }
+
+/** A phone short of memory can stop the worker without a word. No photo takes this long. */
+const STUCK = 60_000;
 
 let worker: Worker | null = null;
 let count = 0;
@@ -14,18 +18,27 @@ const waiting = new Map<number, Waiting>();
 
 function start(): Worker {
   const started = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  started.onmessage = ({ data }: MessageEvent<{ id: number; result: never; error?: string }>) => {
-    const { done, fail } = waiting.get(data.id)!;
+  started.onmessage = ({ data }: MessageEvent<{ id: number; result: never; error?: string; begun?: boolean }>) => {
+    const asked = waiting.get(data.id);
+    if (!asked) return;
+    if (data.begun) {
+      asked.timer = setTimeout(() => stop(t("The reader stopped.")), STUCK);
+      return;
+    }
+    const { done, fail } = asked;
+    clearTimeout(asked.timer);
     waiting.delete(data.id);
     if (data.error === undefined) done(data.result);
     else fail(new Error(data.error));
   };
-  started.onerror = (event) => {
-    // It never started, or died. Let the next photo try afresh.
-    worker = null;
-    for (const { fail } of waiting.values()) fail(new Error(event.message || t("The reader stopped.")));
+  // It never started, or died. Let the next photo try afresh.
+  const stop = (why: string) => {
+    started.terminate();
+    if (worker === started) worker = null;
+    for (const { fail, timer } of waiting.values()) { clearTimeout(timer); fail(new Error(why)); }
     waiting.clear();
   };
+  started.onerror = (event) => stop(event.message || t("The reader stopped."));
   return started;
 }
 

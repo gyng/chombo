@@ -18,7 +18,8 @@ interface TenpaiHandsProps {
   readonly rows: readonly (readonly Tile[])[];
   /** Null if there were no tiles in the photo. */
   readonly read: (file: File) => Promise<readonly Tile[] | null>;
-  readonly onChange: (hands: TenpaiHands) => void;
+  /** Only this player's, because a photo may be read while somebody else's are entered. */
+  readonly onChange: (player: Player, tiles: readonly Tile[]) => void;
   readonly onClose: () => void;
 }
 
@@ -31,7 +32,7 @@ export const TenpaiHandsSheet = ({ players, hands, rows, read, onChange, onClose
   const [photo, setPhoto] = useState<"reading" | "failed" | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const tiles = hands[chosen] ?? [], waits = waitsOf(tiles);
-  const set = (next: readonly Tile[]) => onChange({ ...hands, [chosen]: sorted(next) });
+  const set = (next: readonly Tile[]) => onChange(chosen, sorted(next));
   const blocked = rows.flat().filter((tile) => tiles.length >= FULL
     || tiles.filter(({ kind }) => kind === tile.kind).length >= 4 || (tile.red && tiles.some(({ kind, red }) => red && kind === tile.kind)));
   const scan = async (file: File) => {

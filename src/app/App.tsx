@@ -193,9 +193,9 @@ export function App() {
   const [editing, setEditing] = useState<Tile | null>(null);
   /** A scan is not scored until somebody has looked it over. */
   const [reviewing, setReviewing] = useState(false);
-  /** Asked for again after scoring, when the photo makes way for how the hand was won. */
   /** A hand from a link. The address stays until something changes, so that loading the page again shows the same. */
   const [linked, setLinked] = useState<{ draft: Draft; settings: Settings } | null>(null);
+  /** Asked for again after scoring, when the photo makes way for how the hand was won. */
   const [photoOpen, setPhotoOpen] = useState(false);
   const latestScan = useRef(0);
   /** Addresses of every photo still in memory. */
@@ -999,7 +999,7 @@ export function App() {
       {showing && game && (
         <TenpaiHandsSheet
           players={PLAYERS.filter((player) => game.riichi[player] || ready.includes(player)).map((player) => ({ player, name: namesNow()[player]! }))}
-          hands={tenpaiHands} rows={PICKER} onChange={setTenpaiHands} onClose={() => setShowing(false)}
+          hands={tenpaiHands} rows={PICKER} onChange={(player, tiles) => setTenpaiHands((all) => ({ ...all, [player]: tiles }))} onClose={() => setShowing(false)}
           read={async (file) => {
             const { change } = await (await loadScan()).scan(file, { target: "hand", deal });
             return change.concealed?.length ? change.concealed : null;

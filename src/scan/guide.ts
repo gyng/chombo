@@ -90,6 +90,13 @@ export function countTiles(quads: readonly Quad[], width: number, height: number
   return { tiles, complete: complete && tiles.winning === 1, message };
 }
 
+/** Whether most tiles are where they were, give or take half a tile. */
+export function steady(before: readonly Quad[], now: readonly Quad[], tile: number): boolean {
+  const from = before.map(centerOf);
+  const kept = now.map(centerOf).filter(([x, y]) => from.some(([u, v]) => Math.hypot(x - u, y - v) < tile / 2));
+  return kept.length * 2 >= now.length;
+}
+
 /** The zone a point is in, or just outside. */
 export function zoneAt(zones: readonly Zone[], x: number, y: number): ZoneName | null {
   let best: ZoneName | null = null;
@@ -127,7 +134,7 @@ export function readGuided(found: readonly FoundTile[], width: number, height: n
   const strays = inZone("flowers").length;
   const message =
     concealed.length + melds.length === 0 ? t("No hand found in the outlines. Try again, or tap the tiles in.")
-    : unread > 0 ? "A called set could not be read. Add it below, or try again."
+    : unread > 0 ? t("A called set could not be read. Add it below, or try again.")
     : strays > 0 ? t("{count} tiles among the flowers could not be read. Tap what you hold below.", { count: strays, one: "One tile among the flowers could not be read. Tap what you hold below." })
     : short > 0 ? t("The hand is {count} tiles short. Add below, or try again.", { count: short, one: "The hand is 1 tile short. Add below, or try again." })
     : short < 0 ? t("The hand has {count} too many. Fix it below, or try again.", { count: -short })

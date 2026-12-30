@@ -1,7 +1,7 @@
 import { t } from "../i18n/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { areaOf, countTiles, zonesFor } from "../scan/guide";
+import { areaOf, countTiles, steady, zonesFor } from "../scan/guide";
 import type { Deal, Layout, Zone } from "../scan/guide";
 import type { Quad } from "../scan/geometry";
 import { find } from "../scan/reader";
@@ -54,6 +54,8 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
   const [seatWind, setSeatWind] = useState(start);
   const [problem, setProblem] = useState<string | null>(null);
   const [quads, setQuads] = useState<readonly Quad[] | null>(null);
+  /** How often the picture has moved, which starts the wait for a photo again. */
+  const [moves, setMoves] = useState(0);
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== "off");
   const track = useRef<MediaStreamTrack | null>(null);
   const [light, setLight] = useState<boolean | null>(null);
@@ -113,14 +115,18 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
     let closed = false;
     const area = areaOf(layout, size.width, size.height, deal);
     const look = async () => {
-      let failures = 0;
+      let failures = 0, before: readonly Quad[] = [];
       while (!closed) {
         const began = performance.now();
         if (!document.hidden && video.current && video.current.readyState >= 2) {
           try {
             const found = await find(video.current, area);
             failures = 0;
-            if (!closed) setQuads(found);
+            if (!closed) {
+              if (!steady(before, found, area.tile)) setMoves((count) => count + 1);
+              before = found;
+              setQuads(found);
+            }
           } catch (error) {
             // One bad picture is no reason to stop. The photo can be taken without the live view too.
             if (++failures < 5) { await rest(500); continue; }
@@ -152,7 +158,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
       shoot.current();
     }, HOLD);
     return () => clearTimeout(timer);
-  }, [holding, seen]);
+  }, [holding, seen, moves]);
 
   const zones = !size ? [] : layout === "table" ? tableZones(size.width, size.height) : zonesFor(size.width, size.height, deal);
   // Labels as tall as the hand outline allows, whatever the shape of the others.
