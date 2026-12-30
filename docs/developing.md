@@ -22,6 +22,7 @@ node tools/compare.mjs old/dist dist  # the same work in two builds, turn by tur
 node tools/check-game.mjs   # moving between hands and between rules; needs Chrome
 python tools/make_callout_letters.py folder  # paints the win screens' words; the folder holds KanjiVG's SVG of each letter
 python tools/make_call_letters.py  # paints the calls of the game, and the sweep of ink behind all of them; run it first
+python tools/make_pixel_font.py <originals>  # the title's font, redrawn with fewer points so pages open faster
 python tools/make_fonts.py  # run after adding Japanese or Chinese text; a unit test fails if you forget
 node tools/check-themes.mjs  # every theme, how easy it is to read, and quick changes; needs Chrome
 node tools/check-links.mjs  # links to screens and shared hands, see links.md; needs Chrome
@@ -90,6 +91,8 @@ Flowers and animals are read by a second model, only downloaded under rules that
 ## Installed app
 
 `tools/offline.ts` writes the service worker at build time. Small files are kept on the first visit; the models, sounds and win effects once they have been used. An installed app fetches the riichi models by itself. A new version waits until somebody taps Update, unless the open page is already that version. `src/app/install.ts` has the page's side of it. Check with `tools/check-pwa.mjs` and `tools/check-offline.mjs`.
+
+It also sends the page with the headers that browsers want before a page may use several cores (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`), since GitHub Pages can't. So the first visit reads photos on one core, and later ones on up to four. `src/scan/cores.ts` decides, and goes back to one core if a phone can't cope. Because of those headers, nothing from another site can be embedded in the page unless that site allows it.
 
 ## Looking for trouble
 

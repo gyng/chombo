@@ -94,12 +94,11 @@ function loadFlowers(ort: Ort, base: string): Promise<InferenceSession> {
 }
 
 /** Fetch the models once. `base` is the address of the page, which a worker cannot see for itself. */
-function loadModels(base: string): Promise<Models> {
+function loadModels(base: string, cores = 1): Promise<Models> {
   loading ??= (async () => {
     const ort = await import("onnxruntime-web/wasm");
     ort.env.wasm.wasmPaths = { wasm: wasmUrl };
-    // Its extra workers would load this whole app again, so do without them.
-    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.numThreads = cores;
     const [finder, reader] = await Promise.all([open(ort, "finder", base), open(ort, "reader", base)]);
     return { ort, finder, reader };
   })();
@@ -109,8 +108,8 @@ function loadModels(base: string): Promise<Models> {
 }
 
 /** Load everything a photo will need. */
-export async function warm(base: string, flowers: boolean): Promise<null> {
-  const { ort } = await loadModels(base);
+export async function warm(base: string, flowers: boolean, cores: number): Promise<null> {
+  const { ort } = await loadModels(base, cores);
   if (flowers) await loadFlowers(ort, base);
   return null;
 }

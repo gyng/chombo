@@ -2,11 +2,13 @@ import { t } from "../i18n/i18n";
 import type { Point, Quad } from "./geometry";
 import type { Area, FoundTile, Progress } from "./recognize";
 import type { Ask } from "./worker";
+import { coped, cores, failed, trying } from "./cores";
 
 interface Waiting {
   readonly done: (result: never) => void;
   readonly fail: (error: Error) => void;
   readonly tell?: ((progress: Progress) => void) | undefined;
+  readonly photo: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -30,12 +32,19 @@ function start(): Worker {
     const { done, fail } = asked;
     clearTimeout(asked.timer);
     waiting.delete(data.id);
-    if (data.error === undefined) done(data.result);
-    else fail(new Error(data.error));
+    if (data.error === undefined) {
+      if (asked.photo || waiting.size === 0) coped(asked.photo);
+      done(data.result);
+    } else {
+      // Several cores may be the trouble, or just a lost signal. Either way the next one starts afresh on one.
+      if (failed(/memory|thread|worker/i.test(data.error))) stop(data.error);
+      fail(new Error(data.error));
+    }
   };
   // It never started, or died. Let the next photo try afresh.
   const stop = (why: string) => {
     started.terminate();
+    failed(true);
     if (worker === started) worker = null;
     for (const { fail, timer } of waiting.values()) { clearTimeout(timer); fail(new Error(why)); }
     waiting.clear();
@@ -47,8 +56,9 @@ function start(): Worker {
 function ask<T>(job: Ask["job"], photo: ImageBitmap | null, area: Area | undefined, flowers = false, tell?: (progress: Progress) => void): Promise<T> {
   worker ??= start();
   const id = ++count;
-  const reply = new Promise<T>((done, fail) => waiting.set(id, { done, fail, tell }));
-  worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers } satisfies Ask, photo ? [photo] : []);
+  trying();
+  const reply = new Promise<T>((done, fail) => waiting.set(id, { done, fail, tell, photo: job === "recognize" }));
+  worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers, cores: cores() } satisfies Ask, photo ? [photo] : []);
   return reply;
 }
 

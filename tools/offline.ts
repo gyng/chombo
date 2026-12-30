@@ -11,6 +11,15 @@ const worker = (SMALL: readonly string[], ALL: readonly string[]) => {
   };
   const base = scope.registration.scope;
   const cache = () => caches.open("chombo");
+  /** With these, browsers let the page use several cores at once. The host cannot send them, but this can. */
+  const alone = async (reply: Promise<Response>) => {
+    const { status, statusText, headers, body, type } = await reply;
+    if (status !== 200 || type === "opaque") return reply;
+    const more = new Headers(headers);
+    more.set("Cross-Origin-Opener-Policy", "same-origin");
+    more.set("Cross-Origin-Embedder-Policy", "require-corp");
+    return new Response(body, { status, statusText, headers: more });
+  };
   scope.addEventListener("install", (event: { waitUntil(work: Promise<unknown>): void }) => {
     event.waitUntil(cache().then((kept) => kept.addAll(SMALL.map((path) =>
       // The browser may still hold an old page, which would ask for files that are gone.
@@ -69,11 +78,13 @@ const worker = (SMALL: readonly string[], ALL: readonly string[]) => {
       const fresh = fetched();
       event.waitUntil(fresh.catch(() => null));
       const late = new Promise<undefined>((give) => setTimeout(give, 2500));
-      event.respondWith(Promise.race([fresh.catch(() => undefined), late]).then(async (reply) =>
-        (reply?.ok ? reply : undefined) ?? (await known()) ?? fresh));
+      event.respondWith(alone(Promise.race([fresh.catch(() => undefined), late]).then(async (reply) =>
+        (reply?.ok ? reply : undefined) ?? (await known()) ?? fresh)));
     } else if (path.startsWith("assets/") || path.includes("?v=")) {
       // Never changes under the same name.
-      event.respondWith(known().then((old) => old ?? fetched()));
+      const reply = known().then((old) => old ?? fetched());
+      // The scripts that run on the other cores need them too.
+      event.respondWith(path.endsWith(".js") ? alone(reply) : reply);
     } else {
       // Drawings and sounds: at once, and checked for next time.
       event.respondWith(known().then((old) => {

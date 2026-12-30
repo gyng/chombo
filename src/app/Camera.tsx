@@ -30,7 +30,7 @@ const AUTO_KEY = "chombo.autoPhoto";
 /** How long a full hand has to stay put before the photo takes itself. */
 const HOLD = 1200;
 
-const rest = (time: number) => new Promise((done) => setTimeout(done, Math.max(120, time)));
+const rest = (time: number) => new Promise((done) => setTimeout(done, Math.max(180, time)));
 
 /** Torch is in every Android browser, but not yet in the standard types. */
 type Torch = MediaTrackConstraintSet & { torch?: boolean };

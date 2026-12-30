@@ -1,4 +1,5 @@
 /* From Ditherer. The font file has only the letters of "Chombo" and "MAHJONG TOOLKIT", so it is small enough to be inlined.
+ * tools/make_pixel_font.py redrew it with fewer points, as measuring the original held the page up for a second.
  * ELSH is the element shape: 1 square, 20 circle, 40 grid, 60 triangle, 80 line.
  * Every shape has the same widths, so changing it never moves the layout. */
 @font-face {

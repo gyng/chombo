@@ -30,6 +30,17 @@ const checks = [
     };
     expect("with a signal: scans", await scan(), "5,800");
     await page.waitForFunction(async () => (await (await caches.open("chombo")).keys()).filter(({ url }) => /reader|finder|wasm/.test(url)).length === 3);
+    // From the second visit on the worker sends the page, with what several cores need.
+    await page.goto(`${site}?do=hand`);
+    expect("second visit: may use several cores", await page.evaluate(() => crossOriginIsolated), true);
+    expect("second visit: scans the same", await scan(), "5,800");
+    expect("second visit: and did use them", await page.evaluate(() => localStorage.getItem("chombo.cores")), "fine");
+    // As if the phone had closed the page while it was reading. Set from outside the app, which tidies up when it is left properly.
+    await page.goto(`${site}manifest.webmanifest`);
+    await page.evaluate(() => localStorage.setItem("chombo.cores", "trying"));
+    await page.goto(`${site}?do=hand`);
+    expect("after a crash: scans on one core", await scan(), "5,800");
+    expect("after a crash: and keeps to it", await page.evaluate(() => localStorage.getItem("chombo.cores")), "one");
     // Stopping the server is surer than pretending: a service worker can slip past a pretended outage.
     server.httpServer.close();
     server.httpServer.closeAllConnections();

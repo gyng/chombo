@@ -7,10 +7,27 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import onnx
 import onnxruntime
 import torch
 
 from models import CROP, Finder, Reader
+
+
+
+def halve(path):
+    """Store the weights as 16-bit numbers. The browser widens them again as it opens the file, so only the download changes."""
+    model = onnx.load(path)
+    for weights in list(model.graph.initializer):
+        values = onnx.numpy_helper.to_array(weights)
+        if values.dtype != np.float32 or values.size < 64:
+            continue
+        model.graph.initializer.remove(weights)
+        model.graph.initializer.append(onnx.numpy_helper.from_array(values.astype(np.float16), f"{weights.name}_16"))
+        model.graph.node.insert(0, onnx.helper.make_node("Cast", [f"{weights.name}_16"], [weights.name], to=onnx.TensorProto.FLOAT))
+    onnx.checker.check_model(model)
+    onnx.save(model, path)
+
 
 ROOT = Path(__file__).resolve().parent.parent
 out = ROOT / "public/models"
@@ -29,6 +46,7 @@ for name, weights, model, shape, axes, result in (
     x = torch.rand(shape)
     path = out / f"{name}.onnx"
     torch.onnx.export(model, x, path, input_names=["image"], output_names=[result], dynamic_axes=axes, opset_version=17, dynamo=False)
+    halve(path)
     # Another shape, to prove the size really is free.
     y = torch.rand((1, 3, 1024, 640) if name == "finder" else (5, 3, CROP, CROP))
     ours = onnxruntime.InferenceSession(str(path)).run(None, {"image": y.numpy()})[0]

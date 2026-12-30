@@ -85,3 +85,48 @@ test("a reader that stops without a word is replaced, and the photo fails instea
   void recognize({} as ImageBitmap, undefined, false).catch(() => {});
   expect(made).toHaveLength(2);
 });
+
+const visit = async ({ alone = true, note = null as string | null, hardware = 8, shares = true } = {}) => {
+  vi.resetModules();
+  const kept = new Map<string, string>(note ? [["chombo.cores", note]] : []);
+  const leave: (() => void)[] = [];
+  vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value), removeItem: (key: string) => kept.delete(key) });
+  vi.stubGlobal("crossOriginIsolated", alone);
+  vi.stubGlobal("navigator", { hardwareConcurrency: hardware });
+  vi.stubGlobal("addEventListener", (_: string, listener: () => void) => leave.push(listener));
+  vi.stubGlobal("WebAssembly", { Memory: class { buffer = new SharedArrayBuffer(1); constructor() { if (!shares) throw new RangeError("Out of memory"); } } });
+  return { ...(await import("./cores")), note: () => kept.get("chombo.cores") ?? null, leave: () => leave.forEach((go) => go()) };
+};
+
+test("several cores are used only where they can be", async () => {
+  expect((await visit()).cores()).toBe(4);
+  expect((await visit({ hardware: 4 })).cores()).toBe(2);
+  expect((await visit({ hardware: 1 })).cores()).toBe(1);
+  expect((await visit({ alone: false })).cores()).toBe(1);
+  expect((await visit({ shares: false })).cores()).toBe(1);
+});
+
+test("a phone that closed the page while reading gets one core next time, for good", async () => {
+  const first = await visit();
+  first.trying();
+  expect(first.note()).toBe("trying");
+  const second = await visit({ note: "trying" });
+  expect(second.cores()).toBe(1);
+  expect(second.note()).toBe("one");
+  expect((await visit({ note: "one" })).cores()).toBe(1);
+});
+
+test("leaving, getting ready and a lost signal are not held against it", async () => {
+  const left = await visit();
+  left.trying(); left.leave();
+  expect(left.note()).toBe(null);
+  const ready = await visit();
+  ready.trying(); ready.coped(false);
+  expect(ready.note()).toBe(null);
+  const lost = await visit();
+  lost.trying(); lost.failed(false);
+  expect([lost.cores(), lost.note()]).toEqual([1, null]);
+  const read = await visit();
+  read.trying(); read.coped(true); read.trying();
+  expect(read.note()).toBe("fine");
+});

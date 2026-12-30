@@ -10,6 +10,7 @@ The first public version. Point your phone at a winning mahjong hand and see who
 
 - **Scan it, choose a photo or tap in the tiles.** The camera shows where to put the hand, dora and called sets, and takes the photo by itself once everything is in place.
 - **Watch it read.** Brackets snap onto each tile in the camera, and the outlines light up as they fill. Then every tile is stamped as it's recognised and flies out of the photo into your hand.
+- **Quick, too.** The reader is a smaller download, and from your second visit it scans about twice as fast on phones and computers that let it use several processor cores.
 - **It copes with everyday photos.** Far away, sideways, upside down, tilted or dark, it zooms in on the tiles and ignores the table around them. If a photo is too blurry to trust, it tells you.
 - **Check it at a glance.** Your photo's tiles sit above the tiles as they were read. Any it wasn't sure of are marked **?**, and a tap swaps them. Once scored, the photo folds away, so your hand, how it was won and the points share one screen.
 - **Drag tiles into order.** The last one is the winning tile, in gold with its name underneath. Drag another there and that one wins instead.
