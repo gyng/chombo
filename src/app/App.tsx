@@ -43,7 +43,7 @@ import { namesNow, usePast } from "./players";
 import { useGame } from "./useGame";
 import { BUSY_KEY, usePlace } from "./usePlace";
 import { shownOf, useEndings } from "./useEndings";
-import { Endings } from "./Endings";
+import { Endings, loadCallout } from "./Endings";
 import { AmericanForm, RegionalForm } from "./Regional";
 import { Answer, Breakdown, OutcomeAnswer, OutcomeBreakdown } from "./Result";
 import type { Mode } from "./Result";
@@ -51,7 +51,7 @@ import s from "./app.module.css";
 import board from "./board.module.css";
 import { keyOf, LooseTile, spokenName } from "../look/TileFace";
 import { chime, clack, dealt, lifted, pickedUp, stamped, swept, thrown, turned } from "../look/feel";
-import { warm } from "../scan/reader";
+import { warm, warmIfKept } from "../scan/reader";
 import { askToInstall, NOTES, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
 import { RULESET_NAMES, meldName, plainName, useLook, windName, yakuName } from "../look/names";
 import type { Look } from "../look/names";
@@ -573,6 +573,12 @@ export function App() {
   const needsWinner = askWinner && left === 0 && wins(draft);
   const hidden = reviewing || needsWinner;
   const worth = byCount ? counted && scoreCounted(counted.han, counted.fu, toSituation(draft)) : result?.ok && left === 0 && !hidden ? result.score : null;
+  const canShow = Boolean(worth) || (outcome?.ok === true && !hidden);
+  useEffect(() => {
+    if (!canShow) return;
+    const later = setTimeout(() => void loadCallout().catch(() => { /* No signal. Asked for again when it is shown. */ }), 700);
+    return () => clearTimeout(later);
+  }, [canShow]);
   const canRecord = game !== null && winner !== null && below && !unasked && worth !== null;
   const thisWin = (): Earlier => ({ winner: winner!, from: from!, bonus: nearest, score: worth!, hand: byCount ? null : hand, ...remember() });
   const addWinner = () => {
@@ -711,9 +717,21 @@ export function App() {
     { label: t("East only"), onSelect: () => { start(newGame(0)); toTable(); } },
     { label: t("Past games"), onSelect: showPast },
   ];
+  /** Load the reader while a photo is being lined up or chosen. */
+  const getReady = () => {
+    warm(deal.bonus !== undefined);
+    void loadScan();
+  };
+  // Even sooner if it is on this phone already. Not at once, as the page itself comes first.
+  const atTable = !atHome && !atPlay, withFlowers = deal.bonus !== undefined;
+  useEffect(() => {
+    if (!atTable) return;
+    const later = setTimeout(() => { void loadScan(); void warmIfKept(withFlowers); }, 900);
+    return () => clearTimeout(later);
+  }, [atTable, withFlowers]);
   const openCamera = () => {
     if (canShowCamera()) {
-      warm(deal.bonus !== undefined);
+      getReady();
       setCameraOpen(true);
       return;
     }
@@ -804,13 +822,14 @@ export function App() {
               primary
               camera
               inputRef={phoneCamera}
+              onStart={getReady}
               onOpen={canShowCamera() ? openCamera : undefined}
               disabled={busy}
               onPhoto={(file) => takePhoto(file, "hand")}
             >
               {t("Scan hand")}
             </PhotoButton>
-            <PhotoButton disabled={busy} onPhoto={(file) => takePhoto(file, "hand")}>{t("Choose photo")}</PhotoButton>
+            <PhotoButton disabled={busy} onStart={getReady} onPhoto={(file) => takePhoto(file, "hand")}>{t("Choose photo")}</PhotoButton>
           </div>}
           {/* Stays while a hand is typed, or the tiles would jump from under the finger. */}
           {examples && !folded && !photos.hand && game === null && rules !== "taiwan" && <Examples asked={examples === "asked"} onPick={(picture) => void tryExample(picture)} />}
@@ -913,6 +932,7 @@ export function App() {
                         camera
                         label={type === "dora" ? t("Scan dora indicators") : t("Scan ura indicators")}
                         disabled={busy}
+                        onStart={getReady}
                         onPhoto={(file) => takePhoto(file, type)}
                       >
                         {t("Scan")}

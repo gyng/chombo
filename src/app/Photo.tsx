@@ -38,6 +38,8 @@ interface PhotoButtonProps {
   readonly primary?: boolean;
   readonly label?: string;
   readonly disabled: boolean;
+  /** Choosing has begun. */
+  readonly onStart?: (() => void) | undefined;
   /** Do this instead of asking for a file straight away. */
   readonly onOpen?: (() => void) | undefined;
   readonly inputRef?: RefObject<HTMLInputElement | null>;
@@ -45,13 +47,13 @@ interface PhotoButtonProps {
 }
 
 export const PhotoButton = ({
-  children, camera, primary, label, disabled, onOpen, inputRef, onPhoto,
+  children, camera, primary, label, disabled, onStart, onOpen, inputRef, onPhoto,
 }: PhotoButtonProps) => {
   const own = useRef<HTMLInputElement>(null);
   const input = inputRef ?? own;
   return (
     <>
-      <Button look={primary ? "primary" : "plain"} aria-label={label} disabled={disabled} onClick={onOpen ?? (() => input.current?.click())}>
+      <Button look={primary ? "primary" : "plain"} aria-label={label} disabled={disabled} onClick={() => { onStart?.(); if (onOpen) onOpen(); else input.current?.click(); }}>
         {children}
       </Button>
       <input

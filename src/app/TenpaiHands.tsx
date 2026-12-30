@@ -1,3 +1,4 @@
+import { warm } from "../scan/reader";
 import { t } from "../i18n/i18n";
 import { Picker } from "./Picker";
 import { useRef, useState } from "react";
@@ -61,7 +62,7 @@ export const TenpaiHandsSheet = ({ players, hands, rows, read, onChange, onClose
       </div>
       <Picker rows={rows} full={blocked.map(tileName).join(" ")} onPick={(tile, from) => { pickedUp(from); set([...tiles, { ...tile }]); }} />
       <div className={s.shownActions}>
-        <Button disabled={photo === "reading"} onClick={() => input.current!.click()}>{t("Scan their hand")}</Button>
+        <Button disabled={photo === "reading"} onClick={() => { warm(false); input.current!.click(); }}>{t("Scan their hand")}</Button>
       </div>
       <input
         ref={input} type="file" accept="image/*" capture="environment" hidden aria-label={t("Photo of the hand")}

@@ -109,8 +109,8 @@ async function openPhoto(photo: Blob): Promise<ImageBitmap> {
   const url = URL.createObjectURL(photo);
   try {
     const image = new Image();
-    image.src = url;
-    await image.decode();
+    // Enough to know its size. Decoding it here as well would be done twice.
+    await new Promise((done, fail) => { image.onload = done; image.onerror = () => fail(new Error("Not a picture")); image.src = url; });
     const { naturalWidth, naturalHeight } = image, size = sizeFor(naturalWidth, naturalHeight);
     if (size.width === naturalWidth) return await createImageBitmap(photo);
     return await createImageBitmap(image, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: "high" });

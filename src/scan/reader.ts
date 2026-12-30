@@ -68,6 +68,12 @@ export const recognize = (photo: ImageBitmap, area: Area | undefined, flowers: b
 /** Get the models ready while somebody is still lining up or choosing a photo. */
 export const warm = (flowers: boolean) => void ask("warm", null, undefined, flowers).catch(() => { /* The photo itself will try again, and say so. */ });
 
+/** The same, if that needs no download, so that the first scan doesn't wait for it. */
+export async function warmIfKept(flowers: boolean) {
+  const kept = await globalThis.caches?.match(new URL(`models/reader.onnx?v=${__MODELS__}`, document.baseURI).href).catch(() => undefined);
+  if (kept) warm(flowers);
+}
+
 /** How wide a tile is in the live picture: enough to count them, at about half the work. */
 const LIVE_TILE = 32;
 let small: OffscreenCanvas | null = null;

@@ -162,8 +162,7 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
 
   const maker = new PMREMGenerator(renderer);
   const studio = studioFor(style.warm, style.warmth);
-  const room = maker.fromScene(studio, 0.02);
-  scene.environment = room.texture;
+  let room: ReturnType<typeof maker.fromScene> | null = null;
   const key = new DirectionalLight(0xfff1dd, 1.1);
   key.position.set(-2, 4, 6);
   scene.add(key, ...style.cast.map((actor) => actor.object));
@@ -326,13 +325,33 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
   let warm = () => {};
   const ready = new Promise<void>((done) => { warm = done; });
   let frames = 0;
-  renderer.setAnimationLoop(() => {
-    frame();
-    if (++frames !== 3) return;
-    scene.remove(trial);
-    for (const part of trial.children) if (part instanceof Mesh) part.geometry.dispose();
-    warm();
-  });
+  let closed = false;
+  /** The chip builds its programs beside the page. Drawing straight away would freeze it until the last was done. */
+  const build = (things: Scene) => {
+    renderer.setRenderTarget(target);
+    const built = renderer.compileAsync(things, camera);
+    renderer.setRenderTarget(null);
+    return built;
+  };
+  const start = async () => {
+    await build(studio);
+    if (closed) return;
+    room = maker.fromScene(studio, 0.02);
+    scene.environment = room.texture;
+    const passes = new Scene(), sheet = new PlaneGeometry(1, 1);
+    for (const material of [bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial, impact.material]) passes.add(new Mesh(sheet, material));
+    await Promise.all([build(scene), build(passes)]);
+    sheet.dispose();
+    if (closed) return;
+    renderer.setAnimationLoop(() => {
+      frame();
+      if (++frames !== 3) return;
+      scene.remove(trial);
+      for (const part of trial.children) if (part instanceof Mesh) part.geometry.dispose();
+      warm();
+    });
+  };
+  void start();
 
   return {
     ready,
@@ -375,6 +394,7 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
       endedAt = now();
     },
     close() {
+      closed = true;
       renderer.setAnimationLoop(null);
       watcher.disconnect();
       for (const root of [scene, studio]) {
@@ -393,7 +413,7 @@ export function openStage(canvas: HTMLCanvasElement, make: MakeStyle, { tier, ti
         material.dispose();
       }
       face.dispose();
-      room.dispose();
+      room?.dispose();
       maker.dispose();
       bloom.dispose();
       impact.dispose();

@@ -114,11 +114,23 @@ export async function warm(base: string, flowers: boolean, cores: number): Promi
   return null;
 }
 
-function pixelsOf(source: CanvasImageSource, width: number, height: number) {
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.drawImage(source, 0, 0);
-  return context.getImageData(0, 0, width, height);
+interface Pixels {
+  readonly image: ImageData;
+  /** Where its corner was in the photo. */
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The part of the photo with the tiles in it. All of it can be 64 MB, which a phone has to find and fill. */
+function pixelsAround(quads: readonly Quad[], photo: ImageBitmap): Pixels {
+  const xs = quads.flatMap((quad) => quad.map(([x]) => x)), ys = quads.flatMap((quad) => quad.map(([, y]) => y));
+  // Crops reach a little past the tiles, and blend with the pixels beside them.
+  const room = 4 + MARGIN * 2 * Math.max(...quads.map((quad) => Math.max(...quad.map(([x, y]) => Math.hypot(x - quad[0][0], y - quad[0][1])))));
+  const x = Math.max(0, Math.floor(Math.min(...xs) - room)), y = Math.max(0, Math.floor(Math.min(...ys) - room));
+  const width = Math.max(2, Math.min(photo.width, Math.ceil(Math.max(...xs) + room)) - x), height = Math.max(2, Math.min(photo.height, Math.ceil(Math.max(...ys) + room)) - y);
+  const context = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(photo, -x, -y);
+  return { image: context.getImageData(0, 0, width, height), x, y };
 }
 
 /** Candidate tiles from the finder's output, in input pixels. */
@@ -349,28 +361,29 @@ const AT_ONCE = 4;
 export async function recognize(photo: ImageBitmap, area: Area | undefined, base: string, withFlowers: boolean, tell: (progress: Progress) => void): Promise<FoundTile[]> {
   const models = await loadModels(base);
   const flowers = withFlowers ? await loadFlowers(models.ort, base) : null;
-  const { width, height } = photo;
   const quads = alongHand(area === undefined
     ? await findAnywhere(models, photo)
     : await findAll(models, photo, area, CLEAR_TILE));
   tell({ found: quads });
-  const image = pixelsOf(photo, width, height);
+  if (quads.length === 0) return [];
+  const pixels = pixelsAround(quads, photo);
   const out: FoundTile[] = [];
   // A whole table has many more, and nobody watches each of them.
   const step = Math.max(AT_ONCE, Math.ceil(quads.length / 8));
   for (let i = 0; i < quads.length; i += step) {
-    const read = await name(models, flowers, image, quads.slice(i, i + step));
+    const read = await name(models, flowers, pixels, quads.slice(i, i + step));
     tell({ from: i, read });
     out.push(...read.filter((tile) => tile !== null));
   }
   return out;
 }
 
-async function name({ ort, reader }: Models, flowers: InferenceSession | null, image: ImageData, quads: readonly Quad[]): Promise<(FoundTile | null)[]> {
+async function name({ ort, reader }: Models, flowers: InferenceSession | null, { image, x: left, y: top }: Pixels, quads: readonly Quad[]): Promise<(FoundTile | null)[]> {
   // Each tile is read both ways up, because the finder cannot tell which way that is.
   const one = 3 * CROP * CROP;
   const crops = new Float32Array(quads.length * 2 * one);
-  quads.forEach((quad, i) => {
+  quads.forEach((there, i) => {
+    const quad = there.map(([x, y]): Point => [x - left, y - top]) as unknown as Quad;
     cropInto(crops, i * 2 * one, image, quad);
     cropInto(crops, (i * 2 + 1) * one, image, [quad[2], quad[3], quad[0], quad[1]]);
   });

@@ -116,10 +116,11 @@ export const Callout = ({ show, voice, tileUrl, hand, onClose }: CalloutProps) =
     const play = async () => {
       const mine = ++run;
       const over = () => mine !== run;
+      // Getting ready counts too, or a slow phone would take longer over the whole show.
+      const began = performance.now();
       // A phone that takes too long starts without waiting any more.
       await Promise.race([stage?.ready, wait(2.5)]);
       if (over()) return;
-      const began = performance.now();
       if (manner.opening) void sound(voice, manner.opening, 0.5);
       const called = spell(show.call.letters, 0.35 + show.tier * 0.05, gapOf(Math.min(show.tier, 3)));
       await wait(called);
