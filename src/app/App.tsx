@@ -146,6 +146,7 @@ export function App() {
   const regional = rules === "riichi" || rules === "american" ? null : rules;
   const deal = useMemo((): Deal => ({
     sets: regional ? REGIONAL[regional].sets : 4, dora: rules === "riichi",
+    sevenPairs: rules === "china" ? "any" : rules === "singapore" ? "never" : "distinct", knitted: rules === "china",
     ...(regional ? { bonus: REGIONAL[regional].animals ? "flowers and animals" : "flowers" } : {}),
   }), [regional, rules]);
   const [settings, setSettings] = useState<Settings>(() => (regional ? savedSettings(regional) : {}));
@@ -156,6 +157,8 @@ export function App() {
   const [ready, setReady] = useState<readonly Player[]>([]);
   /** The hands they show after a draw, and whether those are being entered. */
   const [tenpaiHands, setTenpaiHands] = useState<TenpaiHands>({});
+  /** Those of them that were hard to read. */
+  const [tenpaiUnsure, setTenpaiUnsure] = useState<ReadonlySet<Tile>>(new Set());
   const [showing, setShowing] = useState(false);
   /** A win can be given as han and fu instead of its tiles. */
   const [byWorth, setByWorth] = useState(() => localStorage.getItem(BY_KEY) === "worth");
@@ -192,7 +195,7 @@ export function App() {
   /** The tile being swapped. */
   const [editing, setEditing] = useState<Tile | null>(null);
   /** A scan is not scored until somebody has looked it over. */
-  const [reviewing, setReviewing] = useState(false);
+  const [unchecked, setReviewing] = useState(false);
   /** A hand from a link. The address stays until something changes, so that loading the page again shows the same. */
   const [linked, setLinked] = useState<{ draft: Draft; settings: Settings } | null>(null);
   /** Asked for again after scoring, when the photo makes way for how the hand was won. */
@@ -207,7 +210,7 @@ export function App() {
 
   // A tall photo can push the hand off a small screen, and it is there to be compared.
   const scanned = photos.hand;
-  useEffect(() => { if (reviewing) showUp("[data-hand]"); }, [reviewing, scanned]);
+  useEffect(() => { if (unchecked) showUp("[data-hand]"); }, [unchecked, scanned]);
 
   /** Asked for from the menu, they show on the smallest phones too. */
   const [examples, setExamples] = useState<boolean | "asked">(wantsExamples);
@@ -237,11 +240,13 @@ export function App() {
     pictures.current.add(url);
     const table = shot?.layout === "table";
     setByWorth(false);
-    show({ url, state: "reading", table });
+    // Only the latest photo is read, so nothing may go on waiting for an earlier one.
+    setPhotos((current) => ({ ...Object.fromEntries(Object.entries(current).filter(([, photo]) => photo.state !== "reading")), [into]: { url, state: "reading", table } }));
     const read = async () => {
       const { scan } = await loadScan();
       const { change, reads: more, replay: played = null, riichi = [], winnerClear, unsure, ...seen } = await scan(file, {
         target: into, deal, ...shot,
+        ...(rules === "riichi" && { kept: { dora: draft.dora, ura: draft.riichi === "none" ? [] : draft.ura } }),
         onProgress: (progress) => {
           if (id !== latestScan.current) return;
           const read = progress.tiles.filter((tile) => tile.read).length;
@@ -268,6 +273,8 @@ export function App() {
         const at = (seat: number) => PLAYERS.find((player) => seatWind(game, player) === (shot.seatWind + seat) % 4)!;
         setWinner(at(0));
         setDiscarder(played?.discarder ? at(played.discarder) : null);
+        // An earlier answer was about something else, so ask who threw the tile.
+        if (!played) setDraft((current) => ({ ...current, win: "ron" }));
         // Riichi costs points, so say so rather than change the score from a photo.
         const missing = riichi.map(at).filter((player) => !game.riichi[player]);
         if (missing.length > 0) {
@@ -315,6 +322,7 @@ export function App() {
     setCounted(null);
     setReady([]);
     setTenpaiHands({});
+    setTenpaiUnsure(new Set());
   };
 
   /** What is entered now, and how to get it back. */
@@ -328,7 +336,7 @@ export function App() {
       setChecked(checked);
       setAskWinner(askWinner);
       setUnsureBonus(unsureBonus);
-      setReviewing(reviewing);
+      setReviewing(unchecked);
       setDraft(entered);
       setWinner(winner);
       setDiscarder(discarder);
@@ -358,7 +366,7 @@ export function App() {
     const before = tilesOf(entered);
     setChecked(new Set(tilesOf(kept).filter((_, i) => checked.has(before[i]!))));
     setAskWinner(askWinner && kept.concealed.length > 0);
-    setReviewing(reviewing && kept.concealed.length > 0);
+    setReviewing(unchecked && kept.concealed.length > 0);
     setReads(new Map(tilesOf(kept).flatMap((tile, i) => {
       const read = reads.get(before[i]!);
       return read ? [[tile, read] as const] : [];
@@ -403,9 +411,15 @@ export function App() {
   const doubtsOf = (own: Draft, read = reads, seen = checked) => doubtsIn(own, read, seen, possible(own).ura, wins);
   const doubts = doubtsOf(draft);
   const unsure = (tile: Tile) => doubts.some((doubt) => doubt.tile === tile);
+  // Also when riichi brings up ura dora that nobody has looked at yet, or for those from the winner before.
+  const reviewing = unchecked || doubts.length > 0;
   // A tile still in doubt would come back looking certain, because the photo is gone.
   const settled = !reviewing && doubts.length === 0 && !askWinner && unsureBonus.flowers.length + unsureBonus.animals.length === 0;
-  useEffect(() => saveDraft(rules, settled ? entered : null), [rules, settled, entered]);
+  useEffect(() => {
+    // Nor is it known then that they still need a look, so those are not kept for later.
+    const ura = can.ura ? entered.ura : entered.ura.filter((tile) => !reads.has(tile) || checked.has(tile));
+    saveDraft(rules, settled ? { ...entered, ura } : null);
+  }, [rules, settled, entered, can.ura, reads, checked]);
   const crowded = overused(allTiles(draft, can.ura));
 
   const placed = new Map(allTiles(entered, true).flatMap((tile) => {
@@ -442,7 +456,8 @@ export function App() {
     const top = () => document.querySelector("[data-hand]")?.getBoundingClientRect().top ?? 0;
     const from = top();
     flushSync(() => {
-      setChecked(new Set([...checked, ...allTiles(entered, true)]));
+      // Ura dora only show after riichi, so until then nobody has looked at them.
+      setChecked(new Set([...checked, ...allTiles(entered, can.ura)]));
       setUnsureBonus(NO_BONUS);
       setEditing(null);
       setReviewing(false);
@@ -516,7 +531,8 @@ export function App() {
         if (tile) setEditing(tile);
         else if (type === "hand" && !found.bonus && left > 0) {
           const extra = { ...found.guesses[0]!.tile };
-          setReads(new Map(reads).set(extra, found));
+          // If it was in doubt, it still is.
+          setReads(new Map(reads).set(extra, [...reads.values()].find(({ quad }) => quad === found.quad) ?? found));
           setDraft((own) => insertTile(own, extra));
         }
       }}
@@ -571,7 +587,8 @@ export function App() {
     : winner === null ? (earlier.length > 0 ? t("Who else won?") : t("Who won?")) : t("Choose who threw the winning tile");
   // A hand from the middle of a game has no winning tile to ask for.
   const needsWinner = askWinner && left === 0 && wins(draft);
-  const hidden = reviewing || needsWinner;
+  // Nor is the score final while a photo that may change it is being read.
+  const hidden = busy || reviewing || needsWinner;
   const worth = byCount ? counted && scoreCounted(counted.han, counted.fu, toSituation(draft)) : result?.ok && left === 0 && !hidden ? result.score : null;
   const canShow = Boolean(worth) || (outcome?.ok === true && !hidden);
   useEffect(() => {
@@ -584,7 +601,10 @@ export function App() {
   const addWinner = () => {
     setEarlier([...earlier, thisWin()]);
     clear();
-    // They won on the same tile, under the same dora.
+    // They won on the same tile, under the same dora, which may still need a look.
+    const same = new Set([...entered.dora, ...entered.ura]);
+    setReads(new Map([...reads].filter(([tile]) => same.has(tile))));
+    setChecked(new Set([...checked].filter((tile) => same.has(tile))));
     setDraft((own) => ({ ...own, dora: entered.dora, ura: entered.ura, lastTile: entered.lastTile, robbedKan: entered.robbedKan }));
     window.scrollTo({ top: 0 });
   };
@@ -637,7 +657,7 @@ export function App() {
     if (!game) return;
     const tenpai = PLAYERS.filter((player) => game.riichi[player] || ready.includes(player));
     const next = recordDraw(game, tenpai), people = namesNow(), paid = drawPayments(tenpai);
-    const shownBy = (player: Player) => tenpai.includes(player) ? shownOf(tenpaiHands[player] ?? []) : undefined;
+    const shownBy = (player: Player) => tenpai.includes(player) ? shownOf((tenpaiHands[player] ?? []).some((tile) => tenpaiUnsure.has(tile)) ? [] : tenpaiHands[player] ?? []) : undefined;
     show({ for: "draw", tileUrl: tileArt("1z"), players: PLAYERS.map((player) => ({ player, name: people[player]!, ready: tenpai.includes(player), change: paid[player], shown: shownBy(player) })) });
     handOver(next);
   };
@@ -662,7 +682,7 @@ export function App() {
   const modeChoice = (
     <Choice label={t("Mode")} value={mode} onChange={changeMode} options={[["assistant", t("Assistant")], ["scholar", t("Scholar")]]} />
   );
-  const missing = photos.hand?.state === "reading" ? t("Reading your photo…") : left < 0 ? t("Remove {count} tiles", { count: -left, one: "Remove 1 tile" }) : t("Add {count} more tiles", { count: left, one: "Add 1 more tile" });
+  const missing = left < 0 ? t("Remove {count} tiles", { count: -left, one: "Remove 1 tile" }) : t("Add {count} more tiles", { count: left, one: "Add 1 more tile" });
 
   const [note, setNote] = useState<string | null>(null);
   const openLinked = () => {
@@ -839,12 +859,8 @@ export function App() {
             // Hidden from screen readers, which get the same from the tiles below.
             <div className={s.crops} aria-hidden="true">
               <Muted>{t("In your photo")}</Muted>
-              <div className={s.hand}>{cropsOf(draft.concealed)}</div>
-              {inPhoto(calledTiles) && (
-                <div className={s.calledCrops}>
-                  {draft.melds.map((meld, index) => <span key={index}>{cropsOf(meld.tiles)}</span>)}
-                </div>
-              )}
+              {/* All together, so they fit in the places kept for them. */}
+              <div className={s.hand}>{cropsOf([...draft.concealed, ...calledTiles])}</div>
               <Muted>{t("Read as")}</Muted>
             </div>
           )}
@@ -1031,10 +1047,15 @@ export function App() {
       {showing && game && (
         <TenpaiHandsSheet
           players={PLAYERS.filter((player) => game.riichi[player] || ready.includes(player)).map((player) => ({ player, name: namesNow()[player]! }))}
-          hands={tenpaiHands} rows={PICKER} onChange={(player, tiles) => setTenpaiHands((all) => ({ ...all, [player]: tiles }))} onClose={() => setShowing(false)}
+          hands={tenpaiHands} rows={PICKER} unsure={tenpaiUnsure}
+          onChecked={(tiles) => setTenpaiUnsure((all) => new Set([...all].filter((tile) => !tiles.includes(tile))))}
+          onChange={(player, tiles, unsure) => {
+            setTenpaiHands((all) => ({ ...all, [player]: tiles }));
+            if (unsure) setTenpaiUnsure((all) => new Set([...all, ...unsure]));
+          }} onClose={() => setShowing(false)}
           read={async (file) => {
-            const { change } = await (await loadScan()).scan(file, { target: "hand", deal });
-            return change.concealed?.length ? change.concealed : null;
+            const { change, reads } = await (await loadScan()).scan(file, { target: "hand", deal, tenpai: true });
+            return change.concealed?.length ? change.concealed.map((tile) => ({ tile, sureness: reads.get(tile)?.guesses[0]?.confidence ?? 1 })) : null;
           }}
         />
       )}
@@ -1043,7 +1064,7 @@ export function App() {
         <footer className={s.dock}>
           <div aria-live="polite" className={s.answer}>
             {ending === "draw" && PLAYERS.some((player) => game.riichi[player] || ready.includes(player))
-              ? <Button onClick={() => setShowing(true)}>{Object.values(tenpaiHands).some((tiles) => tiles.length > 0) ? t("Edit tiles") : t("Add tiles")}</Button>
+              ? <Button onClick={() => setShowing(true)}>{PLAYERS.some((player) => (game.riichi[player] || ready.includes(player)) && tenpaiHands[player]?.some((tile) => tenpaiUnsure.has(tile))) ? t("Check tiles") : Object.values(tenpaiHands).some((tiles) => tiles.length > 0) ? t("Edit tiles") : t("Add tiles")}</Button>
               : <p>{game.over ? t("Game over") : ending === "draw" ? t("Who was tenpai?") : winner !== null && asks ? t("Did they draw it, or who threw it?") : asks ?? t("How did the hand end?")}</p>}
           </div>
           <span className={s.actions}>
@@ -1052,7 +1073,7 @@ export function App() {
                 {!isSaved && <Button look="primary" onClick={saveGame}>{t("Save result")}</Button>}
               </>
               : ending === "draw" ? <>
-                <Button onClick={() => { setEnding(null); setReady([]); setTenpaiHands({}); }}>{t("Cancel")}</Button>
+                <Button onClick={() => { setEnding(null); setReady([]); setTenpaiHands({}); setTenpaiUnsure(new Set()); }}>{t("Cancel")}</Button>
                 <Button look="primary" onClick={recordNobody}>{t("Record draw")}</Button>
               </>
               : ending === "win" ? <>
@@ -1069,6 +1090,8 @@ export function App() {
         <div aria-live="polite" className={s.answer}>
           {byCount ? (
             asks ? <p>{asks}</p> : <Answer result={worth && { ok: true, score: worth }} missing={counted ? t("Choose the fu") : t("Choose the han")} />
+          ) : busy ? (
+            <p>{t("Reading your photo…")}</p>
           ) : crowded !== null ? (
             <p>{t("More than four {tile}", { tile: spokenName({ kind: crowded, red: false }) })}</p>
           ) : needsWinner ? (
@@ -1100,7 +1123,7 @@ export function App() {
         <span className={s.actions}>
           {asks && !byCount && !hidden && crowded === null && !discards && <Button look="primary" onClick={() => showUp("[data-players]")}>{t("Choose")}</Button>}
           {byCount ? null : blank && cleared ? <Button onClick={cleared.undo}>{t("Undo clear")}</Button> : <Button disabled={blank} onClick={clearByHand}>{t("Clear")}</Button>}
-          {!byCount && left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>{t("Score")}</Button>}
+          {!byCount && !busy && left === 0 && reviewing && !needsWinner && crowded === null && <Button look="primary" onClick={score}>{t("Score")}</Button>}
           {game === null && !hidden && (outcome?.ok || (result?.ok && left === 0)) && <Button look="primary" onClick={announce}>{t("Show win")}</Button>}
           {canRecord && (
             <Button

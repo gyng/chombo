@@ -1,5 +1,6 @@
 import { centerOf } from "../scan/geometry";
 import type { Point, Quad } from "../scan/geometry";
+import { outlineOf, UNDER } from "./outline";
 
 /** A tile followed from one look at the live picture to the next, so its bracket can glide along. */
 export interface Followed {
@@ -43,7 +44,7 @@ const POP = 300, FADE = 180, WAVE = 700;
 const snap = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 
 /**
- * Draws brackets that snap onto tiles in the live picture. It draws only while something moves,
+ * Draws borders that snap onto tiles in the live picture. It draws only while something moves,
  * because the camera and the reader are already hard work for a phone.
  */
 export function brackets(canvas: HTMLCanvasElement, width: number, height: number) {
@@ -62,7 +63,7 @@ export function brackets(canvas: HTMLCanvasElement, width: number, height: numbe
     const scale = Math.min(w / width, h / height), left = (w - width * scale) / 2, top = (h - height * scale) / 2;
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, w, h);
-    pen.lineCap = pen.lineJoin = "round";
+    pen.lineJoin = "round";
     const pull = still ? 1 : 1 - Math.exp(-dt * 16);
     let moving = now - wave < WAVE;
     for (const [key, mark] of marks) {
@@ -83,20 +84,14 @@ export function brackets(canvas: HTMLCanvasElement, width: number, height: numbe
       // A glint that runs along the hand once it is complete.
       const glint = still ? 0 : Math.max(0, 1 - Math.abs((now - wave) / WAVE - 0.1 - (cx / width) * 0.8) * 7);
       const seen = 1 - gone;
-      pen.beginPath();
-      corners.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
-      pen.closePath();
-      pen.fillStyle = `rgba(255, 255, 255, ${(0.08 + (1 - age) * 0.6 + glint * 0.55) * seen})`;
-      pen.fill();
-      pen.beginPath();
-      corners.forEach((corner, i) => {
-        const part = ([x, y]: Point): Point => [corner[0] + (x - corner[0]) * 0.28, corner[1] + (y - corner[1]) * 0.28];
-        const from = part(corners[(i + 3) % 4]!), to = part(corners[(i + 1) % 4]!);
-        pen.moveTo(...from); pen.lineTo(...corner); pen.lineTo(...to);
-      });
-      // Dark beneath, so it shows on a white tile too.
-      pen.lineWidth = 5 * dpr; pen.strokeStyle = `rgba(0, 0, 0, ${0.45 * seen})`; pen.stroke();
-      pen.lineWidth = 2.5 * dpr; pen.strokeStyle = `rgba(${GOLD}, ${seen})`; pen.stroke();
+      const { line, thick } = outlineOf(corners, 1.5 * dpr), path = new Path2D(line), fresh = 1 - age;
+      pen.fillStyle = `rgba(255, 236, 190, ${(0.05 + fresh * 0.6 + glint * 0.55) * seen})`;
+      pen.fill(path);
+      const stroke = (width: number, color: string) => { pen.lineWidth = width; pen.strokeStyle = color; pen.stroke(path); };
+      // A soft glow, a dark edge that shows on a white tile, then the line itself.
+      stroke(thick * 3, `rgba(${GOLD}, ${(0.12 + fresh * 0.3 + glint * 0.4) * seen})`);
+      stroke(thick * UNDER, `rgba(60, 32, 0, ${0.5 * seen})`);
+      stroke(thick, `rgba(${glint > 0.3 ? "255, 246, 220" : GOLD}, ${seen})`);
     }
     if (moving) ask();
   };

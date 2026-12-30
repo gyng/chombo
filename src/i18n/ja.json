@@ -7,7 +7,6 @@
   " Some tiles laid aside could not be read. If they are animals, tap them below.": "脇の牌に読み取れないものがありました。動物牌なら下でタップしてください。",
   " Take the photo.": "撮影してください。",
   " The photo is blurry, so check every tile or take it again.": "写真がぼやけています。すべての牌を確認するか、撮り直してください。",
-  " The tiles set apart were read as dora indicators.": "離して置かれた牌はドラ表示牌として読み取りました。",
   ", {honba} honba": "、{honba}本場",
   ", dora": "、ドラ",
   ", over the limit": "、上限超え",
@@ -203,8 +202,6 @@
   "Check the {count} indicators.": "表示牌{count}枚を確認してください。",
   "Check the hand and choose the winning tile.": "手牌を確認して和了牌を選んでください。",
   "Check the hand and choose the winning tile. Leave a gap before it to have it picked for you.": "手牌を確認して和了牌を選んでください。和了牌の前を空けて撮ると自動で選ばれます。",
-  "Check the hand and how it was won.": "手牌と和了の状況を確認してください。",
-  "Check the hand, then set how it was won.": "手牌を確認して、和了の状況を選んでください。",
   "Check the outlined flowers too": "枠の付いた花牌も確認してください",
   "check this": "要確認",
   "Chi": "チー",
@@ -1029,5 +1026,9 @@
   "You win!!": "大勝利!!",
   "Your hand": "手牌",
   "Your photo": "あなたの写真",
-  "Your turn": "あなたの番です"
+  "Your turn": "あなたの番です",
+  "One of the discards was hard to make out, so there is no replay. Set how the hand was won below.": "読み取りにくい捨て牌があるため、牌譜は作れませんでした。和了の状況を下で設定してください。",
+  "Some tiles were hard to read, so check them against the photo.": "読み取りにくい牌がありました。写真と見比べてください。",
+  "Looks right": "合っている",
+  "Check tiles": "牌を確認"
 }

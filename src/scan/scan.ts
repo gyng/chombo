@@ -3,14 +3,17 @@ import type { Draft } from "../hand/draft";
 import { luckOf, replay } from "../replay/replay";
 import type { Replay, Seat } from "../replay/replay";
 import type { Tile, Wind } from "../score/tiles";
+import { isWaiting, isWinning } from "../score/readings";
+import type { Shape } from "../score/readings";
 import { arrange, inOrder, levelOf } from "./arrange";
 import type { Level } from "./arrange";
 import type { Quad } from "./geometry";
-import { areaOf, readGuided, RIICHI } from "./guide";
+import { amongIndicators, areaOf, readGuided, RIICHI } from "./guide";
 import type { Deal } from "./guide";
 import { recognize } from "./reader";
 import { blurry } from "./blur";
-import { withoutGhosts } from "./ghosts";
+import { blanksLeftOut, leftOutOf, withoutGhosts } from "./ghosts";
+import { mend, mendLoose, uraFor } from "./mend";
 import type { Bonus, FoundTile, Progress } from "./recognize";
 import { readTable } from "./table";
 import type { Table } from "./table";
@@ -24,6 +27,10 @@ export interface ScanOptions {
   /** With a table, the winner's seat. */
   readonly seatWind?: Wind | undefined;
   readonly deal?: Deal | undefined;
+  /** A hand that is waiting. It has no winning tile, and nothing is changed to make it one. */
+  readonly tenpai?: boolean | undefined;
+  /** Indicators that were already entered. They stay unless the photo shows others. */
+  readonly kept?: Pick<Draft, "dora" | "ura"> | undefined;
   /** Called as the photo is read, for something to watch. */
   readonly onProgress?: ((seen: Seen) => void) | undefined;
 }
@@ -96,6 +103,19 @@ export function bonusesIn(found: readonly FoundTile[], { bonus: allowed }: Deal)
   return { change, message, unsure: { flowers: unsure("flower"), animals: unsure("animal") } };
 }
 
+/** How each tile was read, to offer when correcting it. */
+const readsOf = (found: readonly FoundTile[]) => new Map(found.map((tile) =>
+  // A faint one may look just like a blank tile, but whether it is a tile at all was never sure.
+  [tile.guesses[0]!.tile, tile.faint || tile.shaded ? doubtful(tile) : tile] as const));
+
+/** However well they were read, tiles whose place was a guess have to be checked. */
+function withDoubts<T extends { readonly guessed: readonly Tile[] }>(reads: Map<Tile, FoundTile>, { guessed, ...rest }: T) {
+  for (const tile of guessed) reads.set(tile, doubtful(reads.get(tile)!));
+  return { reads, ...rest };
+}
+
+const handIn = ({ concealed = [], melds = [], dora, ura }: Partial<Draft>, kept: Pick<Draft, "dora" | "ura">) => ({ concealed, melds, aside: [...(dora ?? kept.dora), ...uraFor(melds, ura ?? kept.ura)] });
+
 /** Safari refuses larger canvases than about 16.7 million pixels, and an iPhone's photos can be 24 or 48 million. */
 const MOST_PIXELS = 16_000_000;
 
@@ -119,7 +139,21 @@ async function openPhoto(photo: Blob): Promise<ImageBitmap> {
   }
 }
 
-export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = RIICHI, onProgress }: ScanOptions): Promise<Scan> {
+/**
+ * Blank tiles that were left out for their color go back, to be asked about, if the hand wins with
+ * one, if one is an indicator, or if one could have won instead. The same goes for a hand that is waiting.
+ */
+export function withMissing(found: readonly FoundTile[], blanks: readonly FoundTile[], read: (some: readonly FoundTile[]) => Partial<Draft>, whole: Shape, tenpai = false): readonly FoundTile[] {
+  if (blanks.length === 0) return found;
+  const { concealed = [], melds = [], dora = [], winning } = read([...found, ...blanks]);
+  const right = tenpai ? isWaiting(concealed, [], { ...whole, sets: Math.floor(concealed.length / 3) }) : isWinning(concealed, melds, whole);
+  if (!right) return found;
+  const without = read(found), own = new Set([...concealed, ...melds.flatMap(({ tiles }) => tiles), ...dora]);
+  const doubted = typeof without.winning === "number" && typeof winning !== "number";
+  return [...found, ...blanks.filter((tile) => doubted || own.has(tile.guesses[0]!.tile))];
+}
+
+export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = RIICHI, tenpai = false, kept = { dora: [], ura: [] }, onProgress }: ScanOptions): Promise<Scan> {
   const bitmap = await openPhoto(photo);
   const { width, height } = bitmap;
   // This hands the picture over, so there is nothing to close.
@@ -133,29 +167,38 @@ export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = R
     }
     onProgress!(sofar);
   };
-  const read = withoutGhosts(await recognize(bitmap, layout && areaOf(layout, width, height, deal), deal.bonus !== undefined, onProgress && watch), width, height);
+  const sighted = await recognize(bitmap, layout && areaOf(layout, width, height, deal), deal.bonus !== undefined, onProgress && watch);
+  const real = withoutGhosts(sighted, width, height);
+  const read = layout ? [...real, ...amongIndicators(blanksLeftOut(sighted, real), width, height, layout, deal)] : real;
   const blurred = blurry(read);
   // A blurred tile can look just like another one, so don't claim to be sure of any.
   const seen = blurred ? read.map(doubtful) : read;
   const warning = blurred ? t(" The photo is blurry, so check every tile or take it again.") : "";
   // Riichi has no use for flowers. They may be in the box, or used as spare tiles.
-  const found = seen.filter(({ bonus }) => !bonus).map((tile) => (deal.dora ? tile : withoutReds(tile)));
+  const kinds = seen.filter(({ bonus }) => !bonus).map((tile) => (deal.dora ? tile : withoutReds(tile)));
+  const ordinary = target === "hand" && layout !== "table" && !blurred
+    ? withMissing(kinds, blanksLeftOut(sighted, read), (some) => (layout ? readGuided(tenpai ? some : mend(some, (one) => handIn(readGuided(one, width, height, deal).change, kept), deal), width, height, deal).change
+      : interpret(tenpai ? some : mendLoose(some, deal, kept), target, deal, tenpai).change), deal, tenpai)
+    : target !== "hand" ? [...kinds, ...blanksLeftOut(sighted, read)] : kinds;
+  const found = target !== "hand" || layout === "table" || blurred || tenpai ? ordinary
+    : layout === "hand" ? mend(ordinary, (some) => handIn(readGuided(some, width, height, deal).change, kept), deal)
+    : mendLoose(ordinary, deal, kept);
   const aside = deal.bonus ? seen.filter(({ bonus }) => bonus) : [];
-  const reads = new Map(found.map((tile) => [tile.guesses[0]!.tile, tile]));
+  const reads = readsOf(found);
   const scan = {
     width, height, found: [...found, ...aside],
-    ...(layout === "table" ? { reads, ...interpretTable(readTable(found, width, height), seatWind) }
-      : layout === "hand" ? { reads, ...readGuided(found, width, height, deal) }
-      : interpret(found, target, deal)),
+    ...(layout === "table" ? { reads, ...wonAtTable(found, width, height, seatWind, leftOutOf(sighted, read)) }
+      : layout === "hand" ? withDoubts(reads, readGuided(found, width, height, deal))
+      : interpret(found, target, deal, tenpai)),
   };
-  if (target !== "hand") return { ...scan, message: scan.message + warning };
+  if (target !== "hand") return { ...scan, message: (scan.message + warning).trim() };
   const extra = bonusesIn(aside, deal);
-  return { ...scan, change: { ...scan.change, ...extra.change }, message: scan.message + extra.message + warning, unsure: extra.unsure };
+  return { ...scan, change: { ...scan.change, ...extra.change }, message: (scan.message + extra.message + warning).trim(), unsure: extra.unsure };
 }
 
-export function interpret(found: readonly FoundTile[], target: ScanTarget, deal = RIICHI): Pick<Scan, "change" | "reads" | "message" | "winnerClear"> {
+export function interpret(found: readonly FoundTile[], target: ScanTarget, deal = RIICHI, tenpai = false): Pick<Scan, "change" | "reads" | "message" | "winnerClear"> {
   const tileOf = (tile: FoundTile) => tile.guesses[0]!.tile;
-  const reads = new Map(found.map((tile) => [tileOf(tile), tile]));
+  const reads = readsOf(found);
   if (found.length === 0) {
     // Don't leave the last hand showing under a new photo.
     const change = target === "hand" ? { concealed: [], melds: [], winning: null } : {};
@@ -169,20 +212,35 @@ export function interpret(found: readonly FoundTile[], target: ScanTarget, deal 
     const message = t("Check the {count} indicators.", { count: found.length, one: "Check the indicator." });
     return { change: { [target]: inOrder(found).map(tileOf) }, reads, message };
   }
-  const { concealed, melds, complete, winnerClear, ...rest } = arrange(found, deal.sets);
+  const whole = arrange(found, deal, { tenpai });
+  // Too many for a waiting hand, perhaps because a patch of table was taken for a tile.
+  const less = tenpai && !whole.complete && found.some(({ faint }) => faint) ? arrange(found.filter(({ faint }) => !faint), deal, { tenpai }) : null;
+  const { concealed, melds, complete, winnerClear, ...rest } = less?.complete ? less : whole;
   const dora = deal.dora ? rest.dora : [];
-  // Their place suggests indicators, but nothing proves it.
-  for (const tile of dora) reads.set(tile, doubtful(reads.get(tile)!));
+  withDoubts(reads, rest);
   const change = { concealed, melds, winning: winnerClear ? concealed.length - 1 : null, ...(dora.length > 0 && { dora }) };
   if (!complete) {
     return { change, reads, winnerClear, message: t("Found {count} tiles, but they don't add up to a full hand. Fix it below or try again.", { count: found.length }) };
   }
-  const also = dora.length > 0 ? t(" The tiles set apart were read as dora indicators.") : "";
   return {
     change, reads, winnerClear,
     message: (winnerClear
-      ? t("Check the hand, then set how it was won.")
-      : t("Check the hand and choose the winning tile. Leave a gap before it to have it picked for you.")) + also,
+      ? ""
+      : t("Check the hand and choose the winning tile. Leave a gap before it to have it picked for you.")),
+  };
+}
+
+/** The same for a photo. How the hand was won follows from every single discard, so none of them may be in doubt. */
+export function wonAtTable(found: readonly FoundTile[], width: number, height: number, seatWind: Wind, leftOut: readonly FoundTile[] = []): ReturnType<typeof interpretTable> {
+  const read = (some: readonly FoundTile[]) => interpretTable(readTable(some, width, height), seatWind);
+  const all = read(found), clear = found.filter(({ faint, shaded }) => !faint && !shaded);
+  if (clear.length === found.length && leftOut.length === 0) return all;
+  const how = ({ change: { riichi, ippatsu, lastTile, win }, riichi: declared, replay }: typeof all) => JSON.stringify([riichi, ippatsu, lastTile, win, declared, replay?.discarder]);
+  if (how(all) === how(read(clear)) && how(all) === how(read([...found, ...leftOut]))) return all;
+  const { win: _, ...change } = all.change;
+  return {
+    change: { ...change, riichi: "none", ippatsu: false, lastTile: false }, winnerClear: all.winnerClear ?? false, riichi: [],
+    message: t("One of the discards was hard to make out, so there is no replay. Set how the hand was won below."),
   };
 }
 
@@ -211,7 +269,7 @@ export function interpretTable(table: Table, seatWind: Wind): Pick<Scan, "change
       : t("The hand is {count} tiles over. Fix it below, or try again.", { count: -short, one: "The hand is 1 tile over. Fix it below, or try again." })
     : unread > 0 ? t("A called set could not be read, so there is no replay. Set how the hand was won below.")
     : !played ? t("The discards don’t fit any order of play, so there is no replay. Set how the hand was won below.")
-    : t("Check the hand and how it was won.");
+    : "";
   const riichi = ([0, 1, 2, 3] as const).filter((seat) => sides[seat].discards.some((discard) => discard.sideways));
   return { change, message, winnerClear, riichi, ...(played && { replay: played }) };
 }

@@ -3,7 +3,9 @@ import { parseTiles, tileName } from "../score/tiles";
 import type { Quad } from "./geometry";
 import { sectionsOf } from "./recognize";
 import type { FoundTile } from "./recognize";
-import { interpretTable } from "./scan";
+import { leftOutOf, withoutGhosts } from "./ghosts";
+import { amongIndicators, RIICHI, zonesFor } from "./guide";
+import { interpretTable, wonAtTable } from "./scan";
 import { readTable, tableTile, tableZones } from "./table";
 import type { TableZone } from "./table";
 
@@ -51,7 +53,7 @@ test.each([[1080, 1920], [1920, 1080], [3000, 4000]])("a whole table is read in 
   const { change, message, replay } = interpretTable(read, 1);
   expect(change).toMatchObject({ win: "ron", riichi: "single", ippatsu: false, lastTile: false, seatWind: 1 });
   expect(replay).toMatchObject({ discarder: 1 });
-  expect(message).toBe("Check the hand and how it was won.");
+  expect(message).toBe("");
 });
 
 test("discards in several rows keep their order for every player", () => {
@@ -101,5 +103,40 @@ test("sections cover the photo, and every tile is whole in one of them", () => {
         }
       }
     }
+  }
+});
+
+test("a faint discard does not decide how the hand was won", () => {
+  const found = table(1080, 1920, GAME), sure = wonAtTable(found, 1080, 1920, 1);
+  expect(sure.replay).toBeDefined();
+  const river = new Set(readTable(found, 1080, 1920).sides[1].discards.map(({ tile }) => tile)), last = found.findLast(({ guesses }) => river.has(guesses[0]!.tile))!;
+  const { change, replay, riichi } = wonAtTable(found.map((tile) => (tile === last ? { ...tile, faint: true } : tile)), 1080, 1920, 1);
+  expect([replay, change.win, change.riichi, riichi]).toEqual([undefined, undefined, "none", []]);
+});
+
+test("nor does a blank one in shadow, which could change who pays", () => {
+  const six = ["1m 2m 3m 4m 5m 6m"], seven = (last: string) => [...six, last];
+  const rows = { ...GAME, called0: [], called1: [], called2: [], called3: [], discards0: seven("9s"), discards1: seven("5z"), discards2: six, discards3: six };
+  const found = table(1080, 1920, rows).map((tile): FoundTile => {
+    const blank = tile.guesses[0]!.tile.kind === 31;
+    return { ...tile, face: blank ? [0.55, 0.55, 0.55] : [0.8, 0.8, 0.8], ...(!blank && { edges: [1, 1] }), guesses: [{ ...tile.guesses[0]!, confidence: blank ? 0.55 : 0.95 }] };
+  });
+  expect([found, found.filter(({ edges }) => edges)].map((some) => wonAtTable(some, 1080, 1920, 0).replay?.discarder)).toEqual([2, 1]);
+  const kept = withoutGhosts(found, 1080, 1920);
+  expect(wonAtTable(kept, 1080, 1920, 0, leftOutOf(found, kept)).replay).toBeUndefined();
+  // Even one that was hardly seen.
+  const faint = found.map((tile) => (tile.edges ? tile : { ...tile, faint: true, face: [0.68, 0.68, 0.68] })), some = withoutGhosts(faint, 1080, 1920);
+  expect(wonAtTable(some, 1080, 1920, 0, leftOutOf(faint, some)).replay).toBeUndefined();
+});
+
+test("a blank tile that was left out is an indicator only where those go", () => {
+  const at = (x: number, y: number): FoundTile => ({ quad: [[x - 20, y - 27], [x + 20, y - 27], [x + 20, y + 27], [x - 20, y + 27]], guesses: [{ tile: { kind: 31, red: false }, confidence: 0.95 }] });
+  const middle = (zones: readonly { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly name: string }[], name: string) => {
+    const zone = zones.find((one) => one.name === name)!;
+    return at(zone.x + zone.width / 2, zone.y + zone.height / 2);
+  };
+  for (const [layout, zones, elsewhere] of [["table", tableZones(1080, 1920), "discards"], ["hand", zonesFor(1080, 1920), "hand"]] as const) {
+    const [dora, ura, other] = [middle(zones, "dora"), middle(zones, "ura"), middle(zones, elsewhere)];
+    expect(amongIndicators([dora, ura, other], 1080, 1920, layout, RIICHI)).toEqual([dora, ura]);
   }
 });

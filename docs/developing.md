@@ -14,6 +14,7 @@ node tools/check-title.mjs  # the glitching title and the fonts; needs Chrome
 node tools/check-corrections.mjs  # misread, doubtful, missing and extra tiles, and putting them right
 node tools/check-guide.mjs  # the yaku guide and the discard helper
 node tools/check-flowers.mjs  # scans a hand with flowers and animals; needs Chrome and a picture in data/
+python tools/make_messy_photos.py && node tools/measure-messy.mjs  # how many messily laid hands need no correction, kind by kind
 python tools/make_hard_photos.py && node tools/check-scanner.mjs  # a hand photographed badly in 25 ways; needs Chrome and the pictures in data/
 node tools/check-examples.mjs  # the example hands; needs Chrome
 node tools/check-feel.mjs  # tiles in motion, layout that holds still, reduced motion; needs Chrome

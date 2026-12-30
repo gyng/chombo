@@ -7,7 +7,6 @@
   " Some tiles laid aside could not be read. If they are animals, tap them below.": "旁边有几张牌无法识别。如果是动物牌，请在下方点选。",
   " Take the photo.": "请拍照。",
   " The photo is blurry, so check every tile or take it again.": "照片有些模糊，请核对每张牌，或重新拍摄。",
-  " The tiles set apart were read as dora indicators.": "分开放的牌已识别为宝牌指示牌。",
   ", {honba} honba": "，{honba}本场",
   ", dora": "，宝牌",
   ", over the limit": "，超出上限",
@@ -203,8 +202,6 @@
   "Check the {count} indicators.": "请核对{count}张指示牌。",
   "Check the hand and choose the winning tile.": "请核对手牌并选出和牌张。",
   "Check the hand and choose the winning tile. Leave a gap before it to have it picked for you.": "请核对手牌并选出和牌张。拍照时在它前面留出空隙，就会自动选中。",
-  "Check the hand and how it was won.": "请核对手牌与和牌方式。",
-  "Check the hand, then set how it was won.": "请核对手牌，再设置和牌方式。",
   "Check the outlined flowers too": "标出的花牌也请核对",
   "check this": "请核对",
   "Chi": "吃",
@@ -1029,5 +1026,9 @@
   "You win!!": "你赢了！！",
   "Your hand": "你的手牌",
   "Your photo": "你的照片",
-  "Your turn": "轮到你了"
+  "Your turn": "轮到你了",
+  "One of the discards was hard to make out, so there is no replay. Set how the hand was won below.": "有一张牌河里的牌难以辨认，因此无法回放。请在下方设置和牌方式。",
+  "Some tiles were hard to read, so check them against the photo.": "有些牌不易辨认，请对照照片核对。",
+  "Looks right": "没有问题",
+  "Check tiles": "核对手牌"
 }

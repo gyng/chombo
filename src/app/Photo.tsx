@@ -11,6 +11,7 @@ import { artOf, TILE_COLORS } from "../look/tile-styles";
 import { Button, Muted } from "../ui";
 import s from "./app.module.css";
 import { SURE } from "./checks";
+import { outlineOf, UNDER } from "./outline";
 import m from "./scanning.module.css";
 
 /** What became of a tile in the photo. */
@@ -140,8 +141,26 @@ function useGlide(view: View | null) {
   return picture;
 }
 
+/** How many of the thinnest lines fit across the photo. It is about 360 wide on a phone. */
+const THINNEST = 280;
+
+/** The border around a tile in the photo. */
+const Border = ({ quad, className = "", state, outcome, onTap, least, index = 0 }: {
+  readonly quad: Quad; readonly className?: string | undefined; readonly state?: string; readonly outcome?: Outcome | undefined; readonly onTap?: () => void; readonly index?: number;
+  /** The thinnest line that can be seen, in the photo's pixels. */
+  readonly least: number;
+}) => {
+  const { line, thick } = outlineOf(quad, least);
+  return (
+    <g className={`${m.border} ${className}`} data-border data-state={state} data-outcome={outcome} onClick={onTap} style={{ "--i": index, "--thick": thick, "--under": UNDER } as CSSProperties}>
+      <path className={m.under} d={line} />
+      <path className={m.line} d={line} />
+    </g>
+  );
+};
+
 /** Each tile as it is found, and then what it was read as, stamped on top of it. */
-const Spots = ({ seen: { tiles, level } }: { readonly seen: Seen }) => {
+const Spots = ({ seen: { tiles, level }, least }: { readonly seen: Seen; readonly least: number }) => {
   const { tiles: style } = useLook();
   let stamped = 0;
   return tiles.map(({ quad, read }, index) => {
@@ -151,10 +170,7 @@ const Spots = ({ seen: { tiles, level } }: { readonly seen: Seen }) => {
     const at = read ? stamped++ % 4 : 0;
     return (
       <g key={index}>
-        <polygon
-          className={`${m.spot} ${m.pop}`} data-state={read === null ? "none" : read ? "read" : "found"}
-          points={quad.map((p) => p.join(",")).join(" ")} style={{ "--i": Math.min(index, 24) } as CSSProperties}
-        />
+        <Border quad={quad} className={`${m.spot} ${m.pop}`} state={read === null ? "none" : read ? "read" : "found"} index={Math.min(index, 24)} least={least} />
         {read && !read.bonus && (
           <g className={m.stamp} data-stamp transform={`matrix(${[...across, ...down, x, y].join(" ")})`}>
             <g className={m.pop} style={{ "--i": at } as CSSProperties}>
@@ -216,22 +232,16 @@ export const PhotoView = ({ type, pointed = null, photo, outcomeOf, onTap, room 
     {framed && view ? (
         <svg ref={picture} className={m.reading} viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label={t("Your photo")}>
           <image href={photo.url} width={framed.width} height={framed.height} />
-          {seen && <Spots seen={seen} />}
+          {seen && <Spots seen={seen} least={view.width / THINNEST} />}
           {photo.state === "done" && photo.found.map((found, index) => (
-            <polygon
-              key={index}
-              data-outcome={outcomes[index]}
-              className={found.quad === pointed ? m.pointed : undefined}
-              points={found.quad.map((p) => p.join(",")).join(" ")}
-              onClick={() => onTap(found)}
-            />
+            <Border key={index} quad={found.quad} outcome={outcomes[index]!} className={found.quad === pointed ? m.pointed : undefined} onTap={() => onTap(found)} least={view.width / THINNEST} />
           ))}
         </svg>
     ) : photo.url && <img src={photo.url} alt={t("Your photo")} />}
     </div>
-    <Muted role="status">
-      {message(photo)}
-      {outcomes.includes("unused") && ` ${t("Dimmed tiles were left out.")}${room ? ` ${t("Tap one to add it.")}` : ""}`}
+    {/* The bar below says it is being read, so that is only for those who cannot see it. */}
+    <Muted role="status" data-quiet={photo.state === "reading"}>
+      {[message(photo), ...(outcomes.includes("unused") ? [t("Dimmed tiles were left out."), ...(room ? [t("Tap one to add it.")] : [])] : [])].filter(Boolean).join(" ")}
     </Muted>
   </div>
   );

@@ -53,12 +53,18 @@ const checks = [
   },
   async () => {
     const page = await open();
-    await shifted(page);
-    await page.getByRole("button", { name: "Simple" }).tap();
-    await page.getByRole("button", { name: "Score", exact: true }).waitFor();
-    await page.waitForTimeout(300);
-    const late = await shifted(page, false);
-    expect("scan: the page holds still when the tiles are found", late < 0.02 || late, true);
+    // What comes after the hand does change, because the tiles to tap make way for how it was won.
+    const places = () => page.evaluate(() => ["[data-shot=hand]", "[data-hand]"].map((what) => Math.round(document.querySelector(what).getBoundingClientRect().top + scrollY)));
+    for (const example of ["Simple", "Called set"]) {
+      await page.goto("http://localhost:4416/?do=hand");
+      await page.getByRole("button", { name: example }).tap();
+      await page.locator("[data-shot=hand][data-reading=true]").waitFor();
+      await page.waitForTimeout(60);
+      const before = await places();
+      await page.getByRole("button", { name: "Score", exact: true }).waitFor();
+      await page.waitForTimeout(300);
+      expect(`scan, ${example}: the photo and the hand stay where they were`, await places(), before);
+    }
   },
   async () => {
     // As much as an iPhone shows between its browser's bars.
@@ -90,7 +96,7 @@ const checks = [
       window.most = { spots: 0, stamps: 0 };
       new MutationObserver(() => {
         const count = (what) => document.querySelectorAll(`[data-shot=hand] ${what}`).length;
-        window.most = { spots: Math.max(window.most.spots, count("polygon[data-state]")), stamps: Math.max(window.most.stamps, count("[data-stamp]")) };
+        window.most = { spots: Math.max(window.most.spots, count("[data-border][data-state]")), stamps: Math.max(window.most.stamps, count("[data-stamp]")) };
       }).observe(document.body, { subtree: true, childList: true });
     });
     await page.getByRole("button", { name: "Called set" }).tap();
@@ -103,7 +109,7 @@ const checks = [
     expect(`${name}: all settled`, await page.locator("[data-tumbling]").count(), 0);
     expect(`${name}: no stamps left on the photo`, await page.locator("[data-stamp]").count(), 0);
     expect(`${name}: nothing sticks out`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await page.locator("[data-shot=hand] polygon").nth(3).tap();
+    await page.locator("[data-shot=hand] [data-border]").nth(3).tap();
     expect(`${name}: a tile tapped in the photo opens in the hand`, await page.locator("[data-loose][aria-expanded=true]").count(), 1);
   }),
   async () => {

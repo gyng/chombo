@@ -9,9 +9,10 @@ The first public version. Point your phone at a winning mahjong hand and see who
 ### Score a hand
 
 - **Scan it, choose a photo or tap in the tiles.** The camera shows where to put the hand, dora and called sets, and takes the photo by itself once everything is in place.
-- **Watch it read.** Brackets snap onto each tile in the camera, and the outlines light up as they fill. Then every tile is stamped as it's recognised and flies out of the photo into your hand.
+- **Watch it read.** A gold border snaps onto each tile in the camera, and the outlines light up as they fill. Then every tile is stamped as it's recognised and flies out of the photo into your hand.
 - **Quick, too.** The reader is a small download that gets ready while you line up the photo. From your second visit it scans about twice as fast, on phones and computers that let it use several processor cores.
 - **It copes with everyday photos.** Far away, sideways, upside down, tilted or dark, it zooms in on the tiles and ignores the table around them. If a photo is too blurry to trust, it tells you.
+- **No need to be tidy.** Leave gaps, use two rows, or put the winning tile above, beside or sideways. If the tiles miss the outlines on screen, they're still read. And when a doubtful tile has a likelier match that completes the hand, that's the one filled in, marked **?** so you can check. When it can't tell which tile won, it asks.
 - **Check it at a glance.** Your photo's tiles sit above the tiles as they were read. Any it wasn't sure of are marked **?**, and a tap swaps them. Once scored, the photo folds away, so your hand, how it was won and the points share one screen.
 - **Drag tiles into order.** The last one is the winning tile, in gold with its name underneath. Drag another there and that one wins instead.
 - **Learn why.** Assistant mode gives just the answer. Scholar mode explains every yaku and where the fu came from.

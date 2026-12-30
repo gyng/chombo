@@ -156,28 +156,18 @@
   width: 100%;
   height: 100%;
 }
-.photo polygon {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
 .photo p {
-  /* Two lines, so nothing moves when the words change. */
-  min-height: 40px;
   margin-top: var(--space-2);
 }
-.photo polygon {
-  cursor: pointer;
-  pointer-events: all;
+.photo p:empty {
+  display: none;
 }
-.photo polygon[data-outcome="unused"] {
-  stroke: rgb(255 255 255 / 0.4);
-  fill: rgb(0 0 0 / 0.45);
-}
-.photo polygon[data-outcome="unsure"] {
-  stroke: var(--warn);
-  stroke-dasharray: 4 3;
+.photo p[data-quiet="true"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 /* A tile the reader was not sure of. */
 [data-tile-button][data-unsure="true"] [data-face] {
@@ -661,17 +651,10 @@
 .cropped[data-open="true"] {
   outline: 3px solid var(--fg);
 }
-.calledCrops {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-}
-.calledCrops > span,
 .besideCrops {
   display: flex;
   gap: 4px;
 }
-.calledCrops .cropped,
 .besideCrops .cropped {
   width: 30px;
 }

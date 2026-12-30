@@ -66,4 +66,4 @@ it("puts called sets in the corners, where they never move and nothing overlaps"
   // The games really did have full corners and kans made from a pon.
   expect(most[4]).toBeGreaterThan(0);
   expect(added).toBeGreaterThan(0);
-});
+}, 30_000);

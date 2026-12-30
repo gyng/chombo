@@ -29,7 +29,7 @@ const checks = {
   async "doubts outlast a change of rules"() {
     const page = await open();
     await page.locator("input[data-photo='Choose photo']").setInputFiles("data/hand.jpg");
-    await page.waitForFunction(() => /check|fix|found|could not/i.test(document.querySelector("section[aria-label=Hand] [role=status]")?.textContent ?? ""));
+    await page.waitForFunction(() => { const p = document.querySelector("section[aria-label=Hand] [role=status]"); return p && !p.textContent.includes("Reading"); });
     const before = await doubts(page);
     expect("a doubtful tile to start with", /^Not sure of \d+ tiles?, marked \?$/.test(before), true);
     await page.getByRole("combobox", { name: "Rules" }).filter({ hasText: "Riichi" }).click();

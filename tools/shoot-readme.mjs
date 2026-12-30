@@ -40,7 +40,7 @@ const shots = {
       localStorage.setItem("chombo.autoPhoto", "off");
     }, `data:image/jpeg;base64,${readFileSync("data/guide-portrait.jpg", "base64")}`);
     await button(page, "Scan hand").click();
-    await page.locator("svg polygon").nth(12).waitFor({ state: "attached" });
+    await page.waitForFunction(() => Number(document.querySelector("[data-followed]")?.dataset.followed) > 12);
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/camera.jpg`, ...jpeg });
   },

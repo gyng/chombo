@@ -105,7 +105,7 @@ async function table(name, inGame) {
   expect(`${label}: hand`, await labels(page, "Hand"),
     "2 man; 3 man; 4 man; 5 man; 6 man; 7 man; 6 pin; 7 pin; 8 pin; 3 sou; 4 sou; 8 sou; 8 sou; 5 sou, winning tile");
   expect(`${label}: says`, await page.locator("p[role=status]").first().innerText(), inGame
-    ? "South declared riichi on the table. Tap Riichi under their points to count it." : "Check the hand and how it was won.");
+    ? "South declared riichi on the table. Tap Riichi under their points to count it." : "");
   if (inGame) await page.locator("section[aria-label=Game]").getByRole("button", { name: "Riichi" }).nth(1).click();
   await page.getByRole("button", { name: "Score", exact: true }).click();
   // Riichi, tanyao and pinfu off a discard.

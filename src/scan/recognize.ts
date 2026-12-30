@@ -27,6 +27,12 @@ export interface FoundTile {
   readonly bonus?: Bonus;
   /** How crisp its edges are in each direction, or nothing for a blank tile. See `blurry`. */
   readonly edges?: readonly number[] | undefined;
+  /** The color of its bare face: red, green and blue up to 1. */
+  readonly face?: readonly number[] | undefined;
+  /** The finder barely noticed it. It only counts if it is plainly a blank tile. */
+  readonly faint?: boolean | undefined;
+  /** Clearly seen, but not of the color the other tiles have. Most likely in shadow. */
+  readonly shaded?: boolean | undefined;
 }
 
 export interface Bonus {
@@ -52,11 +58,13 @@ const rank = (likely: readonly number[]) =>
  * Say what a tile is from how likely each class is, or null when it is not a tile.
  * With `extra`, from the reader that knows flowers, that one decides what is laid aside.
  */
-export function judge(likely: readonly number[], extra?: readonly number[]): Omit<FoundTile, "quad" | "edges"> | null {
+export function judge(likely: readonly number[], extra?: readonly number[]): Pick<FoundTile, "guesses" | "bonus"> | null {
   const ranked = rank(likely);
   const guesses = ranked
     .filter(({ index }) => index < ORDINARY).slice(0, 5)
     .map(({ index, confidence }) => ({ tile: tileOf(index), confidence }));
+  // 三萬 upside down passes for 六萬, so that takes more to be sure of. Measured by tools/measure-messy.mjs.
+  if (guesses[0]?.tile.kind === SIX_MAN && guesses[0].confidence < SURE_OF_HAND) guesses[0].confidence = Math.min(guesses[0].confidence, 0.75);
   if (extra) {
     const aside = rank(extra).filter(({ index }) => index >= ORDINARY && index < extra.length - 1);
     if (guesses[0]!.confidence < SURE_OF_HAND && total(aside) > LAID_ASIDE) {
@@ -68,6 +76,7 @@ export function judge(likely: readonly number[], extra?: readonly number[]): Omi
 
 /** How the two readers settle it. Measured by vision/evaluate_pair.py. */
 const SURE_OF_HAND = 0.9;
+const SIX_MAN = 5;
 const LAID_ASIDE = 0.5;
 const total = (some: readonly { confidence: number }[]) => some.reduce((sum, { confidence }) => sum + confidence, 0);
 
@@ -133,8 +142,15 @@ function pixelsAround(quads: readonly Quad[], photo: ImageBitmap): Pixels {
   return { image: context.getImageData(0, 0, width, height), x, y };
 }
 
+interface Sighting { readonly quad: Quad; readonly faint: boolean }
+/** How sure the finder is of a tile. A blank one on a plain cloth can fall short, so fainter ones are kept for a closer look. */
+const SEEN = 0.3, FAINT = 0.06;
+
 /** Candidate tiles from the finder's output, in input pixels. */
-export function decode(out: Float32Array, width: number, height: number, threshold = 0.3): Quad[] {
+export const decode = (out: Float32Array, width: number, height: number): Quad[] =>
+  sightings(out, width, height, SEEN).map(({ quad }) => quad);
+
+function sightings(out: Float32Array, width: number, height: number, threshold: number): Sighting[] {
   const size = width * height;
   const limit = Math.log(threshold / (1 - threshold));
   const peaks: { at: number; score: number }[] = [];
@@ -153,8 +169,8 @@ export function decode(out: Float32Array, width: number, height: number, thresho
     }
   }
   peaks.sort((a, b) => b.score - a.score);
-  const kept: Quad[] = [];
-  for (const { at } of peaks.slice(0, 200)) {
+  const kept: Sighting[] = [], clearly = Math.log(SEEN / (1 - SEEN));
+  for (const { at, score } of peaks.slice(0, 200)) {
     const cx = ((at % width) + 0.5) * STRIDE;
     const cy = (Math.floor(at / width) + 0.5) * STRIDE;
     const corners = [0, 1, 2, 3].map((i): Point => [
@@ -162,7 +178,7 @@ export function decode(out: Float32Array, width: number, height: number, thresho
       cy + out[size * (2 + i * 2) + at]! * OFFSET,
     ]);
     const quad = asQuad(corners);
-    if (quad && kept.every((other) => overlap(quad, other) <= 0.4)) kept.push(quad);
+    if (quad && kept.every((other) => overlap(quad, other.quad) <= 0.4)) kept.push({ quad, faint: score <= clearly });
   }
   return kept;
 }
@@ -224,6 +240,16 @@ export function edgesOf(crops: Float32Array, offset: number): number[] | undefin
   return contrast < 0.055 ? undefined : steps.map((step) => step / count / contrast);
 }
 
+/** The color of the lighter part of a tile, which is its bare face. */
+function faceOf(crops: Float32Array, offset: number): number[] {
+  const plane = CROP * CROP, [low, high] = INSIDE, all: number[] = [];
+  for (let y = low; y < high; y += 3) for (let x = low; x < high; x += 3) all.push(offset + y * CROP + x);
+  const light = (at: number) => crops[at]! + crops[at + plane]! + crops[at + plane * 2]!;
+  // Not the very lightest, which may be a glint.
+  const some = all.sort((a, b) => light(b) - light(a)).slice(Math.floor(all.length * 0.1), Math.floor(all.length * 0.4));
+  return [0, 1, 2].map((color) => some.reduce((sum, at) => sum + crops[at + plane * color]!, 0) / some.length);
+}
+
 function softmax(logits: Float32Array): number[] {
   const top = Math.max(...logits);
   const values = Array.from(logits, (value) => Math.exp(value - top));
@@ -239,7 +265,7 @@ export interface Region {
 }
 
 /** Look at one part of the photo, shrunk to a size the finder handles. */
-async function findIn({ ort, finder }: Models, photo: ImageBitmap, region: Region, most = Infinity): Promise<Quad[]> {
+async function findIn({ ort, finder }: Models, photo: ImageBitmap, region: Region, most = Infinity, threshold = FAINT): Promise<Sighting[]> {
   const { width, height } = region;
   const scale = Math.min(LONG_SIDE / Math.max(width, height), most);
   const w = Math.round(width * scale), h = Math.round(height * scale);
@@ -256,9 +282,9 @@ async function findIn({ ort, finder }: Models, photo: ImageBitmap, region: Regio
     input[i + plane * 2] = small[i * 4 + 2]! / 255;
   }
   const found = await finder.run({ image: new ort.Tensor("float32", input, [1, 3, paddedH, paddedW]) });
-  return decode(found["tiles"]!.data as Float32Array, paddedW / STRIDE, paddedH / STRIDE).map(
-    (quad) => upright(quad.map(([x, y]): Point => [region.x + x / scale, region.y + y / scale]) as unknown as Quad),
-  );
+  return sightings(found["tiles"]!.data as Float32Array, paddedW / STRIDE, paddedH / STRIDE, threshold).map(({ quad, faint }) => (
+    { faint, quad: upright(quad.map(([x, y]): Point => [region.x + x / scale, region.y + y / scale]) as unknown as Quad) }
+  ));
 }
 
 /** How wide a tile should be when the finder sees it. */
@@ -279,20 +305,30 @@ export function sectionsOf(width: number, height: number, tile: number): Region[
   return spans(height).flatMap((v) => spans(width).map((u) => ({ x: u.start, y: v.start, width: u.size, height: v.size })));
 }
 
-async function findAll(models: Models, photo: ImageBitmap, { tile, region: whole }: Area, clear: number): Promise<Quad[]> {
-  const kept: Quad[] = [];
+/** One sighting of each tile, the clear ones before the faint and otherwise the earlier. */
+export function onceEach(all: readonly Sighting[]): Sighting[] {
+  const kept: Sighting[] = [];
+  for (const seen of [...all.filter(({ faint }) => !faint), ...all.filter(({ faint }) => faint)]) {
+    if (kept.every((other) => overlap(seen.quad, other.quad) <= 0.4)) kept.push(seen);
+  }
+  return kept;
+}
+
+async function findAll(models: Models, photo: ImageBitmap, { tile, region: whole }: Area, clear: number): Promise<Sighting[]> {
+  const all: Sighting[] = [];
   for (const section of sectionsOf(whole.width, whole.height, tile)) {
     const region = { ...section, x: section.x + whole.x, y: section.y + whole.y };
     const right = region.x + region.width, bottom = region.y + region.height;
-    for (const quad of await findIn(models, photo, region, clear / tile)) {
+    for (const seen of await findIn(models, photo, region, clear / tile)) {
+      const { quad } = seen;
       // Leave a tile cut by an edge to the section that has all of it.
       const cut = quad.some(([x, y]) =>
         (region.x > 0 && x < region.x + 2) || (right < photo.width && x > right - 2) ||
         (region.y > 0 && y < region.y + 2) || (bottom < photo.height && y > bottom - 2));
-      if (!cut && kept.every((other) => overlap(quad, other) <= 0.4)) kept.push(quad);
+      if (!cut) all.push(seen);
     }
   }
-  return kept;
+  return onceEach(all);
 }
 
 /** Where to look, and how wide a tile is there. Known when the photo was lined up with outlines. */
@@ -325,20 +361,32 @@ export function closerLook(quads: readonly Quad[], width: number, height: number
 }
 
 /** Look at the whole photo, then closer at the part with the tiles when they are small in it. */
-async function findAnywhere(models: Models, photo: ImageBitmap): Promise<Quad[]> {
+async function findAnywhere(models: Models, photo: ImageBitmap): Promise<Sighting[]> {
   const { width, height } = photo;
   const first = await findIn(models, photo, { x: 0, y: 0, width, height });
-  const closer = closerLook(first, width, height);
+  const closer = closerLook(first.filter(({ faint }) => !faint).map(({ quad }) => quad), width, height);
   if (!closer) return first;
   const second = await findAll(models, photo, closer, CLEAR_TILE);
-  return [...second, ...first.filter((quad) => second.every((other) => overlap(quad, other) <= 0.4))];
+  return onceEach([...second, ...first]);
+}
+
+/** Tiles seen clearly, and faint ones that are the right size and next to those. */
+export function worthReading(seen: readonly Sighting[]): Sighting[] {
+  const clear = seen.filter(({ faint }) => !faint);
+  if (clear.length < 3) return clear;
+  const width = clear.map(({ quad }) => tileWidth(quad)).sort((a, b) => a - b)[Math.floor(clear.length / 2)]!;
+  return [...clear, ...seen.filter(({ faint, quad }) => {
+    if (!faint || tileWidth(quad) < width * 0.75 || tileWidth(quad) > width * 1.35) return false;
+    const [x, y] = centerOf(quad);
+    const away = clear.map((other) => { const [u, v] = centerOf(other.quad); return Math.hypot(x - u, y - v); });
+    return Math.min(...away) < width * 3 && clear.every((other) => overlap(quad, other.quad) < 0.15);
+  })];
 }
 
 /** Only find the tiles, for the live picture, which is already as small as it can be. */
 export const find = async (photo: ImageBitmap, base: string): Promise<Quad[]> =>
-  findIn(await loadModels(base), photo, { x: 0, y: 0, width: photo.width, height: photo.height }, 1);
+  (await findIn(await loadModels(base), photo, { x: 0, y: 0, width: photo.width, height: photo.height }, 1, SEEN)).map(({ quad }) => quad);
 
-/** Find and name every face-up tile in a photo. */
 /** How far a photo is: first where the tiles are, then what they are, a few at a time. */
 export type Progress =
   | { readonly found: readonly Quad[] }
@@ -358,12 +406,15 @@ function alongHand(quads: readonly Quad[]): Quad[] {
 /** Few enough to see it going, and to keep memory down on a phone. */
 const AT_ONCE = 4;
 
+/** Find and name every face-up tile in a photo. */
 export async function recognize(photo: ImageBitmap, area: Area | undefined, base: string, withFlowers: boolean, tell: (progress: Progress) => void): Promise<FoundTile[]> {
   const models = await loadModels(base);
   const flowers = withFlowers ? await loadFlowers(models.ort, base) : null;
-  const quads = alongHand(area === undefined
+  const seen = worthReading(area === undefined
     ? await findAnywhere(models, photo)
     : await findAll(models, photo, area, CLEAR_TILE));
+  const quads = alongHand(seen.map(({ quad }) => quad));
+  const faint = new Set(seen.filter((one) => one.faint).map(({ quad }) => quad));
   tell({ found: quads });
   if (quads.length === 0) return [];
   const pixels = pixelsAround(quads, photo);
@@ -373,7 +424,7 @@ export async function recognize(photo: ImageBitmap, area: Area | undefined, base
   for (let i = 0; i < quads.length; i += step) {
     const read = await name(models, flowers, pixels, quads.slice(i, i + step));
     tell({ from: i, read });
-    out.push(...read.filter((tile) => tile !== null));
+    out.push(...read.filter((tile) => tile !== null).map((tile) => (faint.has(tile.quad) ? { ...tile, faint: true } : tile)));
   }
   return out;
 }
@@ -401,6 +452,6 @@ async function name({ ort, reader }: Models, flowers: InferenceSession | null, {
   const extra = flowers && (await chances(flowers));
   return quads.map((quad, i) => {
     const read = judge(likely[i]!, extra?.[i]);
-    return read && { quad, ...read, edges: edgesOf(crops, i * 2 * one) };
+    return read && { quad, ...read, edges: edgesOf(crops, i * 2 * one), face: faceOf(crops, i * 2 * one) };
   });
 }

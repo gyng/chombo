@@ -1,9 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { blurry } from "./blur";
 import type { Quad } from "./geometry";
-import { withoutGhosts } from "./ghosts";
+import { blanksLeftOut, withoutGhosts } from "./ghosts";
 import { steady } from "./guide";
-import { closerLook } from "./recognize";
+import { closerLook, onceEach } from "./recognize";
 import type { FoundTile } from "./recognize";
 import { sizeFor } from "./scan";
 
@@ -129,4 +129,39 @@ test("leaving, getting ready and a lost signal are not held against it", async (
   const read = await visit();
   read.trying(); read.coped(true); read.trying();
   expect(read.note()).toBe("fine");
+});
+
+test("a faint blank tile counts only if it has the color of the tiles beside it", () => {
+  const at = (x: number, more: Partial<FoundTile>): FoundTile => ({
+    quad: [[x, 100], [x + 30, 100], [x + 30, 140], [x, 140]], guesses: [{ tile: { kind: 0, red: false }, confidence: 0.95 }], edges: [1, 1, 1, 1], face: [0.8, 0.78, 0.7], ...more,
+  });
+  const hand = [0, 31, 62, 93].map((x) => at(x, {}));
+  const blank = { guesses: [{ tile: { kind: 31, red: false }, confidence: 0.6 }], edges: undefined };
+  const kept = (one: FoundTile) => withoutGhosts([...hand, one], 1000, 1000).length === 5;
+  expect(kept(at(124, { ...blank, faint: true }))).toBe(true);
+  expect(kept(at(124, { ...blank, faint: true, face: [0.6, 0.58, 0.52] }))).toBe(false);
+  // Wood is darker and redder, however sure the reader is that it is a white dragon.
+  expect(kept(at(124, { ...blank, face: [0.6, 0.45, 0.28] }))).toBe(false);
+  // Anything faint with a face on it would have been seen clearly.
+  expect(kept(at(124, { faint: true }))).toBe(false);
+});
+
+test("a clear sighting of a tile outlives a faint one", () => {
+  const quad = tileAt(0, 0, 30), near = tileAt(1, 1, 30);
+  expect(onceEach([{ quad, faint: true }, { quad: near, faint: false }])).toEqual([{ quad: near, faint: false }]);
+});
+
+test("a clear blank tile in shadow beside others stays, to be asked about", () => {
+  const found = (quad: Quad, confidence: number): FoundTile => ({ quad, guesses: [{ tile: { kind: 0, red: false }, confidence }] });
+  const face = [0.8, 0.8, 0.8], real = [0, 1, 2, 3, 4].map((i) => ({ ...found(tileAt(i * 125, 0, 120), 0.95), edges: [1, 1], face }));
+  const dark = { ...found(tileAt(5 * 125, 0, 120), 0.95), face: [0.55, 0.55, 0.55], guesses: [{ tile: { kind: 31, red: false }, confidence: 0.95 }] };
+  expect(withoutGhosts([...real, dark], 4032, 3024).at(-1)).toMatchObject({ shaded: true, guesses: dark.guesses });
+  // Wherever it lies, and however sure the reader is.
+  const alone = { ...dark, quad: tileAt(300, 900, 120), guesses: [{ tile: { kind: 31, red: false }, confidence: 0.55 }] };
+  expect(withoutGhosts([...real, alone], 4032, 3024)).toHaveLength(6);
+  // Beside another white dragon it may even have another color.
+  const white = { ...dark, quad: tileAt(5 * 125, 0, 120), face }, blue = { ...dark, quad: tileAt(6 * 125, 0, 120), face: [0.55, 0.62, 0.72] };
+  expect(withoutGhosts([...real, white, blue], 4032, 3024)).toHaveLength(7);
+  expect(withoutGhosts([...real, blue], 4032, 3024)).toHaveLength(5);
+  expect(blanksLeftOut([...real, blue], withoutGhosts([...real, blue], 4032, 3024))).toMatchObject([{ shaded: true }]);
 });

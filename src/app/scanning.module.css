@@ -15,11 +15,13 @@
   transition: stroke 240ms, fill 240ms, stroke-width 240ms;
 }
 .zones g[data-lit="true"] rect {
-  stroke: #ffd166;
-  fill: rgb(255 209 102 / 0.1);
+  stroke: rgb(255 209 102 / 0.55);
+  stroke-width: 1.5;
+  fill: rgb(255 209 102 / 0.07);
 }
 .zones[data-complete="true"] g[data-lit="true"] rect {
-  stroke-width: 3.5;
+  stroke: #ffd166;
+  stroke-width: 2;
 }
 .zones g[data-lit="true"] text {
   fill: #ffe3a1;
@@ -42,13 +44,43 @@
 .reading {
   overflow: visible !important;
 }
+/* A tile's border. The line is as thick as the tile is big, in the photo's own pixels. */
+.border {
+  --tint: #ffd166;
+  cursor: pointer;
+  pointer-events: all;
+}
+.border path {
+  fill: none;
+  stroke-linejoin: round;
+  transition: stroke 200ms, fill 200ms;
+}
+/* Dark beneath, so it shows on a white tile. */
+.border .under {
+  fill: rgb(255 209 102 / 0.07);
+  stroke: rgb(60 32 0 / 0.5);
+  stroke-width: calc(var(--thick) * var(--under) * 1px);
+}
+.border .line {
+  stroke: var(--tint);
+  stroke-width: calc(var(--thick) * 1px);
+}
+.border[data-outcome="unsure"] {
+  --tint: #ff8a3d;
+}
+.border[data-outcome="unsure"] .under {
+  fill: rgb(255 138 61 / 0.2);
+}
+.border[data-outcome="unused"] {
+  --tint: rgb(255 255 255 / 0.35);
+}
+.border[data-outcome="unused"] .under {
+  fill: rgb(0 0 0 / 0.5);
+  stroke: none;
+}
 .reading .spot {
-  fill: rgb(255 255 255 / 0.1);
-  stroke: #ffd166;
-  stroke-width: 2.5;
-  vector-effect: non-scaling-stroke;
   pointer-events: none;
-  transition: opacity 200ms, fill 200ms;
+  transition: opacity 200ms;
 }
 .reading .spot[data-state="none"] {
   opacity: 0;
@@ -61,10 +93,11 @@
   pointer-events: none;
 }
 /* The tile open for a swap, picked out in the photo. */
-.pointed {
-  fill: rgb(255 209 102 / 0.28) !important;
-  stroke: #ffd166 !important;
-  stroke-width: 4 !important;
+.pointed .under {
+  fill: rgb(255 209 102 / 0.4) !important;
+}
+.pointed .line {
+  stroke-width: calc(var(--thick) * 1.8px) !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -80,7 +113,7 @@
   .stamp .pop {
     animation: stamped 340ms calc(var(--i) * 45ms) cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
   }
-  .pointed {
+  .pointed .under {
     animation: point 900ms ease-in-out infinite alternate;
   }
 }

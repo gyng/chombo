@@ -36,7 +36,7 @@ try {
     const from = Date.now();
     await page.locator("input[data-photo='Choose photo']").setInputFiles("data/hand-flowers.jpg");
     const status = page.locator("section[aria-label=Hand] [role=status]").first();
-    await page.waitForFunction(() => /check|fix|found|could not/i.test(document.querySelector("section[aria-label=Hand] [role=status]")?.textContent ?? ""));
+    await page.waitForFunction(() => { const p = document.querySelector("section[aria-label=Hand] [role=status]"); return p && !p.textContent.includes("Reading"); });
     console.log(`     ${rules}: ${((Date.now() - from) / 1000).toFixed(1)} s with loading. "${await status.innerText()}"`);
     const hand = await page.locator("section[aria-label=Hand] button[aria-expanded]").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label").split(",")[0]));
     expect(`${rules}: hand`, hand.join(), HAND);

@@ -77,7 +77,7 @@ const checks = {
     expect("as read: a later swap rescored", await points(page), "2,900");
   },
   ...Object.fromEntries([390, 320].map((width) => [`doubtful at ${width}`, async () => {
-    const page = await scan(width, `read(found[4], [[12, .55], [11, .3], [14, .1]]); read(found[10], [[${SOU + 5}, .6], [${SOU + 3}, .35]]);`);
+    const page = await scan(width, `read(found[4], [[12, .55], [11, .3], [14, .1]]); read(found[10], [[${SOU + 5}, .75], [${SOU + 3}, .021]]);`);
     const at = (what) => `doubtful at ${width}: ${what}`;
     expect(at("footer"), await footer(page), [LOOK, "Not sure of 2 tiles, marked ?"]);
     expect(at("only those are marked"), (await hand(page)).filter((name) => name.includes("check this")), ["4 pin, check this", "6 sou, check this"]);
@@ -104,12 +104,17 @@ const checks = {
     expect(at("right in place, and no marks"), await hand(page), won(HAND));
     expect(at("scored"), await points(page), "5,800");
   }])),
+  async "a doubtful tile that would complete the hand"() {
+    const page = await scan(390, `read(found[10], [[${SOU + 5}, .6], [${SOU + 3}, .35]]);`);
+    expect("completed: it is filled in, and still marked", (await hand(page)).filter((name) => name.includes("check this")), ["4 sou, check this"]);
+    expect("completed: nothing else to say", await page.locator("section[aria-label=Hand] [role=status]").first().textContent(), "");
+  },
   async "wrong with no hint"() {
     const page = await scan(390, `read(found[10], [[${SOU + 5}, 1]]);`);
     await score(page);
     expect("wrong with no hint: offers a discard", (await footer(page))[0], "Not a winning hand");
     // Tap it in the photo.
-    await page.locator("polygon").nth(10).click();
+    await page.locator("[data-border]").nth(10).click();
     await pick(page, "4 sou");
     expect("wrong with no hint: fixed in place", [await hand(page), await points(page)], [won(HAND), "5,800"]);
   },
@@ -119,12 +124,13 @@ const checks = {
     expect("five of a kind: marks the least sure", (await hand(page))[10], "8 sou, check this");
   },
   async "one too many"() {
-    const page = await scan(390, "const w = found[1].quad[0][0] - found[0].quad[0][0]; return [{ ...found[0], quad: found[0].quad.map(([x, y]) => [x - w, y - w * .07]) }, ...found];");
+    const page = await scan(390, "const w = found[1].quad[0][0] - found[0].quad[0][0]; return [{ ...found[0], guesses: found[0].guesses.map((guess) => ({ ...guess, tile: { ...guess.tile } })), quad: found[0].quad.map(([x, y]) => [x - w, y - w * .07]) }, ...found];");
     expect("one too many: footer", await footer(page), ["Remove 1 tile"]);
+    expect("one too many: none is dimmed yet", await page.locator("[data-border][data-outcome=unused]").count(), 0);
     await tileAt(page, 0).click();
     await panel(page).getByRole("button", { name: "Remove" }).click();
     expect("one too many: keeps the winning tile", await hand(page), won(HAND));
-    expect("one too many: left out is dimmed", await page.locator("polygon[data-outcome=unused]").count(), 1);
+    expect("one too many: left out is dimmed", await page.locator("[data-border][data-outcome=unused]").count(), 1);
   },
   async "one missed"() {
     const page = await scan(390, "return found.filter((_, i) => i !== 10);");

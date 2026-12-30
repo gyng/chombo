@@ -1,4 +1,4 @@
-import { meldGroup, splitSets, waitFor } from "../score/readings";
+import { KNITTED, meldGroup, splitSets, waitFor } from "../score/readings";
 import { countKinds, isHonor, isTerminal, isTerminalOrHonor, isWind, rankOf, suitOf } from "../score/tiles";
 import type { Kind } from "../score/tiles";
 import type { Group, Hand } from "../score/types";
@@ -232,10 +232,6 @@ function combine(sets: readonly Rank[], together: (sets: readonly Rank[]) => Fan
   }
   return most;
 }
-
-/** 147, 258 and 369 shared out between the suits, in all six ways. */
-const KNITTED: readonly (readonly Kind[])[] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((order) =>
-  order.flatMap((from, suit) => [0, 3, 6].map((step) => suit * 9 + from + step)));
 
 /** What makes the hand complete, for shapes other rulesets do not have. */
 interface Special {
