@@ -83,6 +83,29 @@ const checks = [
     await page.getByRole("button", { name: "Clear" }).tap();
     expect("reduced motion: no movement, still clicks", await counts(page), [false, true, true]);
   },
+  // A photo being read: tiles are picked out and stamped, then fly into the hand.
+  ...[false, true].map((reduced) => async () => {
+    const name = reduced ? "scan, reduced motion" : "scan", page = await open(reduced ? { reducedMotion: "reduce" } : {});
+    await page.evaluate(() => {
+      window.most = { spots: 0, stamps: 0 };
+      new MutationObserver(() => {
+        const count = (what) => document.querySelectorAll(`[data-shot=hand] ${what}`).length;
+        window.most = { spots: Math.max(window.most.spots, count("polygon[data-state]")), stamps: Math.max(window.most.stamps, count("[data-stamp]")) };
+      }).observe(document.body, { subtree: true, childList: true });
+    });
+    await page.getByRole("button", { name: "Called set" }).tap();
+    await page.getByRole("button", { name: "Score", exact: true }).waitFor();
+    const most = await page.evaluate(() => window.most);
+    expect(`${name}: every tile is picked out`, most.spots >= 15, true);
+    expect(`${name}: and stamped as it is read`, most.stamps >= 8, true);
+    expect(`${name}: they fly only when they may`, (await page.evaluate(() => window.moves)) > 0, !reduced);
+    await page.waitForTimeout(2200);
+    expect(`${name}: all settled`, await page.locator("[data-tumbling]").count(), 0);
+    expect(`${name}: no stamps left on the photo`, await page.locator("[data-stamp]").count(), 0);
+    expect(`${name}: nothing sticks out`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.locator("[data-shot=hand] polygon").nth(3).tap();
+    expect(`${name}: a tile tapped in the photo opens in the hand`, await page.locator("[data-loose][aria-expanded=true]").count(), 1);
+  }),
   async () => {
     const page = await open();
     await page.getByRole("button", { name: "Menu" }).tap();

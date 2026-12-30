@@ -145,6 +145,26 @@ const checks = {
     await score(page);
     expect("no gap: scored", await points(page) !== "", true);
   },
+  async "caught"() {
+    const page = await scan(390, "");
+    await page.waitForFunction(() => !document.querySelector("[data-tumbling]"));
+    await page.waitForTimeout(400);
+    // Hold a tile up in the air, take it from there, and drop it on the fifth place.
+    const [from, to] = await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll("[data-hand] > [data-loose]")], middle = (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+      const to = middle(tiles[4]);
+      tiles[1].animate([{ transform: "translate(90px, -110px)" }, { transform: "translate(90px, -110px)" }], { duration: 5000 });
+      return [middle(tiles[1]), to];
+    });
+    const touch = await page.context().newCDPSession(page);
+    const finger = (type, x, y) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    await finger("touchStart", ...from);
+    await page.waitForTimeout(350);
+    for (let i = 1; i <= 8; i++) { await finger("touchMove", from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8); await page.waitForTimeout(20); }
+    await finger("touchEnd");
+    await page.waitForTimeout(350);
+    expect("caught in the air: lands under the finger", (await hand(page)).slice(0, 5), [HAND[0], ...HAND.slice(2, 5), HAND[1]]);
+  },
   async "dragged"() {
     const page = await scan(390, "");
     const touch = await page.context().newCDPSession(page);
@@ -159,6 +179,9 @@ const checks = {
       await page.waitForTimeout(350);
     };
     await tileAt(page, 7).scrollIntoViewIfNeeded();
+    // The tiles fly in from the photo first.
+    await page.waitForFunction(() => !document.querySelector("[data-tumbling]"));
+    await page.waitForTimeout(400);
     await drag(1, 4, true);
     const moved = [HAND[0], ...HAND.slice(2, 5), HAND[1], ...HAND.slice(5)];
     expect("dragged: along the row", await hand(page), won(moved));

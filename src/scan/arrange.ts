@@ -82,6 +82,10 @@ export function leveller(tiles: readonly FoundTile[]): Level {
   return longest(turned) > longest(level) * 2 ? turned : level;
 }
 
+/** The same for tiles that nobody has read yet. */
+export const levelOf = (quads: readonly Quad[]): Level =>
+  leveller(quads.map((quad) => ({ quad, guesses: [{ tile: { kind: 0, red: false }, confidence: 0 }] })));
+
 /** Tiles that touch side by side, left to right. */
 export function groupTouching(tiles: readonly Placed[]): Placed[][] {
   const groups: Placed[][] = [];

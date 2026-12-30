@@ -45,7 +45,7 @@ type TileButtonProps = ComponentProps<"button"> & {
 export const TileButton = ({ tile, note, ...props }: TileButtonProps) => (
   <button
     type="button"
-    className={s.tileButton} data-tile-button
+    className={s.tileButton} data-tile-button data-name={tileName(tile)}
     aria-label={note ? `${spokenName(tile)}, ${note}` : spokenName(tile)}
     {...props}
   >

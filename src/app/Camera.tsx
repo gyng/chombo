@@ -5,6 +5,10 @@ import { areaOf, countTiles, steady, zonesFor } from "../scan/guide";
 import type { Deal, Layout, Zone } from "../scan/guide";
 import type { Quad } from "../scan/geometry";
 import { find } from "../scan/reader";
+import { chime, clack } from "../look/feel";
+import { brackets, follow } from "./live";
+import type { Followed } from "./live";
+import m from "./scanning.module.css";
 import type { Wind } from "../score/tiles";
 import { tableZones } from "../scan/table";
 import type { TableZone } from "../scan/table";
@@ -49,6 +53,9 @@ interface CameraProps {
 
 export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: CameraProps) => {
   const video = useRef<HTMLVideoElement>(null);
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef<ReturnType<typeof brackets> | null>(null);
+  const [shot, setShot] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [layout, setLayout] = useState<Shot["layout"]>("hand");
   const [seatWind, setSeatWind] = useState(start);
@@ -99,13 +106,18 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
   const capture = () => {
     if (taken.current) return;
     taken.current = true;
+    // Hold the picture that was taken, with the click of a shutter.
+    clack("key", 0.9);
+    clack("tile", 0.5, 0.045);
+    setShot(true);
     const canvas = document.createElement("canvas");
     canvas.width = video.current!.videoWidth;
     canvas.height = video.current!.videoHeight;
     canvas.getContext("2d")!.drawImage(video.current!, 0, 0);
+    video.current!.pause();
     canvas.toBlob((photo) => {
       if (photo) onPhoto(photo, { layout, seatWind });
-      else setProblem(t("The photo could not be saved."));
+      else { taken.current = false; setShot(false); setProblem(t("The photo could not be saved.")); }
     }, "image/jpeg", 0.95);
   };
 
@@ -114,6 +126,9 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
     if (!size) return;
     let closed = false;
     const area = areaOf(layout, size.width, size.height, deal);
+    const marks = brackets(overlay.current!, size.width, size.height);
+    drawing.current = marks;
+    let followed: Followed[] = [], keys = 0;
     const look = async () => {
       let failures = 0, before: readonly Quad[] = [];
       while (!closed) {
@@ -122,7 +137,10 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
           try {
             const found = await find(video.current, area);
             failures = 0;
-            if (!closed) {
+            if (!closed && !taken.current) {
+              followed = follow(followed, found, area.tile, () => ++keys);
+              const fresh = marks.show(followed);
+              for (let i = 0; i < Math.min(5, fresh); i++) clack("tile", 0.28, i * 0.03);
               if (!steady(before, found, area.tile)) setMoves((count) => count + 1);
               before = found;
               setQuads(found);
@@ -141,6 +159,8 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
     void look();
     return () => {
       closed = true;
+      marks.stop();
+      drawing.current = null;
       setQuads(null);
     };
   }, [size, layout, deal]);
@@ -151,6 +171,13 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
   const seen = count ? Object.values(count.tiles).join() : "";
   const shoot = useRef(capture);
   useEffect(() => { shoot.current = capture; });
+  // Said once each time the hand is all there, not at every tremble of the picture.
+  const complete = count?.complete ?? false;
+  useEffect(() => {
+    if (!complete) return;
+    drawing.current?.glint();
+    chime([659, 880, 1319], 0.2);
+  }, [complete]);
   useEffect(() => {
     if (!holding) return;
     const timer = setTimeout(() => {
@@ -169,14 +196,12 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
       <div className={s.viewfinder}>
         <video ref={video} autoPlay playsInline muted onLoadedMetadata={measure} onResize={measure} />
         {size && (
-          <svg viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
-            {quads?.map((quad, index) => (
-              <polygon key={`tile ${index}`} points={quad.map((point) => point.join()).join(" ")} />
-            ))}
+          <svg className={m.zones} viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true" data-complete={complete}>
             {zones.map((zone, index) => (
-              <g key={index} data-empty={count !== null && zone.name in count.tiles && count.tiles[zone.name as keyof typeof count.tiles] === 0}>
+              <g key={index} data-lit={count !== null && zone.name in count.tiles && count.tiles[zone.name as keyof typeof count.tiles] > 0} data-empty={count !== null && zone.name in count.tiles && count.tiles[zone.name as keyof typeof count.tiles] === 0}>
                 <rect x={zone.x} y={zone.y} width={zone.width} height={zone.height} rx={text * 0.08} />
                 <text
+                  key={count?.tiles[zone.name as keyof typeof count.tiles] ?? 0} className={count ? m.count : undefined}
                   {...labelAt(zone, text)}
                   fontSize={text * 0.36}
                 >
@@ -187,6 +212,8 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
             ))}
           </svg>
         )}
+        <canvas ref={overlay} className={m.brackets} data-followed={quads?.length ?? 0} aria-hidden="true" />
+        {shot && <div className={m.flash} />}
         {problem && (
           <div className={s.problem} role="alert">
             <p>{problem}</p>

@@ -1,11 +1,12 @@
 import { t } from "../i18n/i18n";
 import type { Point, Quad } from "./geometry";
-import type { Area, FoundTile } from "./recognize";
+import type { Area, FoundTile, Progress } from "./recognize";
 import type { Ask } from "./worker";
 
 interface Waiting {
   readonly done: (result: never) => void;
   readonly fail: (error: Error) => void;
+  readonly tell?: ((progress: Progress) => void) | undefined;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -18,9 +19,10 @@ const waiting = new Map<number, Waiting>();
 
 function start(): Worker {
   const started = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  started.onmessage = ({ data }: MessageEvent<{ id: number; result: never; error?: string; begun?: boolean }>) => {
+  started.onmessage = ({ data }: MessageEvent<{ id: number; result: never; error?: string; begun?: boolean; progress?: Progress }>) => {
     const asked = waiting.get(data.id);
     if (!asked) return;
+    if (data.progress) return asked.tell?.(data.progress);
     if (data.begun) {
       asked.timer = setTimeout(() => stop(t("The reader stopped.")), STUCK);
       return;
@@ -42,16 +44,16 @@ function start(): Worker {
   return started;
 }
 
-function ask<T>(job: Ask["job"], photo: ImageBitmap | null, area: Area | undefined, flowers = false): Promise<T> {
+function ask<T>(job: Ask["job"], photo: ImageBitmap | null, area: Area | undefined, flowers = false, tell?: (progress: Progress) => void): Promise<T> {
   worker ??= start();
   const id = ++count;
-  const reply = new Promise<T>((done, fail) => waiting.set(id, { done, fail }));
+  const reply = new Promise<T>((done, fail) => waiting.set(id, { done, fail, tell }));
   worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers } satisfies Ask, photo ? [photo] : []);
   return reply;
 }
 
 /** Find and name every tile. The photo is handed over and cannot be used afterwards. */
-export const recognize = (photo: ImageBitmap, area: Area | undefined, flowers: boolean) => ask<FoundTile[]>("recognize", photo, area, flowers);
+export const recognize = (photo: ImageBitmap, area: Area | undefined, flowers: boolean, tell?: (progress: Progress) => void) => ask<FoundTile[]>("recognize", photo, area, flowers, tell);
 
 /** Get the models ready while somebody is still lining up or choosing a photo. */
 export const warm = (flowers: boolean) => void ask("warm", null, undefined, flowers).catch(() => { /* The photo itself will try again, and say so. */ });

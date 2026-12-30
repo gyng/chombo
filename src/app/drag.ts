@@ -30,6 +30,12 @@ export function dragTiles(hand: HTMLElement, onMove: (from: number, to: number) 
     // Where they are now, not where a landing might have them.
     for (const tile of tiles) for (const moving of tile.getAnimations()) moving.finish();
     lifted = { tiles, slots: tiles.map((tile) => tile.getBoundingClientRect()), from, to: from };
+    // Caught in the air, away from its place: bring it to the finger, which is where it will be dropped.
+    const { left, right, top, bottom } = lifted.slots[from]!;
+    if (held!.x < left || held!.x > right || held!.y < top || held!.y > bottom) {
+      held!.x = (left + right) / 2;
+      held!.y = (top + bottom) / 2;
+    }
     held!.tile.setPointerCapture(held!.id);
     held!.tile.dataset["lifted"] = "";
     if (!still()) hand.dataset["dragging"] = "";

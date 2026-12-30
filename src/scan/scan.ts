@@ -3,13 +3,15 @@ import type { Draft } from "../hand/draft";
 import { luckOf, replay } from "../replay/replay";
 import type { Replay, Seat } from "../replay/replay";
 import type { Tile, Wind } from "../score/tiles";
-import { arrange, inOrder } from "./arrange";
+import { arrange, inOrder, levelOf } from "./arrange";
+import type { Level } from "./arrange";
+import type { Quad } from "./geometry";
 import { areaOf, readGuided, RIICHI } from "./guide";
 import type { Deal } from "./guide";
 import { recognize } from "./reader";
 import { blurry } from "./blur";
 import { withoutGhosts } from "./ghosts";
-import type { Bonus, FoundTile } from "./recognize";
+import type { Bonus, FoundTile, Progress } from "./recognize";
 import { readTable } from "./table";
 import type { Table } from "./table";
 
@@ -22,6 +24,18 @@ export interface ScanOptions {
   /** With a table, the winner's seat. */
   readonly seatWind?: Wind | undefined;
   readonly deal?: Deal | undefined;
+  /** Called as the photo is read, for something to watch. */
+  readonly onProgress?: ((seen: Seen) => void) | undefined;
+}
+
+/** A photo that is still being read. */
+export interface Seen {
+  readonly width: number;
+  readonly height: number;
+  /** Every tile found, and what it is once that is known. Null is not a tile after all. */
+  readonly tiles: readonly { readonly quad: Quad; readonly read?: FoundTile | null }[];
+  /** Turns the photo so the hand runs across. */
+  readonly level: Level;
 }
 
 export interface Scan {
@@ -105,11 +119,21 @@ async function openPhoto(photo: Blob): Promise<ImageBitmap> {
   }
 }
 
-export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = RIICHI }: ScanOptions): Promise<Scan> {
+export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = RIICHI, onProgress }: ScanOptions): Promise<Scan> {
   const bitmap = await openPhoto(photo);
   const { width, height } = bitmap;
   // This hands the picture over, so there is nothing to close.
-  const read = withoutGhosts(await recognize(bitmap, layout && areaOf(layout, width, height, deal), deal.bonus !== undefined), width, height);
+  let sofar: Seen = { width, height, tiles: [], level: (point) => point };
+  const watch = (progress: Progress) => {
+    if ("found" in progress) {
+      const { found: quads } = progress;
+      sofar = { ...sofar, tiles: quads.map((quad) => ({ quad })), ...(quads.length > 0 && { level: levelOf(quads) }) };
+    } else {
+      sofar = { ...sofar, tiles: sofar.tiles.map((tile, i) => (i >= progress.from && i < progress.from + progress.read.length ? { ...tile, read: progress.read[i - progress.from]! } : tile)) };
+    }
+    onProgress!(sofar);
+  };
+  const read = withoutGhosts(await recognize(bitmap, layout && areaOf(layout, width, height, deal), deal.bonus !== undefined, onProgress && watch), width, height);
   const blurred = blurry(read);
   // A blurred tile can look just like another one, so don't claim to be sure of any.
   const seen = blurred ? read.map(doubtful) : read;

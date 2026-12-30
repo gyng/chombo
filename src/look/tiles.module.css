@@ -39,6 +39,8 @@
 .tile[data-tumbling],
 [data-tumbling] .tile[data-solid] {
   box-shadow: none;
+  /* Chrome can draw a side that is seen exactly edge-on as an endless slab, for one frame. */
+  clip-path: inset(-75%);
 }
 .tile[data-solid]:is([data-loose] *, [data-real] *, [data-tumbling] *, .tileButton:active:not(:disabled) *, [data-tumbling]) .face {
   box-shadow: inset 0 0 0 1px var(--tile-edge);

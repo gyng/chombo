@@ -149,7 +149,7 @@ function roll(tile: HTMLElement, x: number, y: number, timing: KeyframeAnimation
   tile.querySelector("[data-block]")!.animate([lying(x, y), lying(0, 0)], timing);
 }
 
-type Arrival = { readonly how: "place"; readonly from: DOMRect } | { readonly how: "deal" | "turn" };
+type Arrival = { readonly how: "place"; readonly from: DOMRect } | { readonly how: "lift"; readonly from: (name: string) => DOMRect | null } | { readonly how: "deal" | "turn" };
 let coming: Arrival | null = null;
 let forget = 0;
 function expect(arrival: Arrival) {
@@ -162,6 +162,8 @@ function expect(arrival: Arrival) {
 export const pickedUp = (from: Element) => expect({ how: "place", from: from.getBoundingClientRect() });
 /** The next tiles to appear are dealt, one after another. */
 export const dealt = () => expect({ how: "deal" });
+/** The next tiles to appear come out of a photo. `from` says where one with this name is, once for each there is. */
+export const lifted = (from: (name: string) => DOMRect | null) => expect({ how: "lift", from });
 /** The next tile to appear is another one turned over. */
 export const turned = () => expect({ how: "turn" });
 
@@ -190,11 +192,11 @@ export function land(tile: HTMLElement) {
         );
         return;
       }
-      const from = arrival.how === "place" ? arrival.from : null;
+      const from = arrival.how === "place" ? arrival.from : arrival.how === "lift" ? arrival.from(one.dataset["name"] ?? "") : null;
       const { frames, hits, duration } = flight(from ? {
         // A called set is several tiles from the one that was tapped.
         x: from.left + from.width / 2 - x, y: from.top + from.height / 2 - to.top - to.height / 2,
-        scale: from.width / to.width, height: 46, turn: between(5, 14) * (Math.random() < 0.5 ? -1 : 1),
+        scale: from.width / to.width, height: arrival.how === "lift" ? 70 : 46, turn: between(5, 14) * (Math.random() < 0.5 ? -1 : 1),
       } : { x: 0, y: -10, scale: 1.05, height: 14, turn: between(-7, 7) });
       const wait = i * (from ? 40 : 24);
       if (moving) move(one, from ? frames : [{ ...frames[0], opacity: 0 }, ...frames.slice(1)], { duration, delay: wait, fill: "backwards" });
@@ -202,7 +204,7 @@ export function land(tile: HTMLElement) {
       if (moving) roll(one, from ? -360 : -50, from ? between(-30, 30) : between(-25, 25), { duration: (hits[0]?.at ?? 0.2) * 1000, delay: wait, fill: "backwards", easing: "cubic-bezier(0.3, 0.6, 0.6, 1)" });
       for (const { at, force } of moving ? hits.slice(0, 2) : [{ at: 0, force: 1 }]) knock("table", force * (from ? 0.9 : 0.5), x, at + wait / 1000);
     });
-    buzz(arrival.how === "deal" ? tiles.flatMap(() => [5, 19]) : 10);
+    buzz(arrival.how !== "place" ? tiles.flatMap(() => [5, 19]) : 10);
   });
 }
 

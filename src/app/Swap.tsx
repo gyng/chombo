@@ -7,6 +7,7 @@ import { tileName } from "../score/tiles";
 import { Button, Muted } from "../ui";
 import s from "./app.module.css";
 import type { Doubt } from "./checks";
+import { lyingOf } from "./Photo";
 import { spokenName, TileButton } from "../look/TileFace";
 
 export interface Source {
@@ -20,16 +21,7 @@ export interface Source {
 /** The tile as it is in the photo, squared up and the same way round as the hand. */
 export const Crop = ({ url, width, height, level, found: { quad } }: Source) => {
   const x = quad.reduce((sum, p) => sum + p[0], 0) / 4, y = quad.reduce((sum, p) => sum + p[1], 0) / 4;
-  /** The two directions of the tile, if its top edge starts at this corner. */
-  const from = (corner: number) => {
-    const [a, b, c, d] = [0, 1, 2, 3].map((i) => quad[(corner + i) % 4]!) as unknown as FoundTile["quad"];
-    const across = [(b[0] - a[0] + c[0] - d[0]) / 2, (b[1] - a[1] + c[1] - d[1]) / 2] as const;
-    const down = [(d[0] - a[0] + c[0] - b[0]) / 2, (d[1] - a[1] + c[1] - b[1]) / 2] as const;
-    const [start, end] = [level(a), level(b)];
-    return { across, down, w: Math.hypot(...across), h: Math.hypot(...down), rightwards: (end[0] - start[0]) / Math.hypot(end[0] - start[0], end[1] - start[1]) };
-  };
-  // From a low angle the long side is not always longer, so go by which way the row runs.
-  const { across, down, w, h } = [0, 1, 2, 3].map(from).reduce((best, one) => (one.rightwards > best.rightwards ? one : best));
+  const { across, down, w, h } = lyingOf(quad, level);
   const area = across[0] * down[1] - across[1] * down[0];
   const matrix = [(down[1] * w) / area, (-across[1] * h) / area, (-down[0] * w) / area, (across[0] * h) / area];
   return (

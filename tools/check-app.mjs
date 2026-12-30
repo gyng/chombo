@@ -94,7 +94,7 @@ async function table(name, inGame) {
   await page.getByRole("radio", { name: "Whole table" }).click();
   await page.getByRole("radio", { name: "South", exact: true }).click();
   await page.locator("svg rect").first().waitFor();
-  await page.locator("svg polygon").nth(20).waitFor();
+  await page.waitForFunction(() => Number(document.querySelector("[data-followed]")?.dataset.followed) > 20);
   await page.screenshot({ path: `${out}/table-${name}.png` });
   const started = Date.now();
   await page.getByRole("button", { name: "Take photo" }).click();

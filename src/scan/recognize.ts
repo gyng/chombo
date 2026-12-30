@@ -2,7 +2,7 @@ import { t } from "../i18n/i18n";
 import type { InferenceSession } from "onnxruntime-web";
 import type { Tile } from "../score/tiles";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
-import { area, asQuad, overlap, squareToQuad, upright } from "./geometry";
+import { area, asQuad, centerOf, overlap, squareToQuad, upright } from "./geometry";
 import type { Point, Quad } from "./geometry";
 
 /** These must match vision/models.py. */
@@ -328,21 +328,46 @@ export const find = async (photo: ImageBitmap, base: string): Promise<Quad[]> =>
   findIn(await loadModels(base), photo, { x: 0, y: 0, width: photo.width, height: photo.height }, 1);
 
 /** Find and name every face-up tile in a photo. */
-export async function recognize(photo: ImageBitmap, area: Area | undefined, base: string, withFlowers: boolean): Promise<FoundTile[]> {
+/** How far a photo is: first where the tiles are, then what they are, a few at a time. */
+export type Progress =
+  | { readonly found: readonly Quad[] }
+  /** From this place in the list on. Null is not a tile after all. */
+  | { readonly from: number; readonly read: readonly (FoundTile | null)[] };
+
+/** The order to read them in, along the hand, so that it can be watched. */
+function alongHand(quads: readonly Quad[]): Quad[] {
+  const middles = quads.map(centerOf), spread = (way: 0 | 1) => {
+    const all = middles.map((middle) => middle[way]);
+    return Math.max(...all) - Math.min(...all);
+  };
+  const way = quads.length > 0 && spread(1) > spread(0) ? 1 : 0;
+  return quads.toSorted((a, b) => centerOf(a)[way] - centerOf(b)[way]);
+}
+
+/** Few enough to see it going, and to keep memory down on a phone. */
+const AT_ONCE = 4;
+
+export async function recognize(photo: ImageBitmap, area: Area | undefined, base: string, withFlowers: boolean, tell: (progress: Progress) => void): Promise<FoundTile[]> {
   const models = await loadModels(base);
   const flowers = withFlowers ? await loadFlowers(models.ort, base) : null;
   const { width, height } = photo;
-  const quads = area === undefined
+  const quads = alongHand(area === undefined
     ? await findAnywhere(models, photo)
-    : await findAll(models, photo, area, CLEAR_TILE);
-  // A few at a time, to keep memory down on a phone.
+    : await findAll(models, photo, area, CLEAR_TILE));
+  tell({ found: quads });
   const image = pixelsOf(photo, width, height);
   const out: FoundTile[] = [];
-  for (let i = 0; i < quads.length; i += 24) out.push(...(await name(models, flowers, image, quads.slice(i, i + 24))));
+  // A whole table has many more, and nobody watches each of them.
+  const step = Math.max(AT_ONCE, Math.ceil(quads.length / 8));
+  for (let i = 0; i < quads.length; i += step) {
+    const read = await name(models, flowers, image, quads.slice(i, i + step));
+    tell({ from: i, read });
+    out.push(...read.filter((tile) => tile !== null));
+  }
   return out;
 }
 
-async function name({ ort, reader }: Models, flowers: InferenceSession | null, image: ImageData, quads: readonly Quad[]): Promise<FoundTile[]> {
+async function name({ ort, reader }: Models, flowers: InferenceSession | null, image: ImageData, quads: readonly Quad[]): Promise<(FoundTile | null)[]> {
   // Each tile is read both ways up, because the finder cannot tell which way that is.
   const one = 3 * CROP * CROP;
   const crops = new Float32Array(quads.length * 2 * one);
@@ -362,8 +387,8 @@ async function name({ ort, reader }: Models, flowers: InferenceSession | null, i
   };
   const likely = await chances(reader);
   const extra = flowers && (await chances(flowers));
-  return quads.flatMap((quad, i) => {
+  return quads.map((quad, i) => {
     const read = judge(likely[i]!, extra?.[i]);
-    return read ? [{ quad, ...read, edges: edgesOf(crops, i * 2 * one) }] : [];
+    return read && { quad, ...read, edges: edgesOf(crops, i * 2 * one) };
   });
 }

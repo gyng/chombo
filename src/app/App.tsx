@@ -26,7 +26,7 @@ import type { Shot } from "./Camera";
 import { ReplayView } from "./ReplayView";
 import type { Replay } from "../replay/replay";
 import { allTiles, correct, doubtsIn, overused } from "./checks";
-import { PhotoButton, PhotoView } from "./Photo";
+import { PhotoButton, PhotoView, placesIn } from "./Photo";
 import { leveller } from "../scan/arrange";
 import { Examples, hideExamples, wantsExamples } from "./Examples";
 import { Crop, Swap } from "./Swap";
@@ -50,7 +50,7 @@ import type { Mode } from "./Result";
 import s from "./app.module.css";
 import board from "./board.module.css";
 import { keyOf, LooseTile, spokenName } from "../look/TileFace";
-import { dealt, pickedUp, stamped, swept, thrown, turned } from "../look/feel";
+import { chime, clack, dealt, lifted, pickedUp, stamped, swept, thrown, turned } from "../look/feel";
 import { warm } from "../scan/reader";
 import { askToInstall, NOTES, openedFor, putOff, sharedPhoto, updateNow, useAwake, useInstall } from "./install";
 import { RULESET_NAMES, meldName, plainName, useLook, windName, yakuName } from "../look/names";
@@ -240,9 +240,19 @@ export function App() {
     show({ url, state: "reading", table });
     const read = async () => {
       const { scan } = await loadScan();
-      const { change, reads: more, replay: played = null, riichi = [], winnerClear, unsure, ...seen } = await scan(file, { target: into, deal, ...shot });
+      const { change, reads: more, replay: played = null, riichi = [], winnerClear, unsure, ...seen } = await scan(file, {
+        target: into, deal, ...shot,
+        onProgress: (progress) => {
+          if (id !== latestScan.current) return;
+          const read = progress.tiles.filter((tile) => tile.read).length;
+          // A soft tick for each tile found, then a note that climbs as they are named.
+          if (read === 0) for (let i = 0; i < Math.min(14, progress.tiles.length); i++) clack("tile", 0.12, i * 0.016);
+          else chime([CLIMB[Math.min(CLIMB.length - 1, Math.floor((read / progress.tiles.length) * CLIMB.length))]!], 0.12);
+          show({ url, state: "reading", table, seen: progress });
+        },
+      });
       if (id !== latestScan.current) return;
-      dealt();
+      lifted(placesIn(into, { ...seen, table }));
       setReads((current) => new Map([...current, ...more]));
       setDraft((current) => ({ ...current, ...change }));
       setTarget("hand");
@@ -493,6 +503,8 @@ export function App() {
   const folded = canFold && !photoOpen;
   const photoView = (type: ScanTarget) => photos[type] && (
     <PhotoView
+      type={type}
+      pointed={editing ? reads.get(editing)?.quad ?? null : null}
       photo={photos[type]}
       room={type === "hand" && left > 0}
       outcomeOf={(found) => {
@@ -1153,6 +1165,9 @@ const withoutBonus = (score: Earlier["score"], { honba, sticks }: Game): Earlier
   ...score, total: score.total - honba * 300 - sticks * 1000,
   payment: score.payment.type === "ron" ? { type: "ron", discarder: score.payment.discarder - honba * 300 } : score.payment,
 });
+
+/** The notes of a photo being read, in Hz. */
+const CLIMB = [523, 587, 659, 784, 880, 1047, 1175, 1319];
 
 /** Scroll as little as it takes to see something. */
 const showUp = (selector: string) => {
