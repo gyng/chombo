@@ -67,6 +67,11 @@
   height: var(--control);
 }
 
+/* Where a held tile is, for its menu to open beside. */
+.anchor {
+  position: fixed;
+  pointer-events: none;
+}
 /* Taller than Radix's default, for fingers. */
 .menu [role^="menuitem"] {
   min-height: var(--control);

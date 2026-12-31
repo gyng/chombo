@@ -4,18 +4,18 @@ import { flushSync } from "react-dom";
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { rankDiscards } from "../score/discard";
 import { scoreHand } from "../score/score";
-import { parseTiles, tileName } from "../score/tiles";
+import { parseTiles, rankOf, tileName } from "../score/tiles";
 import type { Tile, Wind } from "../score/tiles";
 import type { Hand, MeldType, Score } from "../score/types";
 import type { FoundTile } from "../scan/recognize";
-import { Button, Choice, IconAction, Menu, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
+import { Button, Choice, IconAction, Menu, MenuAt, Muted, OutLink, Pick, Row, Sheet, Stepper, Switch, Title } from "../ui";
 import { REGIONAL, savedRuleset, savedSettings, saveRuleset, saveSettings, scoreAmerican, scoreRegional } from "../rulesets";
 import type { Outcome, RulesetId, Settings } from "../rulesets";
 import { planOutcome, planShow } from "../callout/show";
 import { say, sound, unlockSound } from "../sound/sound";
 import {
   addTile, canAdd, EMPTY, handSize, nextHand, possible, removeConcealed, saveDraft, savedDraft, savedDraftRules, throwTile, toHand,
-  chooseWinning, insertTile, moveTile, toSituation, toWin, underRules, winningIndex,
+  chooseWinning, insertTile, layDown, moveTile, setsWith, takeBack, toSituation, toWin, underRules, winningIndex,
 } from "../hand/draft";
 import type { Draft, Target } from "../hand/draft";
 import { handIn, linkTo } from "../hand/link";
@@ -67,6 +67,7 @@ import { Opening } from "./Opening";
 import { Mute } from "../sound/Mute";
 import { TenpaiHandsSheet } from "./TenpaiHands";
 import type { TenpaiHands } from "./TenpaiHands";
+import { Entry } from "./Entry";
 import { HandRow } from "./HandRow";
 import { WINDS } from "../look/words";
 
@@ -194,6 +195,8 @@ export function App() {
   const [unsureBonus, setUnsureBonus] = useState(NO_BONUS);
   /** The tile being swapped. */
   const [editing, setEditing] = useState<Tile | null>(null);
+  /** The tile whose menu is open, and where it is on the screen. */
+  const [held, setHeld] = useState<{ tile: Tile; at: DOMRect } | null>(null);
   /** A scan is not scored until somebody has looked it over. */
   const [unchecked, setReviewing] = useState(false);
   /** A hand from a link. The address stays until something changes, so that loading the page again shows the same. */
@@ -504,13 +507,28 @@ export function App() {
       ];
     }
     const type = (["dora", "ura"] as const).find((name) => entered[name].includes(tile));
-    if (type) return [act("Remove", (own) => ({ ...own, [type]: own[type].filter((other) => other !== tile) }))];
-    const kan = entered.melds.find(({ tiles }) => tiles.length === 4 && tiles.includes(tile));
-    if (!kan) return [];
-    const open = kan.type === "openKan";
+    if (type) return [act(t("Remove"), (own) => ({ ...own, [type]: own[type].filter((other) => other !== tile) }))];
+    const set = entered.melds.find(({ tiles }) => tiles.includes(tile));
+    if (!set) return [];
+    const drop = act(t("Remove {look}", { look: setName(set.type, rules, look) }), (own) => ({ ...own, melds: own.melds.filter((meld) => meld !== set) }));
+    if (set.tiles.length === 3) return [act(t("Make this set concealed"), (own) => takeBack(own, set)), drop];
+    const open = set.type === "openKan";
     return [act(open ? t("Make it concealed") : t("Make it open"), (own) => ({
-      ...own, melds: own.melds.map((meld) => (meld === kan ? { ...meld, type: open ? "closedKan" as const : "openKan" as const } : meld)),
-    }))];
+      ...own, melds: own.melds.map((meld) => (meld === set ? { ...meld, type: open ? "closedKan" as const : "openKan" as const } : meld)),
+    })), drop];
+  };
+  /** The same and more, for a tile that is held: swap it, or lay it down with others as a called set. */
+  const menuFor = (tile: Tile) => [
+    { label: t("Swap"), onSelect: () => setEditing(tile) },
+    ...actionsFor(tile),
+    ...(entered.concealed.includes(tile) ? setsWith(entered, tile) : []).map((set) => ({
+      label: t("Called: {set}", { set: `${setName(set.type, rules, look)}${set.type === "chi" ? ` ${set.tiles.map(({ kind }) => rankOf(kind)).join("-")}` : ""}` }),
+      onSelect: () => { setDraft((own) => layDown(own, set)); setEditing(null); },
+    })),
+  ];
+  const hold = (key: number, on: HTMLElement) => {
+    const tile = allTiles(entered, true).find((one) => keyOf(one) === key);
+    if (tile) setHeld({ tile, at: on.getBoundingClientRect() });
   };
   /** Scored: just the hand, how it was won and what it is worth. */
   // Not a win? Then a tile may have been misread, so the photo stays for comparing.
@@ -545,7 +563,7 @@ export function App() {
   const toggle = (tile: Tile) => setEditing(editing === tile ? null : tile);
   const tileButton = (tile: Tile, isWinner = false) => (
     <LooseTile
-      key={keyOf(tile)} data-loose tile={tile} aria-expanded={editing === tile} note={noteFor(tile, isWinner)}
+      key={keyOf(tile)} data-loose data-key={keyOf(tile)} tile={tile} aria-expanded={editing === tile} note={noteFor(tile, isWinner)}
       data-wins={isWinner} data-note={t("Winning")} data-unsure={unsure(tile)} onClick={() => toggle(tile)}
     />
   );
@@ -835,8 +853,8 @@ export function App() {
       )}
       {byCount && <Worth counted={counted} win={draft.win} onChange={setCounted} />}
 
-      {(game === null || (below && !byWorth)) && <div className={s.main} data-entry>
-        {rules !== "american" && <section aria-label={t("Hand")} className={s.entry}>
+      {(game === null || (below && !byWorth)) && <Entry onHold={hold}>
+        {rules !== "american" && <section aria-label={t("Hand")} className={s.entry} data-folded={folded}>
           {!folded && <div className={s.photoButtons}>
             <PhotoButton
               primary
@@ -1034,6 +1052,7 @@ export function App() {
           {result?.ok && !asks && !hidden && (
             <Breakdown
               score={result.score}
+              situation={toSituation(draft)}
               mode={mode}
               side={modeChoice}
             />
@@ -1041,7 +1060,8 @@ export function App() {
           {link && <div><Button onClick={() => void share()}>{t("Share hand")}</Button></div>}
           {replayed && <ReplayView key={photos.hand?.url} {...replayed} />}
         </div>
-      </div>}
+      </Entry>}
+      {held && <MenuAt at={held.at} label={spokenName(held.tile)} items={menuFor(held.tile)} onClose={() => setHeld(null)} />}
       </main>
 
       {showing && game && (

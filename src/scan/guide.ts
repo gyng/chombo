@@ -3,6 +3,7 @@ import type { Draft } from "../hand/draft";
 import { arrange, inOrder, meldsIn, ROUGHLY } from "./arrange";
 import { isWinning } from "../score/readings";
 import type { Shape } from "../score/readings";
+import type { Tile } from "../score/tiles";
 import { centerOf } from "./geometry";
 import type { Quad } from "./geometry";
 import type { Area, FoundTile } from "./recognize";
@@ -65,6 +66,32 @@ export function areaOf(layout: Layout, width: number, height: number, deal = RII
   const right = Math.min(width, Math.ceil(Math.max(...zones.map((zone) => zone.x + zone.width)) + room));
   const bottom = Math.min(height, Math.ceil(Math.max(...zones.map((zone) => zone.y + zone.height)) + room));
   return { tile, region: { x, y, width: right - x, height: bottom - y } };
+}
+
+/** So many tiles around those that were found, others of the same hand may lie. */
+const AROUND = 4;
+/**
+ * Where to look for tiles in the live picture, whether or not they are near the outlines. Once some are
+ * found, only around them, which is quicker and shows small ones better. Now and then look at `all` of it.
+ */
+export function liveArea(quads: readonly Quad[], width: number, height: number, deal: Deal, all: boolean): Area {
+  const widths = quads.map(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1])).sort((a, b) => a - b);
+  const tile = quads.length < 3 ? handTile(width, height, deal) : widths[Math.floor(widths.length / 2)]!;
+  if (all || quads.length < 3) return { tile, region: { x: 0, y: 0, width, height } };
+  const xs = quads.flatMap((quad) => quad.map(([x]) => x)), ys = quads.flatMap((quad) => quad.map(([, y]) => y));
+  const x = Math.max(0, Math.floor(Math.min(...xs) - tile * AROUND)), y = Math.max(0, Math.floor(Math.min(...ys) - tile * AROUND));
+  const right = Math.min(width, Math.ceil(Math.max(...xs) + tile * AROUND)), bottom = Math.min(height, Math.ceil(Math.max(...ys) + tile * AROUND));
+  return { tile, region: { x, y, width: right - x, height: bottom - y } };
+}
+
+/**
+ * What tiles seen live come to by the way they lie together, for a hand that is nowhere near the outlines.
+ * "winning" is as sure as it gets. "full" only adds up, perhaps because one is still misread.
+ */
+export function looseHand(tiles: readonly { readonly quad: Quad; readonly tile: Tile | null }[], deal: Deal): "winning" | "full" | null {
+  if (tiles.length < deal.sets * 3 + 2 || tiles.some(({ tile }) => tile === null)) return null;
+  const { concealed, melds, complete } = arrange(tiles.map(({ quad, tile }) => ({ quad, guesses: [{ tile: { ...tile! }, confidence: 1 }] })), deal, { linedUp: ROUGHLY });
+  return !complete ? null : isWinning(concealed, melds, deal) ? "winning" : "full";
 }
 
 export interface Count {

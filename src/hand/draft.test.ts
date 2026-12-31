@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { scoreHand } from "../score/score";
 import { parseTile, parseTiles, tileName } from "../score/tiles";
-import { addTile, canAdd, chooseWinning, moveTile, EMPTY, possible, removeConcealed, toHand, toSituation } from "./draft";
+import { addTile, canAdd, chooseWinning, layDown, moveTile, setsWith, takeBack, EMPTY, possible, removeConcealed, toHand, toSituation } from "./draft";
 import type { Draft } from "./draft";
 
 const withHand = (text: string, rest: Partial<Draft> = {}): Draft => ({
@@ -67,4 +67,29 @@ test("whatever is switched on, the situation never contradicts itself", () => {
     }
   }
   expect(possible(called).riichi).toBe(false);
+});
+
+test("a called set goes back into the hand, and the winning tile still wins", () => {
+  const pon = { type: "pon", tiles: parseTiles("777z") } as const;
+  const draft = withHand("123m456p789s1z1z", { melds: [pon] });
+  const back = takeBack(draft, pon);
+  expect(back.melds).toEqual([]);
+  expect(back.concealed).toHaveLength(14);
+  expect(toHand(back)?.winningTile).toEqual(toHand(draft)?.winningTile);
+  // A kan would be a tile too many.
+  const kan = { type: "openKan", tiles: parseTiles("7777z") } as const;
+  const called = withHand("123m456p789s1z1z", { melds: [kan] });
+  expect(takeBack(called, kan)).toBe(called);
+});
+
+test("tiles of the hand can be laid down as a called set, but never the winning tile", () => {
+  const draft = withHand("234m456p789s777z1z1z");
+  const dragon = draft.concealed.find((tile) => tileName(tile) === "7z")!;
+  const [pon, ...more] = setsWith(draft, dragon);
+  expect([pon?.type, more]).toEqual(["pon", []]);
+  const laid = layDown(draft, pon!);
+  expect([laid.concealed.length, laid.melds.length]).toEqual([11, 1]);
+  expect(toHand(laid)?.winningTile).toEqual(toHand(draft)?.winningTile);
+  expect(setsWith(draft, draft.concealed[0]!).map(({ tiles }) => tiles.map(tileName).join(" "))).toEqual(["2m 3m 4m"]);
+  expect(setsWith(draft, draft.concealed.at(-1)!)).toEqual([]);
 });

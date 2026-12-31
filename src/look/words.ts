@@ -1,5 +1,5 @@
 import { t } from "../i18n/i18n";
-import { rankOf, suitOf } from "../score/tiles";
+import { isDragon, isTerminalOrHonor, rankOf, suitOf } from "../score/tiles";
 import type { Kind } from "../score/tiles";
 import type {
   FuItem, FuReason, Group, Payment, Wait, YakuId, YakumanId,
@@ -89,6 +89,15 @@ export function fuName({ reason, group }: FuItem, wait: Wait): string {
   if (reason === "wait") return WAITS[wait];
   if (reason === "pair" || reason === "group") return groupName(group!);
   return FU[reason];
+}
+
+/** Why a set, pair or wait is worth what it is. Null where the name says it all. */
+export function fuWhy({ reason, group, fu }: FuItem): string | null {
+  if (reason === "pair") return fu === 4 ? t("Both your wind and the round’s: 2 + 2") : isDragon(group!.kind) ? t("A pair of dragons") : t("A pair of a wind that counts");
+  if (reason === "wait") return t("Only one kind of tile could win");
+  if (reason !== "group") return null;
+  const steps = ["2", ...(group!.open ? [] : [t("concealed ×2")]), ...(isTerminalOrHonor(group!.kind) ? [t("one, nine or honor ×2")] : []), ...(group!.type === "kan" ? [t("kan ×4")] : [])];
+  return steps.length > 1 ? steps.join(" · ") : null;
 }
 
 /** toLocaleString does the same, but takes a slow phone a tenth of a second the first time. */

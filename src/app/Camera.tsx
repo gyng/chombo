@@ -1,12 +1,14 @@
 import { t } from "../i18n/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { areaOf, countTiles, steady, zonesFor } from "../scan/guide";
+import { areaOf, countTiles, liveArea, looseHand, steady, zonesFor } from "../scan/guide";
 import type { Deal, Layout, Zone } from "../scan/guide";
+import { centerOf } from "../scan/geometry";
 import type { Quad } from "../scan/geometry";
+import { tileName } from "../score/tiles";
 import { find } from "../scan/reader";
 import { chime, clack } from "../look/feel";
-import { brackets, follow } from "./live";
+import { brackets, follow, knownOf, nameOf } from "./live";
 import type { Followed } from "./live";
 import m from "./scanning.module.css";
 import type { Wind } from "../score/tiles";
@@ -14,7 +16,8 @@ import { tableZones } from "../scan/table";
 import type { TableZone } from "../scan/table";
 import { Button, Choice, FullScreen, Muted } from "../ui";
 import s from "./app.module.css";
-import { windName } from "../look/names";
+import { useLook, windName } from "../look/names";
+import { artOf, TILE_COLORS } from "../look/tile-styles";
 
 const LABELS = {
   dora: t("Dora"), ura: t("Ura dora"), hand: t("Hand"), winning: t("Win"), called: t("Called sets"), discards: t("Discards"), flowers: t("Flowers"),
@@ -22,13 +25,16 @@ const LABELS = {
 
 /** What the outlines were for, and with a whole table, where the winner sat. */
 export interface Shot {
-  readonly layout: Layout;
+  /** Nothing if the hand was somewhere else, so where each tile lay says nothing about it. */
+  readonly layout: Layout | undefined;
   readonly seatWind: Wind;
 }
 
 const AUTO_KEY = "chombo.autoPhoto";
-/** How long a full hand has to stay put before the photo takes itself. */
-const HOLD = 1200;
+/** How long a full hand has to stay put before the photo takes itself, and one that something may be missing from. */
+const HOLD = 1200, HOLD_LONGER = 3000;
+/** Every so many looks, look at the whole picture instead of around the tiles that were found. */
+const LOOK_AROUND = 5;
 
 const rest = (time: number) => new Promise((done) => setTimeout(done, Math.max(180, time)));
 
@@ -57,10 +63,13 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
   const drawing = useRef<ReturnType<typeof brackets> | null>(null);
   const [shot, setShot] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const [layout, setLayout] = useState<Shot["layout"]>("hand");
+  const [layout, setLayout] = useState<Layout>("hand");
   const [seatWind, setSeatWind] = useState(start);
   const [problem, setProblem] = useState<string | null>(null);
   const [quads, setQuads] = useState<readonly Quad[] | null>(null);
+  /** The same tiles followed over time, with what they were read as. */
+  const [followed, setFollowed] = useState<readonly Followed[]>([]);
+  const { tiles: style } = useLook();
   /** How often the picture has moved, which starts the wait for a photo again. */
   const [moves, setMoves] = useState(0);
   const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) !== "off");
@@ -116,7 +125,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
     canvas.getContext("2d")!.drawImage(video.current!, 0, 0);
     video.current!.pause();
     canvas.toBlob((photo) => {
-      if (photo) onPhoto(photo, { layout, seatWind });
+      if (photo) onPhoto(photo, { layout: astray ? undefined : layout, seatWind });
       else { taken.current = false; setShot(false); setProblem(t("The photo could not be saved.")); }
     }, "image/jpeg", 0.95);
   };
@@ -125,25 +134,28 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
   useEffect(() => {
     if (!size) return;
     let closed = false;
-    const area = areaOf(layout, size.width, size.height, deal);
-    const marks = brackets(overlay.current!, size.width, size.height);
+    const marks = brackets(overlay.current!, size.width, size.height, { urlOf: (name) => artOf(style, name), face: TILE_COLORS[style].face });
     drawing.current = marks;
     let followed: Followed[] = [], keys = 0;
     const look = async () => {
-      let failures = 0, before: readonly Quad[] = [];
+      let failures = 0, before: readonly Quad[] = [], looks = 0;
       while (!closed) {
         const began = performance.now();
         if (!document.hidden && video.current && video.current.readyState >= 2) {
           try {
-            const found = await find(video.current, area);
+            // A whole table has too many tiles to read them all in time.
+            const area = layout === "table" ? areaOf(layout, size.width, size.height, deal) : liveArea(before, size.width, size.height, deal, looks++ % LOOK_AROUND === 0);
+            const glimpses = await find(video.current, area, layout === "table" ? null : knownOf(followed));
+            const found = glimpses.map(({ quad }) => quad);
             failures = 0;
             if (!closed && !taken.current) {
-              followed = follow(followed, found, area.tile, () => ++keys);
+              followed = follow(followed, glimpses, area.tile, () => ++keys);
               const fresh = marks.show(followed);
               for (let i = 0; i < Math.min(5, fresh); i++) clack("tile", 0.28, i * 0.03);
               if (!steady(before, found, area.tile)) setMoves((count) => count + 1);
               before = found;
               setQuads(found);
+              setFollowed(followed);
             }
           } catch (error) {
             // One bad picture is no reason to stop. The photo can be taken without the live view too.
@@ -162,17 +174,26 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
       marks.stop();
       drawing.current = null;
       setQuads(null);
+      setFollowed([]);
     };
-  }, [size, layout, deal]);
+  }, [size, layout, deal, style]);
 
   const count = quads && size && layout === "hand" ? countTiles(quads, size.width, size.height, deal) : null;
-  const holding = auto && count !== null && count.complete && (!deal.dora || count.tiles.dora > 0);
+  const lined = count?.complete ?? false, noDora = lined && deal.dora && count?.tiles.dora === 0;
+  // Not in the outlines, how the tiles lie together and what they are says as much.
+  const loose = count && !lined ? looseHand(followed.map((one) => ({ quad: one.quad, tile: nameOf(one) })), deal) : null;
+  const complete = lined || loose !== null;
+  const hold = (lined && !noDora) || loose === "winning" ? HOLD : HOLD_LONGER;
+  const holding = auto && complete;
+  const reach = size && areaOf("hand", size.width, size.height, deal).region;
+  const outside = reach !== null && !lined && (quads ?? []).some((quad) => { const [x, y] = centerOf(quad); return x < reach.x || y < reach.y || x > reach.x + reach.width || y > reach.y + reach.height; });
+  /** The photo is better read as if there had been no outlines. */
+  const astray = layout === "hand" && (loose !== null || outside);
   // Changes when a tile is added or taken away, which starts the wait again.
-  const seen = count ? Object.values(count.tiles).join() : "";
+  const seen = !count ? "" : loose ? String(followed.length) : Object.values(count.tiles).join();
   const shoot = useRef(capture);
   useEffect(() => { shoot.current = capture; });
   // Said once each time the hand is all there, not at every tremble of the picture.
-  const complete = count?.complete ?? false;
   useEffect(() => {
     if (!complete) return;
     drawing.current?.glint();
@@ -183,9 +204,9 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
     const timer = setTimeout(() => {
       navigator.vibrate?.(40);
       shoot.current();
-    }, HOLD);
+    }, hold);
     return () => clearTimeout(timer);
-  }, [holding, seen, moves]);
+  }, [holding, hold, seen, moves]);
 
   const zones = !size ? [] : layout === "table" ? tableZones(size.width, size.height) : zonesFor(size.width, size.height, deal);
   // Labels as tall as the hand outline allows, whatever the shape of the others.
@@ -196,7 +217,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
       <div className={s.viewfinder}>
         <video ref={video} autoPlay playsInline muted onLoadedMetadata={measure} onResize={measure} />
         {size && (
-          <svg className={m.zones} viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true" data-complete={complete}>
+          <svg className={m.zones} viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true" data-complete={lined} data-astray={loose !== null}>
             {zones.map((zone, index) => (
               <g key={index} data-lit={count !== null && zone.name in count.tiles && count.tiles[zone.name as keyof typeof count.tiles] > 0} data-empty={count !== null && zone.name in count.tiles && count.tiles[zone.name as keyof typeof count.tiles] === 0}>
                 <rect x={zone.x} y={zone.y} width={zone.width} height={zone.height} rx={text * 0.08} />
@@ -212,7 +233,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
             ))}
           </svg>
         )}
-        <canvas ref={overlay} className={m.brackets} data-followed={quads?.length ?? 0} aria-hidden="true" />
+        <canvas ref={overlay} className={m.brackets} data-followed={quads?.length ?? 0} data-named={followed.map((one) => nameOf(one)).filter((tile) => tile !== null).map(tileName).join(" ")} aria-hidden="true" />
         {shot && <div className={m.flash} />}
         {problem && (
           <div className={s.problem} role="alert">
@@ -243,7 +264,9 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
           <Muted className={s.guide} role="status">
             {layout === "table"
               ? t("Pick the winner’s seat. Stand behind them, with the dora in the middle and sets to each player’s right.")
-              : (auto ? count?.message : count?.message.replace(t(" Hold still."), t(" Take the photo."))) ?? t("Line the tiles up with the outlines. Leave empty any you don’t need.")}
+              : complete && auto ? noDora ? t("Full hand. Add the dora indicator, or hold still.") : t("Full hand. Hold still.")
+              : complete ? noDora ? count!.message : t("Full hand. Take the photo.")
+              : quads && quads.length > 0 && !outside ? count!.message : t("Show the whole hand. The outlines help, but aren’t needed.")}
           </Muted>
         </div>
       )}
@@ -251,7 +274,7 @@ export const Camera = ({ deal, seatWind: start, onPhoto, onClose, onFallBack }: 
         <Button onClick={onClose}>{t("Cancel")}</Button>
         <button
           type="button" aria-label={t("Take photo")} disabled={size === null} data-holding={holding}
-          style={{ "--hold": `${HOLD}ms` } as CSSProperties} onClick={capture}
+          style={{ "--hold": `${hold}ms` } as CSSProperties} onClick={capture}
         />
         <span className={s.cameraExtras}>
           {light !== null && (

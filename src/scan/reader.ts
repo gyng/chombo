@@ -1,6 +1,6 @@
 import { t } from "../i18n/i18n";
 import type { Point, Quad } from "./geometry";
-import type { Area, FoundTile, Progress } from "./recognize";
+import type { Area, FoundTile, Glimpse, Known, Progress } from "./recognize";
 import type { Ask } from "./worker";
 import { coped, cores, failed, trying } from "./cores";
 
@@ -53,12 +53,12 @@ function start(): Worker {
   return started;
 }
 
-function ask<T>(job: Ask["job"], photo: ImageBitmap | null, area: Area | undefined, flowers = false, tell?: (progress: Progress) => void): Promise<T> {
+function ask<T>(job: Ask["job"], photo: ImageBitmap | null, area: Area | undefined, flowers = false, tell?: (progress: Progress) => void, live?: Ask["live"]): Promise<T> {
   worker ??= start();
   const id = ++count;
   trying();
   const reply = new Promise<T>((done, fail) => waiting.set(id, { done, fail, tell, photo: job === "recognize" }));
-  worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers, cores: cores() } satisfies Ask, photo ? [photo] : []);
+  worker.postMessage({ id, job, photo, area, base: document.baseURI, flowers, live, cores: cores() } satisfies Ask, photo ? [photo] : []);
   return reply;
 }
 
@@ -74,13 +74,13 @@ export async function warmIfKept(flowers: boolean) {
   if (kept) warm(flowers);
 }
 
-/** How wide a tile is in the live picture: enough to count them, at about half the work. */
-const LIVE_TILE = 32;
+/** How wide a tile is in the live picture: enough to count them, at about half the work, and enough to read them. */
+const LIVE_TILE = 32, READ_TILE = 64;
 let small: OffscreenCanvas | null = null;
 
-/** Only find them, which is quick enough for a live picture. */
-export async function find(video: HTMLVideoElement, { tile, region }: Area): Promise<Quad[]> {
-  const scale = Math.min(1, LIVE_TILE / tile);
+/** Find the tiles in a live picture, and read a few of them each time unless `known` is null. */
+export async function find(video: HTMLVideoElement, { tile, region }: Area, known: readonly Known[] | null): Promise<Glimpse[]> {
+  const scale = Math.min(1, (known ? READ_TILE : LIVE_TILE) / tile);
   // Shrunk before it is copied. A phone can run out of memory copying whole 4K pictures.
   small ??= new OffscreenCanvas(1, 1);
   small.width = Math.round(region.width * scale);
@@ -88,6 +88,9 @@ export async function find(video: HTMLVideoElement, { tile, region }: Area): Pro
   const context = small.getContext("2d")!;
   context.imageSmoothingQuality = "high";
   context.drawImage(video, region.x, region.y, region.width, region.height, 0, 0, small.width, small.height);
-  const quads = await ask<Quad[]>("find", small.transferToImageBitmap(), undefined);
-  return quads.map((quad) => quad.map(([x, y]): Point => [region.x + x / scale, region.y + y / scale]) as unknown as Quad);
+  const found = await ask<Glimpse[]>("find", small.transferToImageBitmap(), undefined, false, undefined, {
+    scale: Math.min(1, LIVE_TILE / (tile * scale)),
+    known: known && known.map(({ at: [x, y], settled }) => ({ at: [(x - region.x) * scale, (y - region.y) * scale], settled })),
+  });
+  return found.map((one) => ({ ...one, quad: one.quad.map(([x, y]): Point => [region.x + x / scale, region.y + y / scale]) as unknown as Quad }));
 }

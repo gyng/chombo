@@ -49,6 +49,7 @@
         .night { position: fixed; inset: 0; background: #05070c; }
         .night + .shell { visibility: hidden; }
         @media (max-height: 740px) and (orientation: portrait) { .shell { padding-top: 6px; } .shell div { margin-top: 6px; } }
+        @media (max-height: 600px) and (orientation: landscape) { .shell { padding-top: 5px; } .shell div { width: min((100% - 24px) * 0.6, 100% - 294px); margin-top: 5px; } }
       </style>
       <script>
         try {

@@ -26,6 +26,13 @@
 .zones g[data-lit="true"] text {
   fill: #ffe3a1;
 }
+/* The hand is somewhere else, and that is fine. */
+.zones {
+  transition: opacity 240ms;
+}
+.zones[data-astray="true"] {
+  opacity: 0.25;
+}
 .count {
   transform-box: fill-box;
   transform-origin: 0 80%;

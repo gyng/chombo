@@ -104,6 +104,38 @@ export function payments(base: number, situation: Situation): { payment: Payment
   };
 }
 
+/** One player's share of the points, step by step. */
+export interface Share {
+  readonly who: "discarder" | "everyone" | "dealer" | "others";
+  /** How many times the base points. */
+  readonly times: number;
+  readonly exact: number;
+  /** Rounded up to the next hundred. */
+  readonly rounded: number;
+  readonly honba: number;
+}
+export interface Workings {
+  /** What fu and han come to before any limit, or null if the limit goes by han alone. */
+  readonly raw: number | null;
+  readonly base: number;
+  readonly shares: readonly Share[];
+  readonly sticks: number;
+}
+
+/** How a score came to its payments, to show the sum. */
+export function workingsOf({ han, fu, yakuman }: Pick<Score, "han" | "fu" | "yakuman">, situation: Situation, rules: Rules = TENHOU): Workings {
+  const { base } = yakuman.length > 0 ? yakumanPoints(yakuman, rules) : basePoints(han, fu, rules);
+  const honba = situation.honba ?? 0, dealer = situation.seatWind === 0;
+  const share = (who: Share["who"], times: number, each: number): Share =>
+    ({ who, times, exact: base * times, rounded: roundUp(base * times), honba: honba * each });
+  return {
+    raw: yakuman.length > 0 || han >= 5 ? null : fu * 2 ** (2 + han), base,
+    shares: situation.win === "ron" ? [share("discarder", dealer ? 6 : 4, 300)]
+      : dealer ? [share("everyone", 2, 100)] : [share("dealer", 2, 100), share("others", 1, 100)],
+    sticks: (situation.riichiSticks ?? 0) * 1000,
+  };
+}
+
 /** Whether any hand under 5 han can come to this. Seven pairs is worth 2 han before anything else, and only a self-drawn pinfu has 20 fu. */
 export function canBe(han: number, fu: number, win: Situation["win"]): boolean {
   if (fu === 20) return win === "tsumo" && han >= 2;

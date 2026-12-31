@@ -9,7 +9,7 @@ import { judge } from "./recognize";
 import { isWinning } from "../score/readings";
 import { mendLoose } from "./mend";
 import { bonusesIn } from "./scan";
-import { countTiles, readGuided, RIICHI, zonesFor } from "./guide";
+import { countTiles, liveArea, looseHand, readGuided, RIICHI, zonesFor } from "./guide";
 import type { ZoneName } from "./guide";
 import { interpret, withMissing } from "./scan";
 
@@ -714,4 +714,25 @@ test("one tile too many is not taken as a full hand with a spare", () => {
   expect(change.concealed).toHaveLength(15);
   expect(change.winning).toBe(14);
   expect(change).not.toHaveProperty("dora");
+});
+
+test("a hand away from the outlines counts only once every tile is read and it adds up", () => {
+  const seen = (found: FoundTile[]) => found.map(({ quad, guesses }) => ({ quad, tile: guesses[0]!.tile }));
+  const hand = seen([...row(HAND, 200, 300), ...row("5s", 640, 300)]);
+  expect(looseHand(hand, RIICHI)).toBe("winning");
+  expect(looseHand(hand.map((one, i) => (i === 0 ? { ...one, tile: null } : one)), RIICHI)).toBeNull();
+  expect(looseHand(hand.slice(1), RIICHI)).toBeNull();
+  expect(looseHand(seen([...row(HAND, 200, 300), ...row("1z", 640, 300)]), RIICHI)).toBe("full");
+});
+
+test("the camera looks around the tiles it knows, and everywhere now and then", () => {
+  const quads = row(HAND, 400, 900).map(({ quad }) => quad), whole = { x: 0, y: 0, width: 1080, height: 1920 };
+  const near = liveArea(quads, 1080, 1920, RIICHI, false).region;
+  expect(near.height).toBeLessThan(1920);
+  for (const [x, y] of quads.flat()) {
+    expect(x >= near.x && x <= near.x + near.width).toBe(true);
+    expect(y >= near.y && y <= near.y + near.height).toBe(true);
+  }
+  expect(liveArea(quads, 1080, 1920, RIICHI, true).region).toEqual(whole);
+  expect(liveArea([], 1080, 1920, RIICHI, false).region).toEqual(whole);
 });

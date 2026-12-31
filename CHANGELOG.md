@@ -2,6 +2,27 @@
 
 The newest is at the top. The app updates itself, so you always have the latest. If it asks, tap **Update**.
 
+## 2027-01-01: Any way you hold it
+
+The camera now takes the photo wherever your tiles are, and shows what it read as you hold it. Every score comes with its full sum, and the app works with your phone on its side.
+
+### Scan a hand
+
+- **No need to line anything up.** The photo takes itself once a whole hand is in view, even far from the outlines, in two rows or among other tiles. The outlines fade when you don't use them.
+- **See what each tile was read as, live.** The tile it recognised appears beside each one in the camera, in place of the gold border. A border now means it's still working that tile out.
+- **Fewer tiles missed.** It takes a second look when tiles are large in the photo, and blurry photos also get the likelier tile that completes the hand, marked **?**.
+
+### Score a hand
+
+- **Follow the whole sum.** Under the score you'll find every han and fu with their totals, the base points, and what each player pays, with rounding, honba and riichi sticks. Fu used to show only in Scholar mode, which now also says why each set, pair or wait is worth what it is.
+- **Hold a tile for its menu.** Turn a called set concealed, lay tiles down as a called set, open or close a kan, choose the winning tile, swap or remove. On a computer, right-click.
+- **Turn your phone sideways.** The hand fits on one line, with how it was won and the sum beside it.
+
+### Good to know
+
+- The better reading was measured on 240 computer-made pictures of poor photos: 189 hands needed no correction, up from 183. Neither that nor the new camera has been tried on real photos or a real phone yet.
+- When you photograph the whole table, the camera still shows only borders.
+
 ## 2026-12-25: Hello, Chombo
 
 The first public version. Point your phone at a winning mahjong hand and see who pays what, free and with no account.

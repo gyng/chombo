@@ -136,6 +136,40 @@ export function removeConcealed(draft: Draft, index: number): Draft {
   };
 }
 
+/** What a called set turns into when it was never called: tiles of the hand. A kan cannot, as it would be a tile too many. */
+export function takeBack(draft: Draft, meld: Meld): Draft {
+  if (meld.tiles.length !== 3) return draft;
+  // In a full hand whichever is last has won, and still has.
+  const full = draft.concealed.length >= handSize(draft), winning = full ? winningIndex(draft) : draft.winning;
+  return meld.tiles.reduce(insertTile, { ...draft, winning, melds: draft.melds.filter((other) => other !== meld) });
+}
+
+/** The called sets that this tile of the hand can be part of. The winning tile stays where it is. */
+export function setsWith(draft: Draft, tile: Tile): readonly Meld[] {
+  const full = draft.concealed.length >= handSize(draft), won = full ? draft.concealed[winningIndex(draft)] : undefined;
+  if (tile === won || draft.melds.length === draft.sets) return [];
+  const others = draft.concealed.filter((other) => other !== tile && other !== won);
+  const same = [tile, ...others.filter(({ kind }) => kind === tile.kind)];
+  const runs = [0, 1, 2].flatMap((place): Meld[] => {
+    const lowest = tile.kind - place;
+    if (isHonor(tile.kind) || rankOf(tile.kind) - place < 1 || rankOf(tile.kind) - place > 7) return [];
+    const tiles = [0, 1, 2].map((i) => (i === place ? tile : others.find(({ kind }) => kind === lowest + i)));
+    return tiles.every((one) => one !== undefined) ? [{ type: "chi", tiles }] : [];
+  });
+  return [
+    ...runs,
+    ...(same.length >= 3 ? [{ type: "pon", tiles: same.slice(0, 3) } as const] : []),
+    ...(same.length === 4 ? [{ type: "openKan", tiles: same } as const, { type: "closedKan", tiles: same } as const] : []),
+  ];
+}
+
+/** Take a set out of the hand and lay it down as called. */
+export function layDown(draft: Draft, meld: Meld): Draft {
+  const full = draft.concealed.length >= handSize(draft), won = full || draft.winning !== null ? draft.concealed[winningIndex(draft)] : undefined;
+  const concealed = draft.concealed.filter((tile) => !meld.tiles.includes(tile));
+  return { ...draft, concealed, melds: [...draft.melds, meld], winning: won && concealed.includes(won) ? concealed.indexOf(won) : null };
+}
+
 /** Discard a tile. The next one added is the draw, so it becomes the winning tile. */
 export const throwTile = (draft: Draft, index: number): Draft => ({ ...removeConcealed(draft, index), winning: null });
 

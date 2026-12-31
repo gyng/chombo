@@ -360,12 +360,25 @@ export function closerLook(quads: readonly Quad[], width: number, height: number
   return { tile, region: { x, y, width: right - x, height: bottom - y } };
 }
 
+/** Large in the finder's eyes, tiles of a small or soft photo have blurred edges. At this width they are crisp again. */
+const CRISP_TILE = 36;
+
+/** What a look from further away adds. Only tiles it is sure of, as whatever is faint there was there before. */
+async function andFromAfar(models: Models, photo: ImageBitmap, region: Region, seen: readonly Sighting[]): Promise<Sighting[]> {
+  const widths = seen.filter(({ faint }) => !faint).map(({ quad }) => tileWidth(quad)).sort((a, b) => a - b);
+  const tile = widths[Math.floor(widths.length / 2)];
+  const scale = LONG_SIDE / Math.max(region.width, region.height);
+  if (tile === undefined || tile * scale < CRISP_TILE * 1.25) return [...seen];
+  const afar = await findIn(models, photo, region, CRISP_TILE / tile);
+  return onceEach([...seen, ...afar.filter(({ faint }) => !faint)]);
+}
+
 /** Look at the whole photo, then closer at the part with the tiles when they are small in it. */
 async function findAnywhere(models: Models, photo: ImageBitmap): Promise<Sighting[]> {
   const { width, height } = photo;
   const first = await findIn(models, photo, { x: 0, y: 0, width, height });
   const closer = closerLook(first.filter(({ faint }) => !faint).map(({ quad }) => quad), width, height);
-  if (!closer) return first;
+  if (!closer) return andFromAfar(models, photo, { x: 0, y: 0, width, height }, first);
   const second = await findAll(models, photo, closer, CLEAR_TILE);
   return onceEach([...second, ...first]);
 }
@@ -383,9 +396,29 @@ export function worthReading(seen: readonly Sighting[]): Sighting[] {
   })];
 }
 
-/** Only find the tiles, for the live picture, which is already as small as it can be. */
-export const find = async (photo: ImageBitmap, base: string): Promise<Quad[]> =>
-  (await findIn(await loadModels(base), photo, { x: 0, y: 0, width: photo.width, height: photo.height }, 1, SEEN)).map(({ quad }) => quad);
+/** A tile in the live picture, and what it is if it was read this time. Null looks like no tile at all. */
+export interface Glimpse {
+  readonly quad: Quad;
+  readonly read?: FoundTile["guesses"][number] | null;
+}
+/** Where a tile was read before, and how settled that is. The least settled are read first. */
+export interface Known { readonly at: Point; readonly settled: number }
+/** Reading them all each time would make the picture lag, so they take turns. */
+const PER_LOOK = 4;
+
+/** Find the tiles in the live picture, shrunk by `scale`, and read a few of them unless `known` is null. */
+export async function find(photo: ImageBitmap, base: string, scale: number, known: readonly Known[] | null): Promise<Glimpse[]> {
+  const models = await loadModels(base);
+  const quads = (await findIn(models, photo, { x: 0, y: 0, width: photo.width, height: photo.height }, scale, SEEN)).map(({ quad }) => quad);
+  if (known === null || quads.length === 0) return quads.map((quad) => ({ quad }));
+  const settled = (quad: Quad) => {
+    const [x, y] = centerOf(quad), near = tileWidth(quad) * 0.6;
+    return known.find(({ at: [u, v] }) => Math.hypot(x - u, y - v) < near)?.settled ?? 0;
+  };
+  const next = quads.map((quad) => ({ quad, settled: settled(quad) })).sort((a, b) => a.settled - b.settled).slice(0, PER_LOOK).map(({ quad }) => quad);
+  const read = await name(models, null, pixelsAround(next, photo), next);
+  return quads.map((quad) => { const at = next.indexOf(quad); return at < 0 ? { quad } : { quad, read: read[at]?.guesses[0] ?? null }; });
+}
 
 /** How far a photo is: first where the tiles are, then what they are, a few at a time. */
 export type Progress =

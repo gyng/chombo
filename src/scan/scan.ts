@@ -176,11 +176,11 @@ export async function scan(photo: Blob, { target, layout, seatWind = 0, deal = R
   const warning = blurred ? t(" The photo is blurry, so check every tile or take it again.") : "";
   // Riichi has no use for flowers. They may be in the box, or used as spare tiles.
   const kinds = seen.filter(({ bonus }) => !bonus).map((tile) => (deal.dora ? tile : withoutReds(tile)));
-  const ordinary = target === "hand" && layout !== "table" && !blurred
+  const ordinary = target === "hand" && layout !== "table"
     ? withMissing(kinds, blanksLeftOut(sighted, read), (some) => (layout ? readGuided(tenpai ? some : mend(some, (one) => handIn(readGuided(one, width, height, deal).change, kept), deal), width, height, deal).change
       : interpret(tenpai ? some : mendLoose(some, deal, kept), target, deal, tenpai).change), deal, tenpai)
     : target !== "hand" ? [...kinds, ...blanksLeftOut(sighted, read)] : kinds;
-  const found = target !== "hand" || layout === "table" || blurred || tenpai ? ordinary
+  const found = target !== "hand" || layout === "table" || tenpai ? ordinary
     : layout === "hand" ? mend(ordinary, (some) => handIn(readGuided(some, width, height, deal).change, kept), deal)
     : mendLoose(ordinary, deal, kept);
   const aside = deal.bonus ? seen.filter(({ bonus }) => bonus) : [];

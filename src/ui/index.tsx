@@ -282,6 +282,17 @@ export const Menu = ({ children, items }: MenuProps) => {
     </DropdownMenu.Root>
   );
 };
+/** A menu for something on the page, opened by holding it. `at` is where that is on the screen. */
+export const MenuAt = ({ at, label, items, onClose }: { readonly at: DOMRect; readonly label: string; readonly items: readonly MenuAction[]; readonly onClose: () => void }) => (
+  <DropdownMenu.Root open modal={false} onOpenChange={(open) => !open && onClose()}>
+    <DropdownMenu.Trigger>
+      <span className={s.anchor} aria-hidden="true" style={{ left: at.left, top: at.top, width: at.width, height: at.height }} />
+    </DropdownMenu.Trigger>
+    <DropdownMenu.Content size="2" variant="soft" highContrast className={s.menu} collisionPadding={8} aria-label={label}>
+      {items.map(menuItem)}
+    </DropdownMenu.Content>
+  </DropdownMenu.Root>
+);
 /** What had the focus has just gone. */
 const focusOn = (item: HTMLElement | null) => item?.focus();
 
